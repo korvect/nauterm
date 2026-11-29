@@ -262,12 +262,19 @@ fi
 
 APPDIR="$DIST_DIR/AppDir"
 mkdir -p "$APPDIR/usr/lib/$BINARY_NAME" "$APPDIR/usr/share/applications"
+# Use the same canonical path for linuxdeploy's scan and --deploy-deps-only.
+APPDIR="$(cd "$APPDIR" && pwd -P)"
 cp -a "$BUNDLE_DIR/." "$APPDIR/usr/lib/$BINARY_NAME/"
 create_desktop_file "$APPDIR/$APP_ID.desktop"
 cp "$APPDIR/$APP_ID.desktop" "$APPDIR/usr/share/applications/$APP_ID.desktop"
 install_icon "$APPDIR"
+LINUXDEPLOY_EXECUTABLE_ARGS=(--executable "$APPDIR/usr/lib/$BINARY_NAME/$BINARY_NAME")
 RS_DECOR_ENV=""
 if [ "$CLIENT" = rs ]; then
+  # Keep Mosh next to the executable and give the desktop entry a relative link to it.
+  mkdir -p "$APPDIR/usr/bin"
+  ln -sfn "../lib/$BINARY_NAME/$BINARY_NAME" "$APPDIR/usr/bin/$BINARY_NAME"
+  LINUXDEPLOY_EXECUTABLE_ARGS=(--deploy-deps-only "$APPDIR/usr/lib/$BINARY_NAME/$BINARY_NAME")
   python3 scripts/ci/stage_rs_libdecor.py "$APPDIR"
   RS_DECOR_ENV='export LIBDECOR_PLUGIN_DIR="$HERE/usr/lib/libdecor/plugins-1"'
 fi
@@ -328,7 +335,7 @@ LDAI_OUTPUT="$APPIMAGE_PATH" \
   APPIMAGE_EXTRACT_AND_RUN=1 \
   "$LINUXDEPLOY" \
   --appdir "$APPDIR" \
-  --executable "$APPDIR/usr/lib/$BINARY_NAME/$BINARY_NAME" \
+  "${LINUXDEPLOY_EXECUTABLE_ARGS[@]}" \
   --desktop-file "$APPDIR/$APP_ID.desktop" \
   --icon-file "$APPIMAGE_ICON" \
   --output appimage
