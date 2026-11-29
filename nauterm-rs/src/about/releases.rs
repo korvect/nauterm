@@ -2,7 +2,7 @@
 use anyhow::{Context, Result, ensure};
 use semver::Version;
 use serde::Deserialize;
-use std::{io::Read, time::Duration};
+use std::{io::Read, path::Path, process::Command, time::Duration};
 use url::Url;
 
 const MAX_CHANNEL_BYTES: usize = 4 * 1024;
@@ -63,6 +63,39 @@ pub struct Target {
     pub os: &'static str,
     pub arch: &'static str,
 }
+#[derive(Clone, Copy)]
+enum LinuxInstallFormat {
+    AppImage,
+    Deb,
+    Rpm,
+}
+impl LinuxInstallFormat {
+    fn current() -> Self {
+        if std::env::var_os("APPIMAGE").is_some() {
+            return Self::AppImage;
+        }
+
+        let Ok(executable) = std::env::current_exe() else {
+            return Self::AppImage;
+        };
+        if package_manager_owns("dpkg-query", "-S", &executable) {
+            Self::Deb
+        } else if package_manager_owns("rpm", "-qf", &executable) {
+            Self::Rpm
+        } else {
+            Self::AppImage
+        }
+    }
+}
+
+fn package_manager_owns(command: &str, option: &str, executable: &Path) -> bool {
+    Command::new(command)
+        .arg(option)
+        .arg(executable)
+        .output()
+        .is_ok_and(|result| result.status.success())
+}
+
 impl Target {
     pub fn current() -> Self {
         Self {
@@ -126,6 +159,25 @@ impl Target {
                     .then_some(rank)
                 })
             })
+    }
+
+    fn asset_rank_for_install(
+        self,
+        version: &str,
+        name: &str,
+        install_format: LinuxInstallFormat,
+    ) -> Option<u8> {
+        let rank = self.asset_rank(version, name)?;
+        if self.os != "linux" {
+            return Some(rank);
+        }
+
+        match install_format {
+            LinuxInstallFormat::AppImage if rank <= 1 => Some(rank),
+            LinuxInstallFormat::Deb if rank == 2 => Some(0),
+            LinuxInstallFormat::Rpm if rank == 3 => Some(0),
+            _ => None,
+        }
     }
 }
 #[derive(Clone)]
@@ -212,11 +264,22 @@ fn exact_url(value: &str, expected: &str) -> Result<String> {
     );
     Ok(parsed.to_string())
 }
+#[cfg(test)]
 pub fn decode(
     repository: &Repository,
     current: &str,
     target: Target,
     bytes: &[u8],
+) -> Result<Release> {
+    decode_with_install_format(repository, current, target, bytes, None)
+}
+
+fn decode_with_install_format(
+    repository: &Repository,
+    current: &str,
+    target: Target,
+    bytes: &[u8],
+    install_format: Option<LinuxInstallFormat>,
 ) -> Result<Release> {
     ensure!(
         bytes.len() <= MAX_RELEASE_BYTES,
@@ -242,7 +305,10 @@ pub fn decode(
     let mut assets = Vec::new();
     let mut checksums = None;
     for asset in payload.assets {
-        let rank = target.asset_rank(&version_label, &asset.name);
+        let rank = match install_format {
+            Some(format) => target.asset_rank_for_install(&version_label, &asset.name, format),
+            None => target.asset_rank(&version_label, &asset.name),
+        };
         let manifest = asset.name == "SHA256SUMS.txt";
         if rank.is_none() && !manifest {
             continue;
@@ -326,7 +392,8 @@ pub fn check(repository: Repository, current: &str, target: Target) -> Result<Re
         .header("Accept", "application/vnd.github+json")
         .header("X-GitHub-Api-Version", "2022-11-28");
     let bytes = response_body(send(request)?, MAX_RELEASE_BYTES)?;
-    let release = decode(&repository, current, target, &bytes)?;
+    let install_format = (target.os == "linux").then(LinuxInstallFormat::current);
+    let release = decode_with_install_format(&repository, current, target, &bytes, install_format)?;
     if let Some(channel) = channel {
         channel.verify(&release)?;
     }
