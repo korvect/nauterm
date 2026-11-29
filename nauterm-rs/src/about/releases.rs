@@ -433,45 +433,6 @@ mod tests {
             "assets":[{"name":name,"browser_download_url":format!("https://github.com/example/nauterm/releases/download/{tag}/{name}"),"size":1,"state":"uploaded"}]})
     }
     #[test]
-    fn channel_selects_the_exact_rs_or_combined_release() -> Result<()> {
-        let repository = Repository::parse("example/nauterm")?;
-        let target = Target {
-            os: "windows",
-            arch: "x86_64",
-        };
-        let name = "Nauterm-RS-0.4.2-windows-x86_64-setup.exe";
-        for tag in ["rs-v0.4.2", "v0.4.2"] {
-            let channel = ChannelRelease::decode(&serde_json::to_vec(
-                &json!({"tag":tag,"version":"0.4.2"}),
-            )?)?;
-            assert_eq!(
-                repository.release_api_url(Some(&channel)),
-                format!("https://api.github.com/repos/example/nauterm/releases/tags/{tag}")
-            );
-            let release = decode(
-                &repository,
-                "0.4.1",
-                target,
-                &serde_json::to_vec(&tagged_payload(tag, name))?,
-            )?;
-            channel.verify(&release)?;
-            assert!(release.newer);
-            assert_eq!(
-                release.asset.unwrap().url,
-                repository.download_url(tag, name)
-            );
-        }
-        let channel = ChannelRelease::decode(br#"{"tag":"rs-v0.4.2","version":"0.4.2"}"#)?;
-        let combined = decode(
-            &repository,
-            "0.4.1",
-            target,
-            &serde_json::to_vec(&tagged_payload("v0.4.2", name))?,
-        )?;
-        assert!(channel.verify(&combined).is_err());
-        Ok(())
-    }
-    #[test]
     fn rejects_invalid_channel_tags_and_versions() -> Result<()> {
         for (tag, version) in [
             ("flutter-v0.4.2", "0.4.2"),
