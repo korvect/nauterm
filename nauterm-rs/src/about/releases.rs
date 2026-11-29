@@ -5,6 +5,9 @@ use serde::Deserialize;
 use std::{io::Read, time::Duration};
 use url::Url;
 
+const MAX_CHANNEL_BYTES: usize = 4 * 1024;
+const MAX_RELEASE_BYTES: usize = 2 * 1024 * 1024;
+
 #[derive(Clone)]
 pub struct Repository(String);
 impl Repository {
@@ -34,6 +37,19 @@ impl Repository {
     }
     pub fn releases_url(&self) -> String {
         format!("https://github.com/{}/releases", self.0)
+    }
+    fn channel_url(&self) -> String {
+        format!(
+            "https://raw.githubusercontent.com/{}/nauterm-update-feeds/rs/latest.json",
+            self.0
+        )
+    }
+    fn release_api_url(&self, channel: Option<&ChannelRelease>) -> String {
+        let base = format!("https://api.github.com/repos/{}/releases", self.0);
+        match channel {
+            Some(channel) => format!("{base}/tags/{}", channel.tag),
+            None => format!("{base}/latest"),
+        }
     }
     pub(super) fn download_url(&self, tag: &str, name: &str) -> String {
         format!(
@@ -149,6 +165,45 @@ struct RemoteAsset {
     #[serde(default)]
     digest: Option<String>,
 }
+#[derive(Deserialize)]
+struct ChannelRelease {
+    tag: String,
+    version: String,
+}
+impl ChannelRelease {
+    fn decode(bytes: &[u8]) -> Result<Self> {
+        ensure!(
+            bytes.len() <= MAX_CHANNEL_BYTES,
+            "The RS update channel is too large."
+        );
+        let channel: Self =
+            serde_json::from_slice(bytes).context("The RS update channel is invalid.")?;
+        ensure!(
+            stable_rs_version(&channel.tag)?.to_string() == channel.version,
+            "The RS update channel tag does not match its version."
+        );
+        Ok(channel)
+    }
+    fn verify(&self, release: &Release) -> Result<()> {
+        ensure!(
+            self.tag == release.tag && self.version == release.version,
+            "The release does not match the RS update channel."
+        );
+        Ok(())
+    }
+}
+pub(super) fn stable_rs_version(tag: &str) -> Result<Version> {
+    let version = tag
+        .strip_prefix("rs-v")
+        .or_else(|| tag.strip_prefix('v'))
+        .context("The update feed did not return a Nauterm RS release tag.")?;
+    let version = Version::parse(version).context("Release version is invalid.")?;
+    ensure!(
+        version.pre.is_empty() && version.build.is_empty(),
+        "The update feed did not return a stable version."
+    );
+    Ok(version)
+}
 fn exact_url(value: &str, expected: &str) -> Result<String> {
     let parsed = Url::parse(value)?;
     ensure!(
@@ -164,7 +219,7 @@ pub fn decode(
     bytes: &[u8],
 ) -> Result<Release> {
     ensure!(
-        bytes.len() <= 2 * 1024 * 1024,
+        bytes.len() <= MAX_RELEASE_BYTES,
         "Release information is too large."
     );
     let payload: Payload =
@@ -173,17 +228,7 @@ pub fn decode(
         !payload.draft && !payload.prerelease,
         "The update feed did not return a stable release."
     );
-    let version = Version::parse(
-        payload
-            .tag_name
-            .strip_prefix('v')
-            .unwrap_or(&payload.tag_name),
-    )
-    .context("Release version is invalid.")?;
-    ensure!(
-        version.pre.is_empty(),
-        "The update feed did not return a stable version."
-    );
+    let version = stable_rs_version(&payload.tag_name)?;
     let current = Version::parse(current)?;
     let url = exact_url(
         &payload.html_url,
@@ -265,23 +310,38 @@ pub fn check(repository: Repository, current: &str, target: Target) -> Result<Re
         .timeout(Duration::from_secs(20))
         .connect_timeout(Duration::from_secs(8))
         .redirect(reqwest::redirect::Policy::none())
+        .user_agent(format!("Nauterm-RS/{current}"))
         .build()?;
-    let response = client
-        .get(format!(
-            "https://api.github.com/repos/{}/releases/latest",
-            repository.0
-        ))
+    let response = send(client.get(repository.channel_url()))?;
+    let channel = if response.status() == reqwest::StatusCode::NOT_FOUND {
+        // Repositories that predate independent publishing may only have the
+        // shared GitHub release feed.
+        None
+    } else {
+        let bytes = response_body(response, MAX_CHANNEL_BYTES)?;
+        Some(ChannelRelease::decode(&bytes)?)
+    };
+    let request = client
+        .get(repository.release_api_url(channel.as_ref()))
         .header("Accept", "application/vnd.github+json")
-        .header("X-GitHub-Api-Version", "2022-11-28")
-        .header("User-Agent", format!("Nauterm-RS/{current}"))
-        .send()
-        .map_err(|error| {
-            anyhow::anyhow!(if error.is_timeout() {
-                "Update check timed out. Try again."
-            } else {
-                "Could not check for updates. Check your connection and try again."
-            })
-        })?;
+        .header("X-GitHub-Api-Version", "2022-11-28");
+    let bytes = response_body(send(request)?, MAX_RELEASE_BYTES)?;
+    let release = decode(&repository, current, target, &bytes)?;
+    if let Some(channel) = channel {
+        channel.verify(&release)?;
+    }
+    Ok(release)
+}
+fn send(request: reqwest::blocking::RequestBuilder) -> Result<reqwest::blocking::Response> {
+    request.send().map_err(|error| {
+        anyhow::anyhow!(if error.is_timeout() {
+            "Update check timed out. Try again."
+        } else {
+            "Could not check for updates. Check your connection and try again."
+        })
+    })
+}
+fn response_body(response: reqwest::blocking::Response, limit: usize) -> Result<Vec<u8>> {
     ensure!(
         response.status().is_success(),
         "Update check failed (HTTP {}). Try again later.",
@@ -289,18 +349,80 @@ pub fn check(repository: Repository, current: &str, target: Target) -> Result<Re
     );
     let mut bytes = Vec::new();
     response
-        .take(2 * 1024 * 1024 + 1)
+        .take(limit as u64 + 1)
         .read_to_end(&mut bytes)
         .context("Could not read release information.")?;
-    decode(&repository, current, target, &bytes)
+    Ok(bytes)
 }
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
     fn payload(name: &str) -> serde_json::Value {
-        json!({"tag_name":"v0.4.0","html_url":"https://github.com/example/nauterm/releases/tag/v0.4.0", "body":"Synthetic notes", "draft":false,"prerelease":false,
-            "assets":[{"name":name,"browser_download_url":format!("https://github.com/example/nauterm/releases/download/v0.4.0/{name}"),"size":1,"state":"uploaded"}]})
+        tagged_payload("v0.4.0", name)
+    }
+    fn tagged_payload(tag: &str, name: &str) -> serde_json::Value {
+        json!({"tag_name":tag,"html_url":format!("https://github.com/example/nauterm/releases/tag/{tag}"), "body":"Synthetic notes", "draft":false,"prerelease":false,
+            "assets":[{"name":name,"browser_download_url":format!("https://github.com/example/nauterm/releases/download/{tag}/{name}"),"size":1,"state":"uploaded"}]})
+    }
+    #[test]
+    fn channel_selects_the_exact_rs_or_combined_release() -> Result<()> {
+        let repository = Repository::parse("example/nauterm")?;
+        let target = Target {
+            os: "windows",
+            arch: "x86_64",
+        };
+        let name = "Nauterm-RS-0.4.2-windows-x86_64-setup.exe";
+        for tag in ["rs-v0.4.2", "v0.4.2"] {
+            let channel = ChannelRelease::decode(&serde_json::to_vec(
+                &json!({"tag":tag,"version":"0.4.2"}),
+            )?)?;
+            assert_eq!(
+                repository.release_api_url(Some(&channel)),
+                format!("https://api.github.com/repos/example/nauterm/releases/tags/{tag}")
+            );
+            let release = decode(
+                &repository,
+                "0.4.1",
+                target,
+                &serde_json::to_vec(&tagged_payload(tag, name))?,
+            )?;
+            channel.verify(&release)?;
+            assert!(release.newer);
+            assert_eq!(
+                release.asset.unwrap().url,
+                repository.download_url(tag, name)
+            );
+        }
+        let channel = ChannelRelease::decode(br#"{"tag":"rs-v0.4.2","version":"0.4.2"}"#)?;
+        let combined = decode(
+            &repository,
+            "0.4.1",
+            target,
+            &serde_json::to_vec(&tagged_payload("v0.4.2", name))?,
+        )?;
+        assert!(channel.verify(&combined).is_err());
+        Ok(())
+    }
+    #[test]
+    fn rejects_invalid_channel_tags_and_versions() -> Result<()> {
+        for (tag, version) in [
+            ("flutter-v0.4.2", "0.4.2"),
+            ("rust-v0.4.2", "0.4.2"),
+            ("0.4.2", "0.4.2"),
+            ("rs-v0.4.2-pre", "0.4.2-pre"),
+            ("v0.4.2+build", "0.4.2+build"),
+            ("v0.4.2/../latest", "0.4.2"),
+            ("rs-v0.4.2", "0.4.3"),
+        ] {
+            assert!(
+                ChannelRelease::decode(&serde_json::to_vec(&json!({"tag":tag,"version":version}))?)
+                    .is_err(),
+                "{tag} {version}"
+            );
+        }
+        assert!(ChannelRelease::decode(&[b' '; MAX_CHANNEL_BYTES + 1]).is_err());
+        Ok(())
     }
     #[test]
     fn checks_never_offer_flutter_or_another_architecture_as_rs_updates() -> Result<()> {

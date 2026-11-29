@@ -524,6 +524,9 @@ void main() {
         architecture: DesktopUpdateArchitecture.x86_64,
       ),
       client: MockClient.streaming((request, _) async {
+        if (request.url.host == 'raw.githubusercontent.com') {
+          return http.StreamedResponse(const Stream.empty(), 404);
+        }
         if (request.url == manifestUri) {
           await (request as http.Abortable).abortTrigger!;
           throw http.RequestAbortedException(request.url);

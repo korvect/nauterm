@@ -126,8 +126,12 @@ or Windows. The release profile enables
 ThinLTO, one codegen unit and stripped symbols. Platform signing and publishing
 are configured in the [release workflow](../.github/workflows/release-packages.yml).
 
+Rust-only stable tags use `rs-v<version>`, where the version comes from the Cargo
+workspace. Shared tags use `v<version>` when both clients have that version.
+The RS updater reads the `rs/` channel on the `nauterm-update-feeds` branch.
+
 macOS bundles compile the shared `assets/icons/Nauterm.icon` source using
-`actool`. Sparkle uses the RS-specific `appcast-rs-arm64.xml` and
+`actool`. Sparkle uses that channel's RS-specific `appcast-rs-arm64.xml` and
 `appcast-rs-x86_64.xml` feeds. `NAUTERM_UPDATE_REPOSITORY` and
 `SPARKLE_PUBLIC_ED_KEY` configure the client; `SPARKLE_PRIVATE_KEY` and
 `GITHUB_REF_NAME` are required when generating a signed release feed.

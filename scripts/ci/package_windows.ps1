@@ -32,13 +32,19 @@ $MoshLibDir = if ($env:NAUTERM_MOSH_LIB_DIR) { $env:NAUTERM_MOSH_LIB_DIR } else 
 $DefaultMoshRepo = Join-Path (Resolve-Path ".").Path "..\nauterm-mosh"
 $MoshRepoDir = if ($env:NAUTERM_MOSH_REPO_DIR) { $env:NAUTERM_MOSH_REPO_DIR } else { $DefaultMoshRepo }
 $MoshFfiManifest = Join-Path $MoshRepoDir "nauterm_mosh_ffi\Cargo.toml"
-$PubspecVersionLine = Get-Content "pubspec.yaml" | Where-Object { $_ -match '^version:\s+' } | Select-Object -First 1
-$PubspecVersion = $PubspecVersionLine -replace '^version:\s+', ''
-$VersionParts = $PubspecVersion -split '\+', 2
-$Version = $VersionParts[0]
+$DefaultBuildNumber = "1"
+if ($Client -eq "rs") {
+  $Version = python scripts/ci/release_metadata.py --client rust --version-only
+  if ($LASTEXITCODE -ne 0) { throw "Could not determine the Nauterm RS version." }
+} else {
+  $PubspecVersionLine = Get-Content "pubspec.yaml" | Where-Object { $_ -match '^version:\s+' } | Select-Object -First 1
+  $PubspecVersion = $PubspecVersionLine -replace '^version:\s+', ''
+  $VersionParts = $PubspecVersion -split '\+', 2
+  $Version = $VersionParts[0]
+  if ($VersionParts.Count -gt 1) { $DefaultBuildNumber = $VersionParts[1] }
+}
 $NumericVersion = ($Version -split '-', 2)[0]
-$PubspecBuildNumber = if ($VersionParts.Count -gt 1) { $VersionParts[1] } else { "1" }
-$BuildNumber = if ($env:NAUTERM_BUILD_NUMBER) { $env:NAUTERM_BUILD_NUMBER } else { $PubspecBuildNumber }
+$BuildNumber = if ($env:NAUTERM_BUILD_NUMBER) { $env:NAUTERM_BUILD_NUMBER } else { $DefaultBuildNumber }
 
 if ($env:PROCESSOR_ARCHITECTURE -notin @("AMD64", "x86_64", "ARM64")) {
   throw "Windows $Arch packaging requires an $Arch host (AMD64/x86_64 for x86_64, ARM64 for arm64); current host is $($env:PROCESSOR_ARCHITECTURE)."

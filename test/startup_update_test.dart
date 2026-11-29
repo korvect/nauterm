@@ -67,10 +67,13 @@ StartupUpdateCoordinator _coordinator({
       platform: DesktopUpdatePlatform.windows,
       architecture: DesktopUpdateArchitecture.x86_64,
     ),
-    client: MockClient((_) async {
+    client: MockClient((request) async {
+      if (request.url.host == 'raw.githubusercontent.com') {
+        return http.Response('', 404);
+      }
       return http.Response(
         jsonEncode({
-          'tag_name': '0.2.0',
+          'tag_name': 'v0.2.0',
           'name': 'Nauterm 0.2.0',
           'body': 'Release notes',
           'html_url': 'https://example.com/releases/0.2.0',

@@ -47,13 +47,17 @@ DIST_DIR="${DIST_DIR:-dist}"
 CLEAN_DIST="${CLEAN_DIST:-1}"
 ICON_GENERATED_PNG_DIR="assets/icons/generated/png"
 
-PUBSPEC_VERSION="$(awk '/^version: / { print $2; exit }' pubspec.yaml)"
-VERSION="${PUBSPEC_VERSION%%+*}"
-PUBSPEC_BUILD_NUMBER="${PUBSPEC_VERSION#*+}"
-if [ "$PUBSPEC_BUILD_NUMBER" = "$PUBSPEC_VERSION" ]; then
-  PUBSPEC_BUILD_NUMBER="1"
+DEFAULT_BUILD_NUMBER=1
+if [ "$CLIENT" = rs ]; then
+  VERSION="$(bash scripts/ci/verify_versions.sh --client rust --version-only)"
+else
+  PUBSPEC_VERSION="$(awk '/^version: / { print $2; exit }' pubspec.yaml)"
+  VERSION="${PUBSPEC_VERSION%%+*}"
+  if [[ "$PUBSPEC_VERSION" == *+* ]]; then
+    DEFAULT_BUILD_NUMBER="${PUBSPEC_VERSION#*+}"
+  fi
 fi
-BUILD_NUMBER="${NAUTERM_BUILD_NUMBER:-$PUBSPEC_BUILD_NUMBER}"
+BUILD_NUMBER="${NAUTERM_BUILD_NUMBER:-$DEFAULT_BUILD_NUMBER}"
 UPDATE_REPOSITORY="${NAUTERM_UPDATE_REPOSITORY:-${GITHUB_REPOSITORY:-}}"
 
 HOST_ARCH="$(uname -m)"

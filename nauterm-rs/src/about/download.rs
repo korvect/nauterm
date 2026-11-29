@@ -1,6 +1,6 @@
 //! Explicit, cancellable download of the reviewed RS asset. Only a sealed
 //! verified artifact can leave staging; failed/cancelled partials are removed.
-use super::releases::{Asset, Release};
+use super::releases::{Asset, Release, stable_rs_version};
 use crate::cancel::Cancel;
 use anyhow::{Context, Result, ensure};
 use futures_util::future::{Either, select};
@@ -41,7 +41,8 @@ impl Plan {
             super::releases::Target::current()
                 .asset_rank(&release.version, &package.name)
                 .is_some()
-                && release.tag.strip_prefix('v').unwrap_or(&release.tag) == release.version,
+                && stable_rs_version(&release.tag)
+                    .is_ok_and(|version| version.to_string() == release.version),
             "The reviewed Nauterm RS package does not match this version or platform."
         );
         ensure!(
@@ -601,30 +602,32 @@ mod tests {
             "Nauterm-RS-0.4.0-linux-x86_64.AppImage.tar.gz",
             "SHA256SUMS.txt",
         ];
-        let assets: Vec<_> = names.into_iter().map(|name| json!({"name":name, "state":"uploaded", "size":3,
-            "browser_download_url":format!("https://github.com/example/nauterm/releases/download/v0.4.0/{name}"), "digest":format!("sha256:{ABC}")})).collect();
-        let bytes = serde_json::to_vec(
-            &json!({"tag_name":"v0.4.0", "html_url":"https://github.com/example/nauterm/releases/tag/v0.4.0", "draft":false,"prerelease":false,"assets":assets}),
-        )?;
-        let release = decode(
-            &Repository::parse("example/nauterm")?,
-            "0.3.9",
-            Target::current(),
-            &bytes,
-        )?;
-        assert!(Plan::new(&release).is_ok());
-        let mut changed = release.clone();
-        changed.checksums = None;
-        assert!(Plan::new(&changed).is_err());
-        changed = release.clone();
-        changed.asset.as_mut().unwrap().url = "https://other.invalid/package".into();
-        assert!(Plan::new(&changed).is_err());
-        changed = release.clone();
-        changed.checksums.as_mut().unwrap().size = MAX_CHECKSUMS + 1;
-        assert!(Plan::new(&changed).is_err());
-        changed = release;
-        changed.version = "0.5.0".into();
-        assert!(Plan::new(&changed).is_err());
+        for tag in ["v0.4.0", "rs-v0.4.0"] {
+            let assets: Vec<_> = names.into_iter().map(|name| json!({"name":name, "state":"uploaded", "size":3,
+                "browser_download_url":format!("https://github.com/example/nauterm/releases/download/{tag}/{name}"), "digest":format!("sha256:{ABC}")})).collect();
+            let bytes = serde_json::to_vec(
+                &json!({"tag_name":tag, "html_url":format!("https://github.com/example/nauterm/releases/tag/{tag}"), "draft":false,"prerelease":false,"assets":assets}),
+            )?;
+            let release = decode(
+                &Repository::parse("example/nauterm")?,
+                "0.3.9",
+                Target::current(),
+                &bytes,
+            )?;
+            assert!(Plan::new(&release).is_ok());
+            let mut changed = release.clone();
+            changed.checksums = None;
+            assert!(Plan::new(&changed).is_err());
+            changed = release.clone();
+            changed.asset.as_mut().unwrap().url = "https://other.invalid/package".into();
+            assert!(Plan::new(&changed).is_err());
+            changed = release.clone();
+            changed.checksums.as_mut().unwrap().size = MAX_CHECKSUMS + 1;
+            assert!(Plan::new(&changed).is_err());
+            changed = release;
+            changed.version = "0.5.0".into();
+            assert!(Plan::new(&changed).is_err());
+        }
         Ok(())
     }
 }

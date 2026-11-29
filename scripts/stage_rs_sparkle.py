@@ -66,7 +66,10 @@ def feed(repository: str, arch: str, public_key: str) -> dict:
     if arch not in ("arm64", "x86_64"):
         raise ValueError("Sparkle requires a single supported macOS architecture")
     return {
-        "SUFeedURL": f"https://github.com/{repository}/releases/latest/download/appcast-rs-{arch}.xml",
+        "SUFeedURL": (
+            f"https://raw.githubusercontent.com/{repository}/nauterm-update-feeds"
+            f"/rs/appcast-rs-{arch}.xml"
+        ),
         "SUPublicEDKey": public_key,
         "SUEnableAutomaticChecks": False,
     }

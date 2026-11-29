@@ -119,7 +119,7 @@ brew install --cask nauterm
 
 ### 手动下载
 
-从 [GitHub 最新版本](https://github.com/korvect/nauterm/releases/latest) 下载对应平台的软件包。每个标签版本都包含 `SHA256SUMS.txt`，可用于验证下载的构建产物。
+从 [GitHub Releases](https://github.com/korvect/nauterm/releases) 下载对应平台的软件包。Flutter 对应 Nauterm，Rust 对应 Nauterm RS。每个标签版本都包含 `SHA256SUMS.txt`，可用于验证下载的构建产物。
 
 AppImage 使用 `.tar.gz` 压缩包发布，以便在下载后保留可执行权限；使用前请先解压。
 
@@ -268,7 +268,15 @@ cargo test \
 
 也可以从 GitHub Actions 手动启动 **Quality Gates** 工作流。标准运行会在 Linux 上检查 Flutter、Rust、发布元数据、生成资源、许可证和 Mosh ABI；另在 Linux、macOS、Windows 上编译 GPUI 客户端并执行模型／隔离文件检查，macOS 还会构建 app bundle，均不启动应用做 UI 验证。界面仍手动检查。启用可选集成检查后，还会在 Linux、macOS 和 Windows 上运行桌面集成测试。
 
-普通推送到 `main` 不会自动消耗 CI 分钟数。匹配 `v*` 的标签会运行质量检查、构建发布包、生成校验和并发布 GitHub Release。
+普通推送到 `main` 不会自动消耗 CI 分钟数。发布工作流根据标签选择客户端，运行质量检查、构建软件包并上传校验和。
+
+- `v0.4.2` 同时发布两个客户端，标题为 **Nauterm 0.4.2**，要求两端版本一致。
+- `flutter-v0.4.2` 只发布 Flutter，标题为 **Nauterm 0.4.2 (Flutter)**，使用 `pubspec.yaml` 的版本。
+- `rs-v0.4.2` 只发布 Rust，标题为 **Nauterm RS 0.4.2**，使用 Cargo 工作区的版本。
+
+稳定版上传完成后，工作流会推进 `nauterm-update-feeds` 分支中对应客户端的更新渠道。合发会检查两个渠道并推进尚未达到该版本的渠道。更新渠道与发布产物位于同一个仓库。
+
+仍使用 GitHub 仓库全局 Latest 的旧版客户端需要手动升级一次，才能进入独立更新渠道。新发布会保留旧的 Latest 入口，避免已安装的客户端误选安装包。
 
 ## 项目结构
 

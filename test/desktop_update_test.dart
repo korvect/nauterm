@@ -35,8 +35,8 @@ void main() {
       _asset('Nauterm-1.0.0-windows-x86_64.zip'),
       _asset('Nauterm-1.0.0-windows-x86_64-setup.exe'),
       _asset('Nauterm-1.0.0-linux-x86_64.AppImage.tar.gz'),
-      _asset('nauterm_1.2.0-1_amd64.deb'),
-      _asset('nauterm-1.2.0-1.x86_64.rpm'),
+      _asset('nauterm_1.0.0-1_amd64.deb'),
+      _asset('nauterm-1.0.0-1.x86_64.rpm'),
     ];
 
     test('selects the Windows installer and never the zip', () {
@@ -46,6 +46,7 @@ void main() {
           platform: DesktopUpdatePlatform.windows,
           architecture: DesktopUpdateArchitecture.x86_64,
         ),
+        '1.0.0',
       );
       expect(match?.$1.name, 'Nauterm-1.0.0-windows-x86_64-setup.exe');
       expect(match?.$2, DesktopUpdateAssetKind.windowsInstaller);
@@ -61,6 +62,7 @@ void main() {
           platform: DesktopUpdatePlatform.macos,
           architecture: DesktopUpdateArchitecture.arm64,
         ),
+        '1.0.0',
       );
       expect(match?.$1.name, 'Nauterm-1.0.0-macos-arm64.app.zip');
       expect(match?.$2, DesktopUpdateAssetKind.macosArchive);
@@ -68,8 +70,8 @@ void main() {
 
     test('honors Debian and RPM Linux package preferences', () {
       for (final (preference, expectedName) in [
-        (DesktopUpdateAssetKind.deb, 'nauterm_1.2.0-1_amd64.deb'),
-        (DesktopUpdateAssetKind.rpm, 'nauterm-1.2.0-1.x86_64.rpm'),
+        (DesktopUpdateAssetKind.deb, 'nauterm_1.0.0-1_amd64.deb'),
+        (DesktopUpdateAssetKind.rpm, 'nauterm-1.0.0-1.x86_64.rpm'),
         (
           DesktopUpdateAssetKind.appImage,
           'Nauterm-1.0.0-linux-x86_64.AppImage.tar.gz',
@@ -82,11 +84,103 @@ void main() {
             architecture: DesktopUpdateArchitecture.x86_64,
             linuxPackagePreference: preference,
           ),
+          '1.0.0',
         );
         expect(match?.$1.name, expectedName);
         expect(match?.$2, preference);
       }
     });
+
+    test('requires the Flutter product, exact version and target', () {
+      final match = selectUpdateAsset(
+        [
+          _asset('nauterm-rs_0.4.2-3_linux-x86_64.deb'),
+          _asset('nauterm_0.4.2-3_linux-x86_64.deb.backup'),
+          _asset('nauterm_0.4.20-3_linux-x86_64.deb'),
+          _asset('nauterm_0.4.2-3_linux-arm64.deb'),
+          _asset('nauterm_0.4.2-3_linux-x86_64.deb'),
+        ],
+        const DesktopUpdateTarget(
+          platform: DesktopUpdatePlatform.linux,
+          architecture: DesktopUpdateArchitecture.x86_64,
+          linuxPackagePreference: DesktopUpdateAssetKind.deb,
+        ),
+        '0.4.2',
+      );
+      expect(match?.$1.name, 'nauterm_0.4.2-3_linux-x86_64.deb');
+    });
+  });
+
+  group('Flutter update channel', () {
+    for (final tag in ['flutter-v0.4.2', 'v0.4.2']) {
+      test('discovers $tag from the Flutter channel', () async {
+        final requests = <Uri>[];
+        final service = _updateService((request) async {
+          requests.add(request.url);
+          if (request.url == _flutterChannel) {
+            return _jsonResponse({'tag': tag, 'version': '0.4.2'});
+          }
+          return _releaseResponse(tag, [
+            'Nauterm-RS-0.4.2-windows-x86_64-setup.exe',
+            _flutterWindowsPackage,
+          ]);
+        });
+
+        final update = await service.check('0.4.1');
+        expect(update.release?.version, '0.4.2');
+        expect(update.release?.asset.name, _flutterWindowsPackage);
+        expect(requests, [_flutterChannel, _tagUrl(tag)]);
+      });
+    }
+
+    test('falls back to legacy releases when the channel is missing', () async {
+      final service = _updateService((request) async {
+        if (request.url == _flutterChannel) return http.Response('', 404);
+        expect(request.url, _latestRelease);
+        return _releaseResponse('v0.4.2', [_flutterWindowsPackage]);
+      });
+      final update = await service.check('0.4.1');
+      expect(update.release?.asset.name, _flutterWindowsPackage);
+    });
+
+    test('ignores Rust-only assets in the legacy latest release', () async {
+      final service = _updateService((request) async {
+        if (request.url == _flutterChannel) return http.Response('', 404);
+        expect(request.url, _latestRelease);
+        return _releaseResponse('v0.4.2', [
+          'Nauterm-RS-0.4.2-windows-x86_64-setup.exe',
+        ]);
+      });
+      expect((await service.check('0.4.1')).updateAvailable, isFalse);
+    });
+
+    test('rejects a channel manifest that points to a Rust release', () async {
+      final service = _updateService((request) async {
+        expect(request.url, _flutterChannel);
+        return _jsonResponse({'tag': 'rs-v0.4.2', 'version': '0.4.2'});
+      });
+      await expectLater(
+        service.check('0.4.1'),
+        throwsA(isA<DesktopUpdateException>()),
+      );
+    });
+
+    test(
+      'rejects a release tag that differs from the channel manifest',
+      () async {
+        final service = _updateService((request) async {
+          if (request.url == _flutterChannel) {
+            return _jsonResponse({'tag': 'flutter-v0.4.2', 'version': '0.4.2'});
+          }
+          expect(request.url, _tagUrl('flutter-v0.4.2'));
+          return _releaseResponse('v0.4.2', [_flutterWindowsPackage]);
+        });
+        await expectLater(
+          service.check('0.4.1'),
+          throwsA(isA<DesktopUpdateException>()),
+        );
+      },
+    );
   });
 
   test('update check requires a configured repository', () async {
@@ -299,6 +393,50 @@ void main() {
     service.close();
   });
 }
+
+final _flutterChannel = Uri.parse(
+  'https://raw.githubusercontent.com/korvect/nauterm/nauterm-update-feeds/flutter/latest.json',
+);
+final _latestRelease = Uri.parse(
+  'https://api.github.com/repos/korvect/nauterm/releases/latest',
+);
+const _flutterWindowsPackage = 'Nauterm-0.4.2-windows-x86_64-setup.exe';
+
+Uri _tagUrl(String tag) => Uri.parse(
+  'https://api.github.com/repos/korvect/nauterm/releases/tags/$tag',
+);
+
+DesktopUpdateService _updateService(MockClientHandler respond) {
+  final service = DesktopUpdateService(
+    repository: 'korvect/nauterm',
+    target: const DesktopUpdateTarget(
+      platform: DesktopUpdatePlatform.windows,
+      architecture: DesktopUpdateArchitecture.x86_64,
+    ),
+    client: MockClient(respond),
+  );
+  addTearDown(service.close);
+  return service;
+}
+
+http.Response _jsonResponse(Map<String, Object> payload) =>
+    http.Response.bytes(utf8.encode(jsonEncode(payload)), 200);
+
+http.Response _releaseResponse(String tag, List<String> names) => _jsonResponse(
+  {
+    'tag_name': tag,
+    'html_url': 'https://github.com/korvect/nauterm/releases/tag/$tag',
+    'assets': [
+      for (final name in names)
+        {
+          'name': name,
+          'browser_download_url':
+              'https://github.com/korvect/nauterm/releases/download/$tag/$name',
+          'size': 100,
+        },
+    ],
+  },
+);
 
 ({String name, Uri? uri, int size}) _asset(String name) =>
     (name: name, uri: Uri.parse('https://example.com/$name'), size: 100);

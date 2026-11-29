@@ -31,6 +31,8 @@ on:
   push:
     tags:
       - "v*"
+      - "flutter-v*"
+      - "rs-v*"
 
 permissions:
   contents: read
@@ -39,7 +41,6 @@ env:
   FLUTTER_VERSION: 3.50.1
   RUST_TOOLCHAIN: 1.99.1
   ZIG_VERSION: 0.17.1
-  RELEASE_CLIENT: ${{ inputs.client || 'all' }}
   NAUTERM_BUILD_NUMBER: ${{ github.run_number }}
   NAUTERM_UPDATE_REPOSITORY: ${{ vars.NAUTERM_UPDATE_REPOSITORY || github.repository }}
   NAUTERM_GITHUB_CLIENT_ID: ${{ vars.NAUTERM_GITHUB_CLIENT_ID }}
@@ -48,14 +49,44 @@ env:
   NAUTERM_DROPBOX_CLIENT_ID: ${{ vars.NAUTERM_DROPBOX_CLIENT_ID }}
 
 concurrency:
-  group: release-packages-${{ github.ref }}-${{ github.event_name }}
+  group: release-packages-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
+  release-plan:
+    name: Resolve release scope and versions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      client: ${{ steps.plan.outputs.client }}
+      flutter_version: ${{ steps.plan.outputs.flutter_version }}
+      rust_version: ${{ steps.plan.outputs.rust_version }}
+      publish: ${{ steps.plan.outputs.publish }}
+      prerelease: ${{ steps.plan.outputs.prerelease }}
+      version: ${{ steps.plan.outputs.version }}
+      title: ${{ steps.plan.outputs.title }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - id: plan
+        env:
+          REQUESTED_CLIENT: ${{ inputs.client || 'all' }}
+        run: bash scripts/ci/verify_versions.sh --plan --client "$REQUESTED_CLIENT"
+      - name: Verify update repository
+        if: >-
+          steps.plan.outputs.publish == 'true' &&
+          (inputs.platform || 'all') == 'all' &&
+          (inputs.arch || 'all') == 'all'
+        run: |
+          if [[ "${NAUTERM_UPDATE_REPOSITORY,,}" != "${GITHUB_REPOSITORY,,}" ]]; then
+            echo "Tagged releases must use the publishing repository as NAUTERM_UPDATE_REPOSITORY." >&2
+            exit 1
+          fi
+
   quality-gates:
+    needs: release-plan
     uses: ./.github/workflows/quality-gates.yml
     with:
-      client: ${{ inputs.client || 'all' }}
+      client: ${{ needs.release-plan.outputs.client }}
       integration: false
 
   select-builds:
@@ -168,10 +199,12 @@ jobs:
 
   macos:
     name: macOS ${{ matrix.arch }}
-    needs: select-builds
+    needs: [release-plan, select-builds]
     if: needs.select-builds.outputs.macos_enabled == 'true'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
+    env:
+      RELEASE_CLIENT: ${{ needs.release-plan.outputs.client }}
     strategy:
       fail-fast: true
       matrix: ${{ fromJSON(needs.select-builds.outputs.macos_matrix) }}
@@ -180,10 +213,6 @@ jobs:
 
       - name: Install prebuilt libghostty-vt
         run: bash scripts/ci/install_ghostty_macos.sh
-
-      - id: version
-        run: |
-          echo "value=$(awk '/^version: / { split($2, parts, "+"); print parts[1]; exit }' pubspec.yaml)" >> "$GITHUB_OUTPUT"
 
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         if: env.RELEASE_CLIENT != 'rust'
@@ -266,14 +295,15 @@ jobs:
         id: packages
         run: >-
           python3 scripts/ci/verify_release_packages.py dist
-          '${{ steps.version.outputs.value }}' "$NAUTERM_BUILD_NUMBER"
+          '${{ needs.release-plan.outputs.flutter_version }}' "$NAUTERM_BUILD_NUMBER"
+          --rust-version '${{ needs.release-plan.outputs.rust_version }}'
           --platform macos --arch '${{ matrix.arch }}' --client "$RELEASE_CLIENT"
 
       - name: Upload Flutter macOS packages
         if: env.RELEASE_CLIENT != 'rust'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: nauterm-${{ steps.version.outputs.value }}-macos-${{ matrix.arch }}
+          name: nauterm-${{ needs.release-plan.outputs.flutter_version }}-macos-${{ matrix.arch }}
           path: ${{ steps.packages.outputs.flutter }}
           if-no-files-found: error
           retention-days: ${{ github.event_name == 'push' && 1 || 7 }}
@@ -282,17 +312,19 @@ jobs:
         if: env.RELEASE_CLIENT != 'flutter'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: nauterm-rs-${{ steps.version.outputs.value }}-macos-${{ matrix.arch }}
+          name: nauterm-rs-${{ needs.release-plan.outputs.rust_version }}-macos-${{ matrix.arch }}
           path: ${{ steps.packages.outputs.rs }}
           if-no-files-found: error
           retention-days: ${{ github.event_name == 'push' && 1 || 7 }}
 
   linux:
     name: Linux ${{ matrix.arch }}
-    needs: select-builds
+    needs: [release-plan, select-builds]
     if: needs.select-builds.outputs.linux_enabled == 'true'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
+    env:
+      RELEASE_CLIENT: ${{ needs.release-plan.outputs.client }}
     strategy:
       fail-fast: true
       matrix: ${{ fromJSON(needs.select-builds.outputs.linux_matrix) }}
@@ -303,10 +335,6 @@ jobs:
         with:
           version: ${{ env.ZIG_VERSION }}
           use-cache: false
-
-      - id: version
-        run: |
-          echo "value=$(awk '/^version: / { split($2, parts, "+"); print parts[1]; exit }' pubspec.yaml)" >> "$GITHUB_OUTPUT"
 
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         if: env.RELEASE_CLIENT != 'rust' && matrix.arch == 'x86_64'
@@ -402,14 +430,15 @@ jobs:
         id: packages
         run: >-
           python3 scripts/ci/verify_release_packages.py dist
-          '${{ steps.version.outputs.value }}' "$NAUTERM_BUILD_NUMBER"
+          '${{ needs.release-plan.outputs.flutter_version }}' "$NAUTERM_BUILD_NUMBER"
+          --rust-version '${{ needs.release-plan.outputs.rust_version }}'
           --platform linux --arch '${{ matrix.arch }}' --client "$RELEASE_CLIENT"
 
       - name: Upload Flutter Linux packages
         if: env.RELEASE_CLIENT != 'rust'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: nauterm-${{ steps.version.outputs.value }}-linux-${{ matrix.arch }}
+          name: nauterm-${{ needs.release-plan.outputs.flutter_version }}-linux-${{ matrix.arch }}
           path: ${{ steps.packages.outputs.flutter }}
           if-no-files-found: error
           retention-days: ${{ github.event_name == 'push' && 1 || 7 }}
@@ -418,17 +447,19 @@ jobs:
         if: env.RELEASE_CLIENT != 'flutter'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: nauterm-rs-${{ steps.version.outputs.value }}-linux-${{ matrix.arch }}
+          name: nauterm-rs-${{ needs.release-plan.outputs.rust_version }}-linux-${{ matrix.arch }}
           path: ${{ steps.packages.outputs.rs }}
           if-no-files-found: error
           retention-days: ${{ github.event_name == 'push' && 1 || 7 }}
 
   windows:
     name: Windows ${{ matrix.arch }}
-    needs: select-builds
+    needs: [release-plan, select-builds]
     if: needs.select-builds.outputs.windows_enabled == 'true'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
+    env:
+      RELEASE_CLIENT: ${{ needs.release-plan.outputs.client }}
     strategy:
       fail-fast: true
       matrix: ${{ fromJSON(needs.select-builds.outputs.windows_matrix) }}
@@ -443,12 +474,6 @@ jobs:
         with:
           # Use the native ARM64 MSVC toolchain on windows-11-arm.
           arch: ${{ matrix.arch == 'arm64' && 'arm64' || 'amd64' }}
-
-      - id: version
-        shell: pwsh
-        run: |
-          $version = ((Get-Content pubspec.yaml | Where-Object { $_ -match '^version:\s+' } | Select-Object -First 1) -replace '^version:\s+', '') -split '\+' | Select-Object -First 1
-          "value=$version" >> $env:GITHUB_OUTPUT
 
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         if: env.RELEASE_CLIENT != 'rust' && matrix.arch == 'x86_64'
@@ -526,14 +551,15 @@ jobs:
         shell: pwsh
         run: >-
           python scripts/ci/verify_release_packages.py dist
-          '${{ steps.version.outputs.value }}' "$env:NAUTERM_BUILD_NUMBER"
+          '${{ needs.release-plan.outputs.flutter_version }}' "$env:NAUTERM_BUILD_NUMBER"
+          --rust-version '${{ needs.release-plan.outputs.rust_version }}'
           --platform windows --arch '${{ matrix.arch }}' --client "$env:RELEASE_CLIENT"
 
       - name: Upload Flutter Windows packages
         if: env.RELEASE_CLIENT != 'rust'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: nauterm-${{ steps.version.outputs.value }}-windows-${{ matrix.arch }}
+          name: nauterm-${{ needs.release-plan.outputs.flutter_version }}-windows-${{ matrix.arch }}
           path: ${{ steps.packages.outputs.flutter }}
           if-no-files-found: error
           retention-days: ${{ github.event_name == 'push' && 1 || 7 }}
@@ -542,7 +568,7 @@ jobs:
         if: env.RELEASE_CLIENT != 'flutter'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: nauterm-rs-${{ steps.version.outputs.value }}-windows-${{ matrix.arch }}
+          name: nauterm-rs-${{ needs.release-plan.outputs.rust_version }}-windows-${{ matrix.arch }}
           path: ${{ steps.packages.outputs.rs }}
           if-no-files-found: error
           retention-days: ${{ github.event_name == 'push' && 1 || 7 }}
@@ -550,8 +576,7 @@ jobs:
   release:
     name: Publish GitHub release
     if: >-
-      startsWith(github.ref, 'refs/tags/') &&
-      (inputs.client || 'all') == 'all' &&
+      needs.release-plan.outputs.publish == 'true' &&
       (inputs.platform || 'all') == 'all' &&
       (inputs.arch || 'all') == 'all'
     runs-on: ubuntu-24.04
@@ -559,10 +584,15 @@ jobs:
     permissions:
       contents: write
     needs:
+      - release-plan
       - quality-gates
       - macos
       - linux
       - windows
+    env:
+      RELEASE_CLIENT: ${{ needs.release-plan.outputs.client }}
+      RELEASE_VERSION: ${{ needs.release-plan.outputs.version }}
+      RELEASE_PRERELEASE: ${{ needs.release-plan.outputs.prerelease }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
@@ -571,24 +601,33 @@ jobs:
           path: release-artifacts
           merge-multiple: true
 
-      - name: Verify release versions
-        run: |
-          bash scripts/ci/verify_versions.sh release-artifacts
-          version="$(awk '/^version: / { split($2, parts, "+"); print parts[1]; exit }' pubspec.yaml)"
-          python3 scripts/ci/verify_release_packages.py release-artifacts "$version" "$NAUTERM_BUILD_NUMBER"
+      - name: Verify complete release packages
+        run: >-
+          python3 scripts/ci/verify_release_packages.py release-artifacts
+          "$RELEASE_VERSION" "$NAUTERM_BUILD_NUMBER" --client "$RELEASE_CLIENT"
 
       - name: Publish release assets
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG_NAME: ${{ github.ref_name }}
+          RELEASE_TITLE: ${{ needs.release-plan.outputs.title }}
         run: |
+          set -euo pipefail
           cd release-artifacts
-          RELEASE_TITLE="Nauterm ${TAG_NAME#v}"
           sha256sum * > SHA256SUMS.txt
+          flags=(--title "$RELEASE_TITLE" --latest=false)
+          if [[ "$RELEASE_PRERELEASE" == true ]]; then flags+=(--prerelease); fi
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
             gh release upload "$TAG_NAME" * --clobber
-            gh release edit "$TAG_NAME" --title "$RELEASE_TITLE"
+            gh release edit "$TAG_NAME" "${flags[@]}"
           else
-            gh release create "$TAG_NAME" * --title "$RELEASE_TITLE" --generate-notes
+            gh release create "$TAG_NAME" * --verify-tag --generate-notes "${flags[@]}"
           fi
+
+      - name: Publish client update feeds
+        if: env.RELEASE_PRERELEASE == 'false'
+        run: >-
+          python3 scripts/ci/publish_update_feeds.py --client "$RELEASE_CLIENT"
+          --version "$RELEASE_VERSION" --tag "$GITHUB_REF_NAME"
+          --build "$NAUTERM_BUILD_NUMBER" --artifacts release-artifacts

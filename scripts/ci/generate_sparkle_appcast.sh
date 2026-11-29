@@ -4,13 +4,12 @@ set -euo pipefail
 ARCH="${1:?architecture is required}"
 CLIENT="${2:-flutter}"
 case "$CLIENT" in
-  flutter) APP_PREFIX=Nauterm; FEED_PREFIX=appcast ;;
-  rs) APP_PREFIX=Nauterm-RS; FEED_PREFIX=appcast-rs ;;
+  flutter) APP_PREFIX=Nauterm; FEED_PREFIX=appcast; VERSION_CLIENT=flutter ;;
+  rs) APP_PREFIX=Nauterm-RS; FEED_PREFIX=appcast-rs; VERSION_CLIENT=rust ;;
   *) echo 'Client must be flutter or rs.' >&2; exit 2 ;;
 esac
 DIST_DIR="${DIST_DIR:-dist}"
-PUBSPEC_VERSION="$(awk '/^version: / { print $2; exit }' pubspec.yaml)"
-VERSION="${PUBSPEC_VERSION%%+*}"
+VERSION="$(bash scripts/ci/verify_versions.sh --client "$VERSION_CLIENT" --version-only)"
 ARCHIVE="$DIST_DIR/${APP_PREFIX}-${VERSION}-macos-${ARCH}.app.zip"
 
 : "${SPARKLE_PRIVATE_KEY:?SPARKLE_PRIVATE_KEY is required for tagged releases}"

@@ -36,13 +36,15 @@ def main():
     parser.add_argument("directory", type=Path)
     parser.add_argument("version")
     parser.add_argument("build", type=int)
+    parser.add_argument("--rust-version", help="RS version when it differs from the Flutter version")
     parser.add_argument("--client", choices=("all", "flutter", "rust"), default="all")
     parser.add_argument("--platform", choices=PLATFORMS)
     parser.add_argument("--arch", choices=ARCHITECTURES)
     args = parser.parse_args()
     if bool(args.platform) != bool(args.arch):
         parser.error("--platform and --arch must be specified together")
-    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?", args.version):
+    versions = {"flutter": args.version, "rs": args.rust_version or args.version}
+    if any(not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?", version) for version in versions.values()):
         parser.error("invalid release version")
     if not 1 <= args.build <= 65535:
         parser.error("build number must be from 1 through 65535")
@@ -56,7 +58,7 @@ def main():
             args.directory / name
             for platform in platforms
             for arch in architectures
-            for name in package_names(client, platform, arch, args.version, args.build, tag)
+            for name in package_names(client, platform, arch, versions[client], args.build, tag)
         ]
         for client in CLIENTS
         if selected_client in ("all", client)

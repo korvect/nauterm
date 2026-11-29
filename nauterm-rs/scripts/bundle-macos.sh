@@ -19,7 +19,7 @@ if [[ ! "$build_number" =~ ^[0-9]+$ ]] || [[ ${#build_number} -gt 5 ]] || (( 10#
   exit 1
 fi
 
-bash "$repository/scripts/ci/verify_versions.sh" >&2
+bash "$repository/scripts/ci/verify_versions.sh" --client rust >&2
 bash "$repository/scripts/ci/verify_app_icons.sh" --generated-only >&2
 work="$(mktemp -d "${TMPDIR:-/tmp}/nauterm-rs-bundle.XXXXXX")"
 staging=''

@@ -13,6 +13,10 @@ const String defaultUpdateRepository = String.fromEnvironment(
   'NAUTERM_UPDATE_REPOSITORY',
 );
 
+final _flutterReleaseTag = RegExp(
+  r'^(?:flutter-)?v((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))$',
+);
+
 enum DesktopUpdatePlatform { macos, windows, linux }
 
 enum DesktopUpdateArchitecture { x86_64, arm64 }
@@ -243,9 +247,47 @@ class DesktopUpdateService {
         '--dart-define=NAUTERM_UPDATE_REPOSITORY=owner/repository.',
       );
     }
+    final channel = await _client
+        .get(
+          Uri.https(
+            'raw.githubusercontent.com',
+            '/$repository/nauterm-update-feeds/flutter/latest.json',
+          ),
+        )
+        .timeout(_requestTimeout);
+
+    String? tag;
+    if (channel.statusCode != 404) {
+      if (channel.statusCode != 200) {
+        throw DesktopUpdateException(
+          'Unable to read the Flutter update channel (HTTP ${channel.statusCode}).',
+        );
+      }
+      final pointer = _decodeUpdateObject(channel.bodyBytes);
+      final channelTag = pointer['tag'];
+      final version = pointer['version'];
+      if (channelTag is! String ||
+          version is! String ||
+          _flutterReleaseTag.firstMatch(channelTag)?.group(1) != version) {
+        throw const DesktopUpdateException(
+          'The Flutter update channel is invalid.',
+        );
+      }
+      if (compareVersions(version, currentVersion) <= 0) {
+        return DesktopUpdateCheck(
+          currentVersion: currentVersion,
+          release: null,
+        );
+      }
+      tag = channelTag;
+    }
+
     final response = await _client
         .get(
-          Uri.https('api.github.com', '/repos/$repository/releases/latest'),
+          Uri.https(
+            'api.github.com',
+            '/repos/$repository/releases/${tag == null ? 'latest' : 'tags/$tag'}',
+          ),
           headers: const {
             'Accept': 'application/vnd.github+json',
             'X-GitHub-Api-Version': '2022-11-28',
@@ -259,12 +301,13 @@ class DesktopUpdateService {
       );
     }
 
-    final json = jsonDecode(response.body);
-    if (json is! Map<String, dynamic>) {
-      throw const DesktopUpdateException('The release response is invalid.');
-    }
-    final release = parseGitHubRelease(json, target);
-    if (compareVersions(release.version, currentVersion) <= 0) {
+    final release = parseGitHubRelease(
+      _decodeUpdateObject(response.bodyBytes),
+      target,
+      expectedTag: tag,
+    );
+    if (release == null ||
+        compareVersions(release.version, currentVersion) <= 0) {
       return DesktopUpdateCheck(currentVersion: currentVersion, release: null);
     }
     return DesktopUpdateCheck(currentVersion: currentVersion, release: release);
@@ -645,15 +688,41 @@ rmdir "\$helper_dir"
 bool _isUpdateWebUri(Uri uri) =>
     uri.scheme == 'https' && uri.host.isNotEmpty && uri.userInfo.isEmpty;
 
-DesktopUpdateRelease parseGitHubRelease(
+Map<String, dynamic> _decodeUpdateObject(List<int> bytes) {
+  try {
+    final json = jsonDecode(utf8.decode(bytes));
+    if (json is Map<String, dynamic>) return json;
+  } on FormatException {
+    // Report a consistent error for invalid UTF-8 or JSON.
+  }
+  throw const DesktopUpdateException('The update response is invalid.');
+}
+
+DesktopUpdateRelease? parseGitHubRelease(
   Map<String, dynamic> json,
-  DesktopUpdateTarget target,
-) {
-  final tag = (json['tag_name'] as String? ?? '').trim();
+  DesktopUpdateTarget target, {
+  String? expectedTag,
+}) {
+  final tag = json['tag_name'];
+  if (tag is! String || tag.isEmpty) {
+    throw const DesktopUpdateException('The release response is incomplete.');
+  }
+  final version = _flutterReleaseTag.firstMatch(tag)?.group(1);
+  if (version == null || json['draft'] == true || json['prerelease'] == true) {
+    if (expectedTag == null) return null;
+    throw const DesktopUpdateException(
+      'The Flutter update channel must point to a stable release.',
+    );
+  }
+  if (expectedTag != null && tag != expectedTag) {
+    throw const DesktopUpdateException(
+      'The release tag does not match the Flutter update channel.',
+    );
+  }
+
   final releaseUrl = Uri.tryParse(json['html_url'] as String? ?? '');
   final rawAssets = json['assets'];
-  if (tag.isEmpty ||
-      releaseUrl == null ||
+  if (releaseUrl == null ||
       !_isUpdateWebUri(releaseUrl) ||
       rawAssets is! List) {
     throw const DesktopUpdateException('The release response is incomplete.');
@@ -680,14 +749,15 @@ DesktopUpdateRelease parseGitHubRelease(
   final checksum = assets
       .where((asset) => asset.name == 'SHA256SUMS.txt')
       .firstOrNull;
-  final match = selectUpdateAsset(assets, target);
+  final match = selectUpdateAsset(assets, target, version);
   if (match == null) {
+    if (expectedTag == null) return null;
     throw const DesktopUpdateException(
-      'No update package is available for this platform and architecture.',
+      'No Flutter update package is available for this platform and architecture.',
     );
   }
   return DesktopUpdateRelease(
-    version: tag.replaceFirst(RegExp(r'^[vV]'), ''),
+    version: version,
     title: (json['name'] as String?)?.trim().isNotEmpty == true
         ? (json['name'] as String).trim()
         : tag,
@@ -707,54 +777,59 @@ DesktopUpdateRelease parseGitHubRelease(
 selectUpdateAsset(
   List<({String name, Uri? uri, int size})> assets,
   DesktopUpdateTarget target,
+  String version,
 ) {
-  final platform = target.platform.name;
-  final arch = target.architecture.name;
-  bool baseMatch(({String name, Uri? uri, int size}) asset) {
-    final name = asset.name.toLowerCase();
-    if (target.platform == DesktopUpdatePlatform.macos) {
-      final archNames = target.architecture == DesktopUpdateArchitecture.x86_64
-          ? const ['x86_64']
-          : const ['arm64', 'aarch64'];
-      return name.contains('macos') && archNames.any(name.contains);
-    }
-    if (target.platform == DesktopUpdatePlatform.windows) {
-      return name.contains(platform) && name.contains(arch);
-    }
-    final archNames = target.architecture == DesktopUpdateArchitecture.x86_64
-        ? const ['x86_64', 'amd64']
-        : const ['arm64', 'aarch64'];
-    return archNames.any(name.contains) &&
-        (name.contains('linux') ||
-            name.endsWith('.deb') ||
-            name.endsWith('.rpm'));
-  }
+  final escapedVersion = RegExp.escape(version);
+  final primaryArch = target.architecture.name;
+  final macArch = target.architecture == DesktopUpdateArchitecture.arm64
+      ? '(?:arm64|aarch64)'
+      : primaryArch;
+  final linuxArch = target.architecture == DesktopUpdateArchitecture.arm64
+      ? '(?:arm64|aarch64)'
+      : '(?:x86_64|amd64)';
+  const build = '(?:-[0-9]{1,5})?';
 
-  final candidates = assets.where(baseMatch);
-  final extensions = switch (target.platform) {
-    DesktopUpdatePlatform.macos => const [
-      ('.app.zip', DesktopUpdateAssetKind.macosArchive),
+  final candidates = switch (target.platform) {
+    DesktopUpdatePlatform.macos => [
+      (
+        'Nauterm-$escapedVersion-macos-$macArch\\.app\\.zip',
+        DesktopUpdateAssetKind.macosArchive,
+      ),
     ],
-    DesktopUpdatePlatform.windows => const [
-      ('-setup.exe', DesktopUpdateAssetKind.windowsInstaller),
+    DesktopUpdatePlatform.windows => [
+      (
+        'Nauterm-$escapedVersion-windows-$primaryArch-setup\\.exe',
+        DesktopUpdateAssetKind.windowsInstaller,
+      ),
     ],
     DesktopUpdatePlatform.linux => [
-      switch (target.linuxPackagePreference) {
-        DesktopUpdateAssetKind.deb => ('.deb', DesktopUpdateAssetKind.deb),
-        DesktopUpdateAssetKind.rpm => ('.rpm', DesktopUpdateAssetKind.rpm),
-        _ => ('.appimage.tar.gz', DesktopUpdateAssetKind.appImage),
-      },
-      ('.appimage.tar.gz', DesktopUpdateAssetKind.appImage),
-      ('.appimage', DesktopUpdateAssetKind.appImage),
-      ('.deb', DesktopUpdateAssetKind.deb),
-      ('.rpm', DesktopUpdateAssetKind.rpm),
+      (
+        'Nauterm-$escapedVersion-linux-$linuxArch\\.AppImage\\.tar\\.gz',
+        DesktopUpdateAssetKind.appImage,
+      ),
+      (
+        'Nauterm-$escapedVersion-linux-$linuxArch\\.AppImage',
+        DesktopUpdateAssetKind.appImage,
+      ),
+      (
+        'nauterm_$escapedVersion${build}_(?:linux-)?$linuxArch\\.deb',
+        DesktopUpdateAssetKind.deb,
+      ),
+      (
+        'nauterm-$escapedVersion$build\\.(?:linux-)?$linuxArch\\.rpm',
+        DesktopUpdateAssetKind.rpm,
+      ),
     ],
   };
-  for (final extension in extensions) {
-    for (final candidate in candidates) {
-      if (candidate.name.toLowerCase().endsWith(extension.$1)) {
-        return (candidate, extension.$2);
-      }
+  final preference = target.linuxPackagePreference;
+  final ordered = [
+    ...candidates.where((candidate) => candidate.$2 == preference),
+    ...candidates.where((candidate) => candidate.$2 != preference),
+  ];
+  for (final (pattern, kind) in ordered) {
+    final match = RegExp('^$pattern\$', caseSensitive: false);
+    for (final asset in assets) {
+      if (match.hasMatch(asset.name)) return (asset, kind);
     }
   }
   return null;

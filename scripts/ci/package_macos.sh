@@ -56,7 +56,7 @@ if [ -n "${SPARKLE_PUBLIC_ED_KEY:-}" ]; then
   {
     printf '%s\n' 'SLASH = /'
     printf 'SPARKLE_PUBLIC_ED_KEY = %s\n' "$ESCAPED_PUBLIC_KEY"
-    printf 'SPARKLE_FEED_URL = https:/$()/github.com/%s/releases/latest/download/appcast-%s.xml\n' \
+    printf 'SPARKLE_FEED_URL = https:/$()/raw.githubusercontent.com/%s/nauterm-update-feeds/flutter/appcast-%s.xml\n' \
       "$UPDATE_REPOSITORY" "$ARCH"
   } > macos/Flutter/ephemeral/Sparkle.xcconfig
 else

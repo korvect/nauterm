@@ -146,7 +146,8 @@ cask.
 ### Manual download
 
 Download the package for your platform from the
-[latest GitHub release](https://github.com/korvect/nauterm/releases/latest).
+[GitHub Releases page](https://github.com/korvect/nauterm/releases). Choose
+the Nauterm package for Flutter or the Nauterm RS package for Rust.
 Every tagged release includes a `SHA256SUMS.txt` file for verifying downloaded
 artifacts.
 
@@ -341,9 +342,22 @@ checks run separately on Linux, macOS and Windows; the macOS job also assembles
 the app bundle without launching it. UI verification remains manual. The optional integration run adds
 desktop integration tests on Linux, macOS, and Windows.
 
-Normal pushes to `main` do not automatically consume CI minutes. Tags matching
-`v*` run quality checks, build release packages, generate checksums, and publish
-a GitHub release.
+Normal pushes to `main` do not automatically consume CI minutes. The release
+workflow runs quality checks, builds packages, and publishes checksums for the
+client selected by the tag.
+
+- `v0.4.2` publishes both clients as **Nauterm 0.4.2**. Their versions must match.
+- `flutter-v0.4.2` publishes only Flutter as **Nauterm 0.4.2 (Flutter)**, using `pubspec.yaml`.
+- `rs-v0.4.2` publishes only Rust as **Nauterm RS 0.4.2**, using the Cargo workspace version.
+
+Stable releases advance the selected clients' update feeds on the
+`nauterm-update-feeds` branch after all packages are uploaded. A combined
+release advances both feeds if its version is newer for each client. The
+workflow publishes feeds to the same repository as the release assets.
+
+Builds that still use GitHub's repository-wide Latest release need a one-time
+manual upgrade to join these channels. New releases leave that legacy Latest
+entry in place so existing clients keep seeing the release they expect.
 
 ## Project structure
 
