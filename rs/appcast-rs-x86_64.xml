@@ -1,0 +1,14 @@
+<?xml version="1.0" standalone="yes"?>
+<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+    <channel>
+        <title>Nauterm RS</title>
+        <item>
+            <title>0.4.2</title>
+            <pubDate>Sun, 29 Nov 2026 09:27:40 +0000</pubDate>
+            <sparkle:version>86</sparkle:version>
+            <sparkle:shortVersionString>0.4.2</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/korvect/nauterm/releases/download/v0.4.2/Nauterm-RS-0.4.2-macos-x86_64.app.zip" length="31127424" type="application/octet-stream" sparkle:edSignature="XmLk2bv7pHXnvSuXT1EVEmeUcq0y5HpFyOC6p5MGFi8krQqB6IOJZ1V1Q4xsIfL6IqcFYMXUmUGdOblnQR8PBg=="/>
+        </item>
+    </channel>
+</rss>
