@@ -69,8 +69,9 @@ interaction verification is manual.
 - GPUI Kit is pinned in this client's `Cargo.toml` to the `v0.11.0-nauterm`
   branch of [korvect/gpui-kit](https://github.com/korvect/gpui-kit/tree/v0.11.0-nauterm).
   The fork carries the shared interaction extensions. The workspace
-  `Cargo.toml` pins the [Linux](https://github.com/korvect/gpui-pre-linux)
-  and [Windows](https://github.com/korvect/gpui-pre-windows) GPUI backend forks.
+  `Cargo.toml` pins the [Linux](https://github.com/korvect/gpui-pre-linux),
+  [macOS](https://github.com/korvect/gpui-pre-macos), and
+  [Windows](https://github.com/korvect/gpui-pre-windows) GPUI backend forks.
 - [Product components](src/components/README.md) provide shared behavior with
   separate workspace, settings and terminal skins. Settings, including AI and
   Sync & Backup, retain their RS-specific page layouts.
