@@ -405,7 +405,7 @@ impl Settings {
         let cursor_shape = SelectModel::new(
             CursorShape::ALL
                 .into_iter()
-                .map(|shape| SelectOption::localized(shape, shape.label()))
+                .map(|shape| SelectOption::localized(shape, shape.label_key()))
                 .collect(),
             Some(values.terminal.cursor_shape),
             window,

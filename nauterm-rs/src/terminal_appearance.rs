@@ -16,12 +16,12 @@ pub enum CursorShape {
 }
 impl CursorShape {
     pub const ALL: [Self; 4] = [Self::Block, Self::Underline, Self::Beam, Self::HollowBlock];
-    pub fn label(self) -> &'static str {
+    pub fn label_key(self) -> &'static str {
         match self {
-            Self::Block => "Block",
-            Self::Underline => "Underline",
-            Self::Beam => "Beam",
-            Self::HollowBlock => "Hollow Block",
+            Self::Block => "settings.terminal.cursor.shape.block",
+            Self::Underline => "settings.terminal.cursor.shape.underline",
+            Self::Beam => "settings.terminal.cursor.shape.beam",
+            Self::HollowBlock => "settings.terminal.cursor.shape.hollowBlock",
         }
     }
     pub fn native(self) -> u32 {

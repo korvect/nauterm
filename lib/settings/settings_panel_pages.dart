@@ -616,7 +616,7 @@ Widget _buildSettingsTerminalContent(_SettingsPanelState state) {
                     values: TerminalCursorShape.values
                         .map((s) => s.name)
                         .toList(growable: false),
-                    format: _cursorShapeLabel,
+                    format: _cursorShapeLabelKey,
                     onChanged: (value) {
                       final shape = TerminalCursorShape.values.firstWhere(
                         (s) => s.name == value,
@@ -1788,12 +1788,12 @@ String _weightLabel(String value) {
   };
 }
 
-String _cursorShapeLabel(String value) {
+String _cursorShapeLabelKey(String value) {
   return switch (value) {
-    'block' => 'Block',
-    'underline' => 'Underline',
-    'beam' => 'Beam',
-    'hollowBlock' => 'Hollow Block',
+    'block' => 'settings.terminal.cursor.shape.block',
+    'underline' => 'settings.terminal.cursor.shape.underline',
+    'beam' => 'settings.terminal.cursor.shape.beam',
+    'hollowBlock' => 'settings.terminal.cursor.shape.hollowBlock',
     _ => value,
   };
 }
