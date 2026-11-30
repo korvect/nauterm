@@ -1308,7 +1308,10 @@ Widget _buildSettingsThemePreviews(_SettingsPanelState state) => Row(
                     : 'settings.terminal.lightTheme',
                 fallback: dark ? 'Dark theme' : 'Light theme',
               ),
-              style: TextStyle(color: _text, fontWeight: FontWeight.w600),
+              style: TextStyle(
+                color: _text,
+                fontWeight: NautermFontWeights.medium,
+              ),
             ),
             const SizedBox(height: 8),
             Material(
