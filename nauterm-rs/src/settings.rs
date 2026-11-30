@@ -1167,16 +1167,22 @@ impl Settings {
                                     .control("settings.terminal.letterSpacing.label", cx),
                             ),
                         )
-                        .child(self.row(
-                            "Weight",
-                            "settings.terminal.weight.description",
-                            self.control(Field::Weight).control("Weight", cx),
-                        ))
-                        .child(self.row(
-                            "Bold Weight",
-                            "settings.terminal.boldWeight.description",
-                            self.control(Field::BoldWeight).control("Bold Weight", cx),
-                        ))
+                        .child(
+                            self.row(
+                                "settings.terminal.weight.label",
+                                "settings.terminal.weight.description",
+                                self.control(Field::Weight)
+                                    .control("settings.terminal.weight.label", cx),
+                            ),
+                        )
+                        .child(
+                            self.row(
+                                "settings.terminal.boldWeight.label",
+                                "settings.terminal.boldWeight.description",
+                                self.control(Field::BoldWeight)
+                                    .control("settings.terminal.boldWeight.label", cx),
+                            ),
+                        )
                         .child(
                             self.row(
                                 "settings.terminal.ligatures.label",
