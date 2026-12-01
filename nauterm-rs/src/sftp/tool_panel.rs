@@ -4,7 +4,7 @@ use super::*;
 use crate::components::ButtonCustomVariant;
 use crate::typography::FontWeights;
 
-fn sort_column_label(sort: Sort) -> &'static str {
+pub(super) fn sort_column_label(sort: Sort) -> &'static str {
     match sort {
         Sort::Name => "common.label.name",
         Sort::Modified => "sftp.label.dateModified",

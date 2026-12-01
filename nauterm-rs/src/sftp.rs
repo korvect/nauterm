@@ -1509,13 +1509,14 @@ impl Render for FilePane {
                             .items_center()
                             .children(
                                 [
-                                    (Sort::Name, "Name", 0.4),
-                                    (Sort::Modified, "Date Modified", 0.25),
-                                    (Sort::Size, "Size", 0.15),
-                                    (Sort::Kind, "Kind", 0.2),
+                                    (Sort::Name, 0.4),
+                                    (Sort::Modified, 0.25),
+                                    (Sort::Size, 0.15),
+                                    (Sort::Kind, 0.2),
                                 ]
                                 .into_iter()
-                                .map(|(sort, label, width)| {
+                                .map(|(sort, width)| {
+                                    let label = tool_panel::sort_column_label(sort);
                                     Button::new(SharedString::from(format!("file-sort-{label}")))
                                         .ghost()
                                         .custom(
@@ -1529,7 +1530,7 @@ impl Render for FilePane {
                                         .text_size(px(12.))
                                         .border_r_1()
                                         .border_color(p.border)
-                                        .raw_label(label)
+                                        .label(label)
                                         .when(self.sort == sort, |button| {
                                             button
                                                 .trailing_icon(if self.ascending {
