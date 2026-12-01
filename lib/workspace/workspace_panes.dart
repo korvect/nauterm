@@ -415,7 +415,7 @@ class _KnownHostsPaneState extends State<_KnownHostsPane> {
                               : 'workspace.description.knownHosts',
                           actionLabel: widget.loading || isSearching
                               ? null
-                              : 'workspace.action.importKnownHosts',
+                              : 'common.action.import',
                           onAction: widget.loading || isSearching
                               ? null
                               : widget.onImport,
@@ -470,10 +470,7 @@ class _KnownHostsToolbar extends StatelessWidget {
     return _WorkspaceToolbarFrame(
       children: [
         _WorkspaceButton(
-          label: context.tr(
-            'workspace.action.importKnownHosts',
-            fallback: 'Import known hosts',
-          ),
+          label: context.tr('common.action.import', fallback: 'Import'),
           size: _WorkspaceControlSize.tiny,
           variant: _WorkspaceButtonVariant.filled,
           height: _workspaceToolbarControlExtent,

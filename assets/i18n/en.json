@@ -1009,7 +1009,6 @@
   "workspace.action.discardChanges": "Discard changes",
   "workspace.action.duplicate": "Duplicate",
   "workspace.action.exportCsv": "Export CSV…",
-  "workspace.action.importKnownHosts": "Import known hosts",
   "workspace.action.selectTerminalTheme": "Select terminal theme",
   "workspace.action.useAutomaticIcon": "Use automatic icon",
   "workspace.closeWindow.activeForwards": "There are still {count} active port forwards. Close this window anyway?",

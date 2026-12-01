@@ -1009,7 +1009,6 @@
   "workspace.action.discardChanges": "丢弃修改",
   "workspace.action.duplicate": "创建副本",
   "workspace.action.exportCsv": "导出 CSV…",
-  "workspace.action.importKnownHosts": "导入已知主机",
   "workspace.action.selectTerminalTheme": "选择终端主题",
   "workspace.action.useAutomaticIcon": "使用自动图标",
   "workspace.closeWindow.activeForwards": "仍有 {count} 个端口转发正在运行。仍要关闭此窗口吗？",

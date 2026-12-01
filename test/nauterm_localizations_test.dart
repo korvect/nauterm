@@ -376,11 +376,8 @@ void main() {
   test('known hosts import uses shared action and result messages', () async {
     final english = await NautermLocalizations.load(const Locale('en'));
     final chinese = await NautermLocalizations.load(const Locale('zh', 'CN'));
-    expect(
-      english.tr('workspace.action.importKnownHosts'),
-      'Import known hosts',
-    );
-    expect(chinese.tr('workspace.action.importKnownHosts'), '导入已知主机');
+    expect(english.tr('common.action.import'), 'Import');
+    expect(chinese.tr('common.action.import'), '导入');
     expect(
       english.tr('workspace.knownHosts.import.successOne'),
       'Imported 1 known host.',

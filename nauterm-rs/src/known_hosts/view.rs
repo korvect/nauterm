@@ -415,7 +415,7 @@ impl Render for KnownHosts {
         );
         let sort = self.preferences.sort;
         let search_open = self.preferences.search_open || !self.search.read(cx).value().is_empty();
-        let import_label = crate::localization::text(cx, "workspace.action.importKnownHosts");
+        let import_label = crate::localization::text(cx, "common.action.import");
         let collapse_labels = crate::components::management::toolbar_labels_collapsed(
             self.parent_width
                 .unwrap_or_else(|| width - crate::layout::sidebar_width(width)),
@@ -570,7 +570,7 @@ impl Render for KnownHosts {
                                         Button::new("empty-import-known-hosts")
                                             .primary()
                                             .icon(crate::assets::icon(IconName::Plus))
-                                            .label("workspace.action.importKnownHosts")
+                                            .label("common.action.import")
                                             .disabled(self.busy)
                                             .on_click(cx.listener(|view, _, window, cx| {
                                                 view.import(window, cx)
