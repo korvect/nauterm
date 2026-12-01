@@ -31,27 +31,39 @@ pub struct Entry {
     pub mode: Option<u32>,
 }
 impl Entry {
+    pub fn permissions(&self) -> Option<String> {
+        if self.parent {
+            return None;
+        }
+        self.mode.map(permissions)
+    }
+
     pub fn compact_subtitle(&self) -> String {
+        let modified = self
+            .modified
+            .and_then(|time| i64::try_from(time).ok())
+            .and_then(|time| chrono::DateTime::from_timestamp(time, 0))
+            .map(|time| {
+                time.with_timezone(&chrono::Local)
+                    .format("%Y-%m-%d %H:%M")
+                    .to_string()
+            });
+        self.compact_subtitle_with_modified(modified.as_deref())
+    }
+
+    pub fn compact_subtitle_with_modified(&self, modified: Option<&str>) -> String {
         if self.parent {
             return String::new();
         }
         let mut parts = Vec::new();
-        if let Some(mode) = self.mode {
-            parts.push(permissions(mode));
+        if let Some(permissions) = self.permissions() {
+            parts.push(permissions);
         }
         if !self.directory {
             parts.push(format_size(self.size));
         }
-        if let Some(time) = self
-            .modified
-            .and_then(|time| i64::try_from(time).ok())
-            .and_then(|time| chrono::DateTime::from_timestamp(time, 0))
-        {
-            parts.push(
-                time.with_timezone(&chrono::Local)
-                    .format("%Y-%m-%d %H:%M")
-                    .to_string(),
-            );
+        if let Some(modified) = modified {
+            parts.push(modified.to_owned());
         }
         parts.join(" · ")
     }

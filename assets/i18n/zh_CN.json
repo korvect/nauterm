@@ -893,6 +893,7 @@
   "sftp.error.verifyFile": "无法验证 {name}：{error}",
   "sftp.favorites.loading": "正在加载收藏…",
   "sftp.field.destinationPath": "目标路径",
+  "sftp.format.modifiedDateTime": "{year}-{month}-{day} {hour24}:{minute}",
   "sftp.label.cancelTask": "取消任务",
   "sftp.label.clearTasks": "清除任务",
   "sftp.label.connectToHost": "连接到主机",

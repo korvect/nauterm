@@ -19,6 +19,7 @@ use crate::{
     ui::{CloseEditor, SelectCards},
     vault::Vault,
 };
+use chrono::{Datelike, Timelike};
 use gpui_kit::base::input::{InputEvent, InputState};
 use gpui_kit::{
     assets::IconName,
@@ -1105,11 +1106,33 @@ impl FilePane {
             .and_then(|seconds| i64::try_from(seconds).ok())
             .and_then(|seconds| chrono::DateTime::from_timestamp(seconds, 0))
             .map(|time| {
-                time.with_timezone(&chrono::Local)
-                    .format("%Y-%m-%d %H:%M")
-                    .to_string()
-            })
-            .unwrap_or("—".into());
+                let local = time.with_timezone(&chrono::Local);
+                let year = local.year().to_string();
+                let month = local.month().to_string();
+                let day = local.day().to_string();
+                let hour12 = (match local.hour() % 12 {
+                    0 => 12,
+                    hour => hour,
+                })
+                .to_string();
+                let hour24 = format!("{:02}", local.hour());
+                let minute = format!("{:02}", local.minute());
+                let period = if local.hour() >= 12 { "PM" } else { "AM" };
+                crate::localization::format(
+                    cx,
+                    "sftp.format.modifiedDateTime",
+                    &[
+                        ("year", &year),
+                        ("month", &month),
+                        ("day", &day),
+                        ("hour12", &hour12),
+                        ("hour24", &hour24),
+                        ("minute", &minute),
+                        ("period", period),
+                    ],
+                )
+                .to_string()
+            });
         let menu_owner = cx.entity().downgrade();
         Button::new(SharedString::from(entry.path.clone()))
             .when(!entry.parent && self.peer.is_some(), |button| {
@@ -1220,7 +1243,7 @@ impl FilePane {
                 actions::menu(menu, menu_owner.clone(), selected, remote, cx)
             })
             .when(self.compact, |button| {
-                let metadata = entry.compact_subtitle();
+                let metadata = entry.compact_subtitle_with_modified(modified.as_deref());
                 button.child(
                     div()
                         .w_full()
@@ -1301,10 +1324,29 @@ impl FilePane {
                                 .child(
                                     div()
                                         .min_w_0()
-                                        .line_height(px(18.))
-                                        .whitespace_nowrap()
-                                        .text_ellipsis()
-                                        .child(entry.name.clone()),
+                                        .flex()
+                                        .flex_col()
+                                        .justify_center()
+                                        .child(
+                                            div()
+                                                .min_w_0()
+                                                .line_height(px(16.))
+                                                .whitespace_nowrap()
+                                                .text_ellipsis()
+                                                .child(entry.name.clone()),
+                                        )
+                                        .when_some(entry.permissions(), |view, permissions| {
+                                            view.child(
+                                                div()
+                                                    .min_w_0()
+                                                    .text_size(px(11.))
+                                                    .line_height(px(12.))
+                                                    .text_color(muted)
+                                                    .whitespace_nowrap()
+                                                    .text_ellipsis()
+                                                    .child(permissions),
+                                            )
+                                        }),
                                 ),
                         )
                         .child(
@@ -1319,7 +1361,7 @@ impl FilePane {
                                 .child(if entry.parent {
                                     String::new()
                                 } else {
-                                    modified.clone()
+                                    modified.clone().unwrap_or_else(|| "—".into())
                                 }),
                         )
                         .child(

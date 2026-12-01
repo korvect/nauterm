@@ -1150,10 +1150,19 @@ double _sftpBreadcrumbPartWidth(
 }
 
 String _formatSftpModified(DateTime date) {
-  final hour = date.hour % 12 == 0 ? 12 : date.hour % 12;
-  final minute = date.minute.toString().padLeft(2, '0');
-  final period = date.hour >= 12 ? 'PM' : 'AM';
-  return '${date.month}/${date.day}/${date.year}, $hour:$minute $period';
+  final local = date.toLocal();
+  return tr(
+    'sftp.format.modifiedDateTime',
+    args: {
+      'year': local.year,
+      'month': local.month,
+      'day': local.day,
+      'hour12': local.hour % 12 == 0 ? 12 : local.hour % 12,
+      'hour24': local.hour.toString().padLeft(2, '0'),
+      'minute': local.minute.toString().padLeft(2, '0'),
+      'period': local.hour >= 12 ? 'PM' : 'AM',
+    },
+  );
 }
 
 String _formatSftpSize(int size) {

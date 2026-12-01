@@ -893,6 +893,7 @@
   "sftp.error.verifyFile": "Unable to verify {name}: {error}",
   "sftp.favorites.loading": "Loading favorites…",
   "sftp.field.destinationPath": "Destination path",
+  "sftp.format.modifiedDateTime": "{month}/{day}/{year}, {hour12}:{minute} {period}",
   "sftp.label.cancelTask": "Cancel task",
   "sftp.label.clearTasks": "Clear Tasks",
   "sftp.label.connectToHost": "Connect to host",

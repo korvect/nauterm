@@ -900,8 +900,7 @@ class _TerminalSftpFileRowState extends State<_TerminalSftpFileRow> {
       if (!widget.entry.isParent && widget.entry.permissions.trim().isNotEmpty)
         widget.entry.permissions.trim(),
       if (!widget.entry.isDirectory) _formatBytes(widget.entry.size),
-      if (!widget.entry.isParent)
-        _compactTerminalDateTime(widget.entry.modified),
+      if (!widget.entry.isParent) _formatSftpModified(widget.entry.modified),
     ].join(' · ');
     return Listener(
       onPointerDown: _handlePointerDown,
