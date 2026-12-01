@@ -108,7 +108,7 @@ impl Settings {
                 .px(px(12.))
                 .raw_tooltip(tooltip.clone())
                 .accessibility_label(format!("{label} {tooltip}"))
-                .disabled(state.busy || status == Some(true))
+                .disabled(state.busy)
                 .child(
                     SettingsText::Label
                         .apply(div())
