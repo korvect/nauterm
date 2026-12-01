@@ -870,7 +870,7 @@ impl Nauterm {
                 )
                 .child(
                     div()
-                        .text_size(px(16.))
+                        .text_size(px(crate::typography::FontSizes::XXL))
                         .font_weight(FontWeights::MEDIUM)
                         .child(crate::localization::text(
                             cx,

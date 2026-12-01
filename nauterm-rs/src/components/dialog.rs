@@ -170,7 +170,7 @@ impl RenderOnce for DialogFrame {
                     .rounded_t(px(11.))
                     .border_b_1()
                     .border_color(colors.border)
-                    .text_size(px(15.))
+                    .text_size(px(crate::typography::FontSizes::XL))
                     .line_height(relative(1.2))
                     .font_weight(FontWeights::REGULAR)
                     .child(match self.title {

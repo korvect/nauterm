@@ -1475,7 +1475,7 @@ impl Render for FilePane {
                 .child(
                     div()
                         .mt(px(28.))
-                        .text_size(px(16.))
+                        .text_size(px(crate::typography::FontSizes::XXL))
                         .font_weight(FontWeights::SEMIBOLD)
                         .child(crate::localization::text(cx, "sftp.label.connectToHost")),
                 )

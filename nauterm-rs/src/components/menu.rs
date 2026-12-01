@@ -2,7 +2,7 @@
 //! Commands run before one dismissal event; only enabled actions are invokable.
 use super::ScrollbarsExt;
 use super::{button::Button, motion, overlay::Overlay};
-use crate::{palette::Palette, typography::FontWeights};
+use crate::{palette::Palette, typography::ComponentText};
 use gpui_kit::base::{ElementExt, Placement};
 use gpui_kit::{
     assets::IconName,
@@ -137,18 +137,17 @@ pub(super) const DROPDOWN_HORIZONTAL_INSET: f32 = 5.;
 pub(super) const DROPDOWN_VERTICAL_INSET: f32 = 6.;
 
 pub(super) fn dropdown_row<const S: bool>(id: impl Into<ElementId>) -> Button<S> {
-    Button::<S>::new(id)
-        .ink_ripple(false)
-        .ghost()
-        .h(px(DROPDOWN_ROW_HEIGHT))
-        .w_full()
-        .px(px(10.))
-        .rounded(px(6.))
-        .focusable(false)
-        .tab_stop(false)
-        .text_size(px(12.))
-        .line_height(relative(1.5))
-        .font_weight(FontWeights::REGULAR)
+    ComponentText::DropdownItem.apply(
+        Button::<S>::new(id)
+            .ink_ripple(false)
+            .ghost()
+            .h(px(DROPDOWN_ROW_HEIGHT))
+            .w_full()
+            .px(px(10.))
+            .rounded(px(6.))
+            .focusable(false)
+            .tab_stop(false),
+    )
 }
 
 #[derive(Clone)]
@@ -781,7 +780,7 @@ impl MenuState {
         };
         let row = dropdown_row::<S>(item_id(cx.entity().entity_id(), index))
             .when(self.menu.card, |row| {
-                row.h(px(35.)).px(px(8.)).rounded(px(7.)).text_size(px(13.))
+                row.h(px(35.)).px(px(8.)).rounded(px(7.))
             })
             .when(item.caption.is_some(), |row| row.h(px(44.)))
             .disabled(item.disabled)

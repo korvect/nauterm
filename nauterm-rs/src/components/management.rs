@@ -175,7 +175,7 @@ impl RenderOnce for EmptyState {
                     .child(
                         div()
                             .mt(px(14.))
-                            .text_size(px(16.))
+                            .text_size(px(crate::typography::FontSizes::XXL))
                             .font_weight(FontWeights::MEDIUM)
                             .text_color(p.text)
                             .child(crate::localization::translated_view(title)),

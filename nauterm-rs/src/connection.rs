@@ -855,7 +855,7 @@ impl Connection {
                 .when(!challenge.name.trim().is_empty(), |view| {
                     view.child(
                         div()
-                            .text_size(px(15.))
+                            .text_size(px(crate::typography::FontSizes::XL))
                             .font_weight(FontWeights::SEMIBOLD)
                             .child(challenge.name.clone()),
                     )

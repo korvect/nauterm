@@ -703,7 +703,7 @@ impl Render for QuickConnect {
                                     .flex_1()
                                     .min_w_0()
                                     .truncate()
-                                    .text_size(px(15.))
+                                    .text_size(px(crate::typography::FontSizes::XL))
                                     .font_weight(FontWeights::MEDIUM)
                                     .child(crate::localization::text(
                                         cx,

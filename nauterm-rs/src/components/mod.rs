@@ -67,6 +67,7 @@ pub use select::{
     SelectAction, SelectCreate, SelectEdited, SelectEvent, SelectModel, SelectOption,
 };
 
+use crate::typography::FontSizes;
 use gpui_kit::component::Size;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -82,7 +83,7 @@ impl ControlMetrics {
     pub fn settings_button() -> Self {
         Self {
             height: 29.,
-            font: 12.,
+            font: FontSizes::BASE,
             line_height: 18.,
             padding: 13.,
             vertical_padding: 0.,
@@ -95,7 +96,7 @@ impl ControlMetrics {
             } else {
                 34.
             },
-            font: 14.,
+            font: FontSizes::BASE,
             line_height: 18.,
             padding: 10.,
             vertical_padding: 4.,
@@ -105,10 +106,10 @@ impl ControlMetrics {
         // workspace_form_controls.dart::_WorkspaceControlSize.
         let (height, font, padding) = match size {
             Size::XSmall => (24., 12., 8.),
-            Size::Small => (24., 14., 9.),
-            Size::Medium => (32., 14., 12.),
-            Size::Large => (40., 14., 14.),
-            Size::Size(height) => (height.into(), 14., 12.),
+            Size::Small => (24., FontSizes::BASE, 9.),
+            Size::Medium => (32., FontSizes::BASE, 12.),
+            Size::Large => (40., FontSizes::BASE, 14.),
+            Size::Size(height) => (height.into(), FontSizes::BASE, 12.),
         };
         Self {
             height,
@@ -144,14 +145,19 @@ mod tests {
     #[test]
     fn settings_metrics_do_not_reuse_workspace_control_sizes() {
         assert_eq!(ControlMetrics::settings_button().height, 29.);
-        assert_eq!(ControlMetrics::settings_button().font, 12.);
+        assert_eq!(ControlMetrics::settings_button().font, FontSizes::BASE);
+        assert_eq!(
+            ControlMetrics::settings_input(Size::Medium).font,
+            FontSizes::BASE
+        );
         assert_eq!(ControlMetrics::settings_input(Size::Medium).height, 34.);
         assert_eq!(ControlMetrics::settings_input(Size::Small).height, 31.);
         assert_eq!(
             ControlMetrics::settings_input(Size::Medium).line_height,
             18.
         );
-        assert_eq!(ControlMetrics::input(Size::Medium).line_height, 21.);
+        assert_eq!(ControlMetrics::input(Size::Medium).font, FontSizes::BASE);
+        assert_eq!(ControlMetrics::input(Size::Medium).line_height, 19.5);
         assert_ne!(
             ControlMetrics::settings_button(),
             ControlMetrics::button(Size::Medium)
@@ -161,9 +167,9 @@ mod tests {
     fn reference_control_sizes_are_shared_not_page_constants() {
         for (size, button, input, font, padding) in [
             (Size::XSmall, 24., 16., 12., 8.),
-            (Size::Small, 24., 24., 14., 9.),
-            (Size::Medium, 32., 32., 14., 12.),
-            (Size::Large, 40., 40., 14., 14.),
+            (Size::Small, 24., 24., FontSizes::BASE, 9.),
+            (Size::Medium, 32., 32., FontSizes::BASE, 12.),
+            (Size::Large, 40., 40., FontSizes::BASE, 14.),
         ] {
             let metrics = ControlMetrics::button(size);
             assert_eq!(

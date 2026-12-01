@@ -1,5 +1,8 @@
 //! Settings labels are external, never the workspace's animated outline label.
-use crate::{palette::Palette, typography::FontWeights};
+use crate::{
+    palette::Palette,
+    typography::{FontSizes, FontWeights},
+};
 use gpui_kit::{component::ActiveTheme, prelude::*, *};
 
 #[derive(IntoElement)]
@@ -37,7 +40,7 @@ impl RenderOnce for Field {
                     .id((ElementId::from(&self.focus), "settings-label"))
                     .role(Role::Label)
                     .aria_label(self.label.clone())
-                    .text_size(px(12.))
+                    .text_size(px(FontSizes::SM))
                     .line_height(px(18.))
                     .font_weight(FontWeights::REGULAR)
                     .text_color(p.text)

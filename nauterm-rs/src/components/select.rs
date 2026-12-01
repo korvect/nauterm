@@ -2,7 +2,10 @@
 //! Search/highlight are drafts; only an enabled option or Clear commits an ID.
 //! Editable mode keeps manual text in its owning InputState independently.
 use super::{Field, menu, overlay::Overlay, settings};
-use crate::{palette::Palette, typography::FontWeights};
+use crate::{
+    palette::Palette,
+    typography::{ComponentText, FontSizes, FontWeights},
+};
 use gpui_kit::base::{
     Placement, Select as BaseSelect,
     input::{InputEvent, InputState},
@@ -775,14 +778,19 @@ impl<V: Clone + PartialEq + 'static> SelectState<V> {
         } else {
             rgba(0)
         };
+        let title = div().flex_1().min_w_0().whitespace_nowrap().text_ellipsis();
+        let title = if S {
+            title.text_size(px(FontSizes::BASE))
+        } else {
+            ComponentText::DropdownItem.apply(title)
+        };
         let option = menu::dropdown_row::<S>(("select-option", index))
             .content_start()
             .when(terminal, |row| row.ink_ripple(true).px(px(9.)))
-            .when(!S, |row| row.text_size(px(14.)))
             .when(S, |row| {
                 row.h(px(34.))
                     .rounded(px(5.))
-                    .text_size(px(14.))
+                    .text_size(px(FontSizes::BASE))
                     .font_weight(if selected {
                         FontWeights::SEMIBOLD
                     } else {
@@ -864,14 +872,7 @@ impl<V: Clone + PartialEq + 'static> SelectState<V> {
                     .gap(px(8.))
                     .w_full()
                     .when_some(option.leading(), |row, leading| row.child(leading))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .whitespace_nowrap()
-                            .text_ellipsis()
-                            .child(option.title.clone()),
-                    )
+                    .child(title.child(option.title.clone()))
                     .when_some(option.font_sample.clone(), |row, (family, sample)| {
                         row.child(
                             div()
@@ -883,7 +884,7 @@ impl<V: Clone + PartialEq + 'static> SelectState<V> {
                                 .font(font(family))
                                 .font_weight(FontWeights::REGULAR)
                                 .text_color(p.muted)
-                                .text_size(px(13.))
+                                .text_size(px(FontSizes::BASE))
                                 .child(sample),
                         )
                     })
@@ -989,7 +990,7 @@ impl<V: Clone + PartialEq + 'static> SelectState<V> {
                             row.ink_ripple(true)
                                 .h(px(34.))
                                 .rounded(px(0.))
-                                .text_size(px(14.))
+                                .text_size(px(FontSizes::BASE))
                                 .font_weight(FontWeights::REGULAR)
                         })
                         .role(Role::ListBoxOption)
@@ -1133,7 +1134,7 @@ impl<V: Clone + PartialEq + 'static> SelectState<V> {
                 v.child(
                     div()
                         .p(px(12.))
-                        .text_size(px(12.))
+                        .text_size(px(FontSizes::SM))
                         .text_color(p.muted)
                         .child(crate::localization::text(cx, "workspace.label.noMatches")),
                 )

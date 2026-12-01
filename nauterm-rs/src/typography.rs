@@ -1,6 +1,18 @@
 //! Product text roles, including platform font-selection compatibility.
 use gpui_kit::{FontWeight, Styled, px};
 
+/// Shared product font-size scale. `BASE` is the default 13px body size.
+pub struct FontSizes;
+impl FontSizes {
+    pub const XS: f32 = 11.;
+    pub const SM: f32 = 12.;
+    pub const BASE: f32 = 13.;
+    pub const LG: f32 = 14.;
+    pub const XL: f32 = 15.;
+    pub const XXL: f32 = 16.;
+    pub const XXXL: f32 = 20.;
+}
+
 pub struct FontWeights;
 impl FontWeights {
     // Product roles from lib/ui/nauterm_typography.dart. CoreText reports the
@@ -9,6 +21,22 @@ impl FontWeights {
     pub const MEDIUM: FontWeight = ui_weight(500, cfg!(target_os = "macos"));
     pub const SEMIBOLD: FontWeight = ui_weight(500, cfg!(target_os = "macos"));
     pub const BOLD: FontWeight = FontWeight(600.);
+}
+
+/// Semantic typography roles shared by reusable workspace components.
+#[derive(Clone, Copy)]
+pub enum ComponentText {
+    DropdownItem,
+}
+impl ComponentText {
+    pub fn apply<T: Styled>(self, element: T) -> T {
+        match self {
+            Self::DropdownItem => element
+                .text_size(px(FontSizes::BASE))
+                .line_height(px(FontSizes::BASE * 1.5))
+                .font_weight(FontWeights::REGULAR),
+        }
+    }
 }
 
 const fn ui_weight(reference: u16, macos: bool) -> FontWeight {
@@ -35,14 +63,14 @@ pub enum SettingsText {
 impl SettingsText {
     pub fn apply<T: Styled>(self, element: T) -> T {
         let (size, line, weight) = match self {
-            Self::Body => (14., 20., FontWeights::REGULAR),
-            Self::PageTitle => (20., 28., FontWeights::SEMIBOLD),
-            Self::Intro => (12., 17.2, FontWeights::REGULAR),
-            Self::Label => (14., 19.6, FontWeights::REGULAR),
-            Self::Description => (12., 16.2, FontWeights::REGULAR),
-            Self::Header => (14., 20., FontWeights::SEMIBOLD),
-            Self::Section => (11., 15.95, FontWeight::BOLD),
-            Self::Caption => (13., 18.6, FontWeights::REGULAR),
+            Self::Body => (FontSizes::BASE, 20., FontWeights::REGULAR),
+            Self::PageTitle => (FontSizes::XXXL, 28., FontWeights::SEMIBOLD),
+            Self::Intro => (FontSizes::SM, 17.2, FontWeights::REGULAR),
+            Self::Label => (FontSizes::LG, 19.6, FontWeights::REGULAR),
+            Self::Description => (FontSizes::SM, 16.2, FontWeights::REGULAR),
+            Self::Header => (FontSizes::LG, 20., FontWeights::SEMIBOLD),
+            Self::Section => (FontSizes::XS, 15.95, FontWeight::BOLD),
+            Self::Caption => (FontSizes::BASE, 18.6, FontWeights::REGULAR),
         };
         element
             .text_size(px(size))
