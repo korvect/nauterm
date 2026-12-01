@@ -987,14 +987,6 @@ class _TerminalConnectionPageState extends State<_TerminalConnectionPage> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          tr(
-            'workspace.label.enterUsername',
-            fallback: 'Please enter username',
-          ),
-          style: _connectionBodyStyle.copyWith(fontWeight: FontWeight.w500),
-        ),
-        const SizedBox(height: 20),
         _WorkspaceInput(
           controller: _usernameController,
           label: tr('common.label.username', fallback: 'Username'),
