@@ -145,15 +145,15 @@ pub(crate) struct TerminalPresentation {
 impl EventEmitter<ConnectionEvent> for Connection {}
 
 fn action(id: &str, label: &str, primary: bool, compact: bool) -> Button {
-    Button::new(SharedString::from(id.to_owned()))
-        .with_size(if compact {
-            gpui_kit::component::Size::XSmall
-        } else {
-            gpui_kit::component::Size::Small
-        })
-        .h(px(if compact { 24. } else { 36. }))
+    let button = Button::new(SharedString::from(id.to_owned()));
+    let button = if compact {
+        button.with_size(gpui_kit::component::Size::XSmall)
+    } else {
+        button
+    };
+    button
         .flex_shrink_0()
-        .px(px(if compact { 8. } else { 16. }))
+        .when(!compact, |button| button.h(px(36.)).px(px(16.)))
         .rounded(px(8.))
         .label(label.to_owned())
         .when(primary, |button| button.primary())

@@ -917,7 +917,7 @@ impl FilePane {
                     div().flex_1().min_w_0().child(
                         Input::new(&self.path)
                             .palette(p)
-                            .small()
+                            .with_size(gpui_kit::component::Size::Medium)
                             .aria_label(crate::localization::text(cx, "sftp.action.editPath")),
                     ),
                 )
@@ -1009,7 +1009,7 @@ impl FilePane {
                         view.child(
                             Input::new(&self.path)
                                 .palette(p)
-                                .small()
+                                .with_size(gpui_kit::component::Size::Medium)
                                 .aria_label(crate::localization::text(cx, "sftp.action.editPath")),
                         )
                     })
@@ -1272,7 +1272,7 @@ impl FilePane {
                                         .text_ellipsis()
                                         .text_size(px(11.5))
                                         .line_height(px(16.))
-                                        .font_weight(FontWeights::MEDIUM)
+                                        .font_weight(FontWeights::REGULAR)
                                         .child(entry.name.clone()),
                                 )
                                 .when(!metadata.is_empty(), |view| {
@@ -1296,7 +1296,7 @@ impl FilePane {
                         .flex()
                         .items_center()
                         .text_size(px(12.))
-                        .font_weight(FontWeights::MEDIUM)
+                        .font_weight(FontWeights::REGULAR)
                         .text_color(text)
                         .child(
                             div()

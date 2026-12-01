@@ -251,7 +251,7 @@ class _PendingHostConnectionPageState
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              tr('common.label.protocol', fallback: 'Protocol'),
+              tr('connection.protocol.title', fallback: 'Choose protocol'),
               style: TextStyle(
                 color: _text,
                 fontSize: NautermFontSizes.titleSmall,

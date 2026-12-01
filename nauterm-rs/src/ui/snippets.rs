@@ -523,7 +523,7 @@ impl Nauterm {
                             .gap(px(12.))
                             .child(div().w_full().flex_shrink_0().child(
                                 editor.fields.packages.terminal_form_with_actions(
-                                    "Package",
+                                    "common.label.package",
                                     busy,
                                     p,
                                     vec![crate::components::SelectAction::new(
@@ -536,7 +536,7 @@ impl Nauterm {
                             .child(
                                 div().w_full().flex_shrink_0().child(
                                     Field::input(&editor.description, "common.label.description")
-                                        .with_size(gpui_kit::component::Size::Medium)
+                                        .with_size(gpui_kit::component::Size::Size(px(30.)))
                                         .with_palette(Some(p))
                                         .disabled(busy),
                                 ),
@@ -548,7 +548,7 @@ impl Nauterm {
                                         "common.label.script *",
                                         230.,
                                     )
-                                    .with_size(gpui_kit::component::Size::Medium)
+                                    .with_size(gpui_kit::component::Size::Size(px(30.)))
                                     .with_palette(Some(p))
                                     .disabled(busy)
                                     .error(script_error.map(Into::into)),
@@ -1249,9 +1249,7 @@ impl Nauterm {
                     .when_some(tab.tools.snippet_search.clone(), |view, search| {
                         view.child(
                             Input::new(&search)
-                                .palette(p)
-                                .h(px(34.))
-                                .text_size(px(12.))
+                                .terminal_control(p)
                                 .aria_label(crate::localization::text(
                                     cx,
                                     "workspace.terminalTools.snippets.search",

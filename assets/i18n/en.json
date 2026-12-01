@@ -270,6 +270,7 @@
   "connection.auth.interactiveRetry": "Authentication failed. Try again.",
   "connection.auth.securityKeyPin.title": "Unlock FIDO2 security key",
   "connection.auth.securityKeyPin.description": "Enter the device PIN to continue SSH authentication.",
+  "connection.protocol.title": "Choose protocol",
   "connection.protocol.select": "Select {protocol}",
   "connection.ssh.portRange": "SSH port must be between 1 and 65535.",
   "connection.telnet.disabled": "Telnet is not enabled for this Host.",

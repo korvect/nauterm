@@ -207,7 +207,7 @@ impl HostPicker {
                                     .w_full()
                                     .truncate()
                                     .text_size(px(13.))
-                                    .font_weight(FontWeights::MEDIUM)
+                                    .font_weight(FontWeights::REGULAR)
                                     .child(name),
                             )
                             .child(

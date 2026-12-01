@@ -778,19 +778,24 @@ impl<V: Clone + PartialEq + 'static> SelectState<V> {
         } else {
             rgba(0)
         };
-        let title = div().flex_1().min_w_0().whitespace_nowrap().text_ellipsis();
-        let title = if S {
-            title.text_size(px(ControlMetrics::font_size(
-                gpui_kit::component::Size::Medium,
-            )))
+        let title_size = if terminal {
+            FontSizes::SM
+        } else if S {
+            ControlMetrics::font_size(Size::Medium)
         } else {
-            title.text_size(px(ControlMetrics::font_size(
-                gpui_kit::component::Size::Large,
-            )))
+            ControlMetrics::font_size(Size::Large)
         };
+        let title = div()
+            .flex_1()
+            .min_w_0()
+            .whitespace_nowrap()
+            .text_ellipsis()
+            .text_size(px(title_size));
         let option = menu::dropdown_row::<S>(("select-option", index))
             .content_start()
-            .when(terminal, |row| row.ink_ripple(true).px(px(9.)))
+            .when(terminal, |row| {
+                row.ink_ripple(true).px(px(9.)).text_size(px(FontSizes::SM))
+            })
             .when(S, |row| {
                 row.h(px(34.))
                     .rounded(px(5.))
@@ -803,10 +808,8 @@ impl<V: Clone + PartialEq + 'static> SelectState<V> {
                         FontWeight::NORMAL
                     })
             })
-            .when(!S, |row| {
-                row.text_size(px(ControlMetrics::font_size(
-                    gpui_kit::component::Size::Large,
-                )))
+            .when(!S && !terminal, |row| {
+                row.text_size(px(ControlMetrics::font_size(Size::Large)))
             })
             .role(Role::ListBoxOption)
             .accessibility_label(option.title.clone())
@@ -995,7 +998,7 @@ impl<V: Clone + PartialEq + 'static> SelectState<V> {
                     menu::dropdown_row::<false>(("select-create", index))
                         .content_start()
                         .when(terminal, |row| {
-                            row.ink_ripple(true).px(px(9.)).text_size(px(11.5))
+                            row.ink_ripple(true).px(px(9.)).text_size(px(FontSizes::SM))
                         })
                         .when(settings, |row| {
                             row.ink_ripple(true)
@@ -1310,7 +1313,7 @@ impl<V: Clone + PartialEq + 'static> SelectState<V> {
             .when(S, |v| v.h(px(34.)).pr(px(8.)))
             .when_some(self.presentation.terminal_palette, |v, palette| {
                 if self.presentation.terminal_form {
-                    v.with_size(gpui_kit::component::Size::Medium)
+                    v.with_size(Size::Size(px(30.)))
                         .palette(palette)
                         .bg(palette.control)
                 } else {
@@ -1537,7 +1540,7 @@ impl<V: Clone + PartialEq + 'static> Render for SelectState<V> {
             )
             .with_palette(self.presentation.terminal_palette)
             .when(self.presentation.terminal_form, |field| {
-                field.with_size(gpui_kit::component::Size::Medium)
+                field.with_size(Size::Size(px(30.)))
             })
             .disabled(self.presentation.disabled)
             .error(missing.then(|| "The selected item is no longer available.".into()))
@@ -1684,19 +1687,31 @@ impl<V: Clone + PartialEq + 'static> SelectModel<V> {
         palette: Palette,
         filterable: bool,
     ) -> AnyElement {
+        self.terminal_control_with_actions(label, false, palette, filterable, vec![])
+    }
+    pub fn terminal_control_with_actions(
+        &self,
+        label: &'static str,
+        disabled: bool,
+        palette: Palette,
+        filterable: bool,
+        actions: Vec<SelectAction>,
+    ) -> AnyElement {
         SelectView {
             state: self.state.clone(),
             presentation: Presentation {
                 label: label.into(),
                 terminal_palette: Some(palette),
+                disabled,
                 filterable,
                 cleanable: filterable,
+                actions,
                 ..Default::default()
             },
         }
         .into_any_element()
     }
-    /// Floating-label workspace form, projected into the terminal's palette.
+    /// Floating-label workspace form projected into the terminal palette.
     pub fn terminal_form_with_actions(
         &self,
         label: &'static str,

@@ -242,7 +242,7 @@ impl Connection {
                 div()
                     .flex_shrink_0()
                     .font_weight(FontWeights::MEDIUM)
-                    .child(crate::localization::text(cx, "common.label.protocol")),
+                    .child(crate::localization::text(cx, "connection.protocol.title")),
             )
             .child(
                 div()

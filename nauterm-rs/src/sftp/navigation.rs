@@ -178,7 +178,7 @@ impl FilePane {
         canvas(
             move |bounds, window, cx| {
                 let mut style = window.text_style();
-                style.font_weight = FontWeights::MEDIUM;
+                style.font_weight = FontWeights::REGULAR;
                 let widths: Vec<_> = parts
                     .iter()
                     .map(|part| {
@@ -187,7 +187,12 @@ impl FilePane {
                         f32::from(
                             window
                                 .text_system()
-                                .shape_line(label, px(12.), &[run], None)
+                                .shape_line(
+                                    label,
+                                    px(crate::typography::FontSizes::BASE),
+                                    &[run],
+                                    None,
+                                )
                                 .width(),
                         ) + 23.
                     })
@@ -214,12 +219,15 @@ impl FilePane {
                         .child(
                             Button::new("sftp-breadcrumb-overflow")
                                 .ghost()
-                                .toolbar()
                                 .custom(crate::components::ButtonCustomVariant::for_surface(p))
                                 .ink_ripple(false)
+                                .flex_shrink_0()
+                                .h(px(28.))
                                 .w(px(22.))
                                 .p_0()
                                 .label("…")
+                                .text_size(px(crate::typography::FontSizes::BASE))
+                                .line_height(px(18.))
                                 .tooltip(
                                     parts[..start]
                                         .iter()
@@ -256,16 +264,18 @@ impl FilePane {
                     row = row.child(
                         Button::new(("sftp-breadcrumb", index))
                             .ghost()
-                            .toolbar()
                             .custom(crate::components::ButtonCustomVariant::for_surface(p))
                             .ink_ripple(false)
+                            .flex_shrink_0()
                             .h(px(28.))
                             .w(px(width))
                             .px(px(2.))
                             .content_start()
                             .content_gap(px(3.))
-                            .text_size(px(12.))
+                            .text_size(px(crate::typography::FontSizes::BASE))
                             .line_height(px(18.))
+                            .font_weight(FontWeights::REGULAR)
+                            .icon_size(px(16.))
                             .icon(
                                 Icon::new(IconName::Folder)
                                     .size(px(16.))

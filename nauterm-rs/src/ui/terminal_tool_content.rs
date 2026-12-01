@@ -293,9 +293,8 @@ impl Nauterm {
                     )
                     .child(
                         Input::new(search)
-                            .palette(p)
-                            .bg(p.control)
-                            .prefix(icon(IconName::Search)),
+                            .terminal_control(p)
+                            .prefix(icon(IconName::Search).size(px(16.))),
                     ),
             )
             .when(count == 0, |v| {
@@ -464,11 +463,9 @@ impl Nauterm {
             })
             .child(
                 Input::new(search)
-                    .palette(p)
-                    .bg(p.control)
-                    .h(px(34.))
+                    .terminal_control(p)
                     .aria_label(crate::localization::text(cx, "common.label.searchThemes"))
-                    .prefix(icon(IconName::Search).size(px(14.))),
+                    .prefix(icon(IconName::Search).size(px(16.))),
             );
         let mut body = div()
             .size_full()

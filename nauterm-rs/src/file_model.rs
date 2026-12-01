@@ -38,19 +38,6 @@ impl Entry {
         self.mode.map(permissions)
     }
 
-    pub fn compact_subtitle(&self) -> String {
-        let modified = self
-            .modified
-            .and_then(|time| i64::try_from(time).ok())
-            .and_then(|time| chrono::DateTime::from_timestamp(time, 0))
-            .map(|time| {
-                time.with_timezone(&chrono::Local)
-                    .format("%Y-%m-%d %H:%M")
-                    .to_string()
-            });
-        self.compact_subtitle_with_modified(modified.as_deref())
-    }
-
     pub fn compact_subtitle_with_modified(&self, modified: Option<&str>) -> String {
         if self.parent {
             return String::new();
@@ -525,12 +512,15 @@ mod tests {
         let mut file = entry("notes.txt", false);
         file.mode = Some(0o100644);
         file.size = 1536;
-        assert_eq!(file.compact_subtitle(), "-rw-r--r-- · 1.5 KB");
+        assert_eq!(
+            file.compact_subtitle_with_modified(None),
+            "-rw-r--r-- · 1.5 KB"
+        );
         file.directory = true;
         file.mode = Some(0o041775);
-        assert_eq!(file.compact_subtitle(), "drwxrwxr-t");
+        assert_eq!(file.compact_subtitle_with_modified(None), "drwxrwxr-t");
         file.parent = true;
-        assert!(file.compact_subtitle().is_empty());
+        assert!(file.compact_subtitle_with_modified(None).is_empty());
         assert_eq!(permissions(0o104700), "-rws------");
         assert_eq!(permissions(0o102600), "-rw---S---");
     }

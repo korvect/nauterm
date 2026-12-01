@@ -329,10 +329,10 @@ impl<const S: bool> Input<S> {
             .palette(palette)
             .bg(palette.control)
             .px(px(10.))
-            .text_size(px(11.5))
+            .text_size(px(crate::typography::FontSizes::SM))
             .line_height(px(18.))
             .font_weight(crate::typography::FontWeights::REGULAR)
-            .when(!multiline, |input| input.h(px(34.)))
+            .when(!multiline, |input| input.h(px(30.)))
             .when(multiline, |input| input.py(px(8.)))
     }
     pub fn placeholder_color(mut self, color: Rgba) -> Self {
