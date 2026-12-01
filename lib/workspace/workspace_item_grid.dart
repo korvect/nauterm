@@ -146,9 +146,8 @@ ValueChanged<A> workspaceContextActionSnapshot<T, A>({
   };
 }
 
-const double _workspaceGridMinColumnWidth = 260;
+const double _workspaceGridMinColumnWidth = 280;
 const double _workspaceGridMinCardWidth = 210;
-const double _workspaceGridMaxCardWidth = 320;
 const double _workspaceGridColumnSpacing = 18;
 
 class _WorkspaceItemScrollView extends StatelessWidget {
@@ -171,22 +170,17 @@ class _WorkspaceItemScrollView extends StatelessWidget {
 int workspaceGridColumnCount({
   required double width,
   required int itemCount,
-  int maxColumns = 5,
   int? layoutItemCount,
 }) {
-  assert(maxColumns > 0);
-  final effectiveItemCount = math.max(itemCount, layoutItemCount ?? 0);
+  final effectiveItemCount = math.max(itemCount, layoutItemCount ?? 0).toInt();
   if (effectiveItemCount <= 0) return 1;
-  var columns = 1;
-  while (columns < maxColumns && columns < effectiveItemCount) {
-    final nextColumnCount = columns + 1;
-    final minimumWidth =
-        nextColumnCount * _workspaceGridMinColumnWidth +
-        (nextColumnCount - 1) * _workspaceGridColumnSpacing;
-    if (width < minimumWidth) break;
-    columns = nextColumnCount;
-  }
-  return columns;
+  final widthBoundColumns =
+      ((width + _workspaceGridColumnSpacing) /
+              (_workspaceGridMinColumnWidth + _workspaceGridColumnSpacing))
+          .floor()
+          .clamp(1, effectiveItemCount)
+          .toInt();
+  return widthBoundColumns;
 }
 
 bool _workspaceItemSupportsContextAction(
@@ -629,7 +623,6 @@ class _WorkspaceItemTapTracker {
 class _WorkspaceItemGrid<T extends _WorkspaceItemData> extends StatefulWidget {
   const _WorkspaceItemGrid({
     required this.items,
-    this.maxColumns = 5,
     this.layoutItemCount,
     this.onItemTap,
     this.onItemDoubleTap,
@@ -642,7 +635,6 @@ class _WorkspaceItemGrid<T extends _WorkspaceItemData> extends StatefulWidget {
   });
 
   final List<T> items;
-  final int maxColumns;
   final int? layoutItemCount;
   final ValueChanged<T>? onItemTap;
   final ValueChanged<T>? onItemDoubleTap;
@@ -952,7 +944,6 @@ class _WorkspaceItemGridState<T extends _WorkspaceItemData>
           final columns = workspaceGridColumnCount(
             width: width,
             itemCount: widget.items.length,
-            maxColumns: widget.maxColumns,
             layoutItemCount: widget.layoutItemCount,
           );
           _columns = columns;
@@ -968,11 +959,8 @@ class _WorkspaceItemGridState<T extends _WorkspaceItemData>
                   key: ValueKey(
                     'workspace-item-card:${_workspaceItemIdentity(widget.items[index])}',
                   ),
-                  width: cardWidth
-                      .clamp(
-                        _workspaceGridMinCardWidth,
-                        _workspaceGridMaxCardWidth,
-                      )
+                  width: math
+                      .max(cardWidth, _workspaceGridMinCardWidth)
                       .toDouble(),
                   item: widget.items[index],
                   selected:
@@ -1354,7 +1342,6 @@ class _WorkspaceItemCollection<T extends _WorkspaceItemData>
   const _WorkspaceItemCollection({
     required this.items,
     required this.viewMode,
-    this.maxColumns = 5,
     this.layoutItemCount,
     this.onItemTap,
     this.onItemDoubleTap,
@@ -1368,7 +1355,6 @@ class _WorkspaceItemCollection<T extends _WorkspaceItemData>
 
   final List<T> items;
   final _WorkspaceViewMode viewMode;
-  final int maxColumns;
   final int? layoutItemCount;
   final ValueChanged<T>? onItemTap;
   final ValueChanged<T>? onItemDoubleTap;
@@ -1384,7 +1370,6 @@ class _WorkspaceItemCollection<T extends _WorkspaceItemData>
     return switch (viewMode) {
       _WorkspaceViewMode.grid => _WorkspaceItemGrid<T>(
         items: items,
-        maxColumns: maxColumns,
         layoutItemCount: layoutItemCount,
         onItemTap: onItemTap,
         onItemDoubleTap: onItemDoubleTap,

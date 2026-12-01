@@ -3,8 +3,7 @@ pub const SIDEBAR_WIDTH: f32 = 190.;
 pub const COLLAPSED_SIDEBAR_WIDTH: f32 = 56.;
 pub const DRAWER_WIDTH: f32 = 360.;
 pub const CARD_GAP: f32 = 18.;
-pub const CARD_MIN_WIDTH: f32 = 260.;
-pub const CARD_MAX_WIDTH: f32 = 320.;
+pub const CARD_MIN_WIDTH: f32 = 280.;
 
 /// A connection can occupy a full tab, a drawer, or a short overview tile.
 /// Bound the body from the actual container, keeping the footer out of its
@@ -77,24 +76,20 @@ pub fn sidebar_width(available: f32) -> f32 {
 #[derive(Clone, Copy)]
 pub struct CardGrid {
     pub columns: u16,
-    pub max_width: Option<f32>,
 }
 
 impl CardGrid {
     pub fn new(content_width: f32, item_count: usize, list: bool) -> Self {
         if list {
-            return Self {
-                columns: 1,
-                max_width: None,
-            };
+            return Self { columns: 1 };
         }
         let columns = (((content_width.max(1.) + CARD_GAP) / (CARD_MIN_WIDTH + CARD_GAP)).floor()
             as usize)
-            .clamp(1, 5)
-            .min(item_count.max(1));
+            .max(1)
+            .min(item_count.max(1))
+            .min(u16::MAX as usize);
         Self {
             columns: columns as u16,
-            max_width: Some(CARD_MAX_WIDTH * columns as f32 + CARD_GAP * (columns - 1) as f32),
         }
     }
 }
@@ -161,28 +156,29 @@ mod tests {
         );
     }
     #[test]
-    fn cards_reflow_with_drawer_and_never_grow_beyond_reference_maximum() {
+    fn cards_reflow_with_drawer_and_grow_with_available_width() {
         use super::CardGrid;
         let wide = CardGrid::new(1000., 8, false);
-        assert_eq!((wide.columns, wide.max_width), (3, Some(996.)));
+        assert_eq!(wide.columns, 3);
         assert_eq!(CardGrid::new(578., 8, false).columns, 2);
         assert_eq!(CardGrid::new(200., 8, false).columns, 1);
-        assert_eq!(CardGrid::new(578., 8, true).max_width, None);
+        assert_eq!(CardGrid::new(578., 8, true).columns, 1);
         assert_eq!(CardGrid::new(1600., 20, false).columns, 5);
-        assert_eq!(CardGrid::new(4000., 20, false).max_width, Some(1672.));
-        assert_eq!(CardGrid::new(1600., 2, false).max_width, Some(658.));
+        assert_eq!(CardGrid::new(4000., 20, false).columns, 13);
+        assert_eq!(CardGrid::new(1600., 2, false).columns, 2);
         // Fractional window sizes must not let Flex wrap the third card onto
         // a new row: tracks, not a rounded per-card width, own placement.
-        for step in 0..2780 {
-            let width = 816. + step as f32 / 10.;
+        for step in 0..2980 {
+            let width = 876. + step as f32 / 10.;
             assert_eq!(CardGrid::new(width, 8, false).columns, 3);
         }
-        for width in [260., 537.9, 538., 815.9, 816., 1093.9, 1094., 1372., 4000.] {
+        for width in [
+            280., 577.9, 578., 875.9, 876., 1173.9, 1174., 1471.9, 1472., 4000.,
+        ] {
             let grid = CardGrid::new(width, 30, false);
-            let used = width.min(grid.max_width.unwrap());
             let card_width =
-                (used - super::CARD_GAP * f32::from(grid.columns - 1)) / f32::from(grid.columns);
-            assert!((super::CARD_MIN_WIDTH..=super::CARD_MAX_WIDTH).contains(&card_width));
+                (width - super::CARD_GAP * f32::from(grid.columns - 1)) / f32::from(grid.columns);
+            assert!(card_width >= super::CARD_MIN_WIDTH);
         }
         assert_eq!(super::sidebar_width(759.), 56.);
         assert_eq!(super::sidebar_width(760.), 190.);

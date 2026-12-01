@@ -1,6 +1,6 @@
 //! Shared management cards and explicit grid tracks. Cards never decide when
 //! to wrap from independently rounded widths during a window resize.
-use super::{Button, ButtonCustomVariant, ink};
+use super::{ink, Button, ButtonCustomVariant};
 use crate::{layout, palette::Palette, typography::FontWeights};
 use gpui_kit::{assets::IconName, component::Sizable, prelude::*, *};
 use std::time::Duration;
@@ -60,7 +60,6 @@ pub fn card_grid(layout: layout::CardGrid) -> Div {
         .items_start()
         .gap_x(px(layout::CARD_GAP))
         .gap_y(px(12.))
-        .when_some(layout.max_width, |grid, width| grid.max_w(px(width)))
 }
 
 pub fn item_card(id: impl Into<ElementId>, dark: bool, selected: bool, list: bool) -> Button {

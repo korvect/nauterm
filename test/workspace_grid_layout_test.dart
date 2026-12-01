@@ -267,13 +267,14 @@ void main() {
     expect(hostsColumns, groupsColumns);
   });
 
-  test('workspace grid still responds to available width and max columns', () {
+  test('workspace grid adds columns as the available width grows', () {
     expect(workspaceGridColumnCount(width: 680, itemCount: 3), 2);
     expect(workspaceGridColumnCount(width: 437, itemCount: 3), 1);
-    expect(
-      workspaceGridColumnCount(width: 900, itemCount: 4, maxColumns: 2),
-      2,
-    );
+    expect(workspaceGridColumnCount(width: 900, itemCount: 4), 3);
+    expect(workspaceGridColumnCount(width: 876, itemCount: 4), 3);
+    expect(workspaceGridColumnCount(width: 1769.9, itemCount: 7), 5);
+    expect(workspaceGridColumnCount(width: 1770, itemCount: 7), 6);
+    expect(workspaceGridColumnCount(width: 4000, itemCount: 20), 13);
   });
 
   test('empty workspace grid keeps a safe layout column', () {
