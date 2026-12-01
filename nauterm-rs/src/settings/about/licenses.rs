@@ -219,7 +219,7 @@ impl Panel {
                 detail = detail
                     .child(
                         div()
-                            .font_weight(FontWeights::CONTROL_LABEL)
+                            .font_weight(FontWeights::REGULAR)
                             .child(package.label()),
                     )
                     .child(

@@ -2984,7 +2984,11 @@ impl Nauterm {
                     .text_size(px(13.))
                     .line_height(px(20.))
                     .rounded(px(7.))
+                    .font_weight(crate::typography::FontWeights::REGULAR)
                     .custom(navigation_style(self.page == page))
+                    .when(self.page == page, |button| {
+                        button.font_weight(crate::typography::FontWeights::MEDIUM)
+                    })
                     .icon(page_icon(page))
                     .accessibility_label(crate::localization::text_for(
                         self.data.general.language,
@@ -3014,6 +3018,7 @@ impl Nauterm {
                     .text_size(px(13.))
                     .line_height(px(20.))
                     .rounded(px(7.))
+                    .font_weight(crate::typography::FontWeights::REGULAR)
                     .custom(navigation_style(false))
                     .icon(IconName::Settings)
                     .accessibility_label(crate::localization::text(cx, "common.label.settings"))

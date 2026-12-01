@@ -148,7 +148,7 @@ pub(super) fn dropdown_row<const S: bool>(id: impl Into<ElementId>) -> Button<S>
         .tab_stop(false)
         .text_size(px(12.))
         .line_height(relative(1.5))
-        .font_weight(FontWeights::CONTROL_LABEL)
+        .font_weight(FontWeights::REGULAR)
 }
 
 #[derive(Clone)]

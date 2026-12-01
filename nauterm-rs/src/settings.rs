@@ -1574,8 +1574,11 @@ impl Render for Settings {
                                 .content_start()
                                 .icon(icon)
                                 .label(self.text(label))
+                                .font_weight(FontWeights::REGULAR)
                                 .when(self.page == page, |view| {
-                                    view.bg(p.hover).text_color(p.accent)
+                                    view.bg(p.hover)
+                                        .text_color(p.accent)
+                                        .font_weight(FontWeights::MEDIUM)
                                 })
                                 .on_click(cx.listener(move |this, _, window, cx| {
                                     this.select_page(page, window, cx)
