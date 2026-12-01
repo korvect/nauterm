@@ -263,12 +263,12 @@ void main() {
       layoutItemCount: sharedSectionItemCount,
     );
 
-    expect(groupsColumns, 3);
+    expect(groupsColumns, 2);
     expect(hostsColumns, groupsColumns);
   });
 
   test('workspace grid still responds to available width and max columns', () {
-    expect(workspaceGridColumnCount(width: 680, itemCount: 3), 3);
+    expect(workspaceGridColumnCount(width: 680, itemCount: 3), 2);
     expect(workspaceGridColumnCount(width: 437, itemCount: 3), 1);
     expect(
       workspaceGridColumnCount(width: 900, itemCount: 4, maxColumns: 2),

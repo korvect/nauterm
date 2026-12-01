@@ -249,7 +249,6 @@ class _HostsPaneState extends State<_HostsPane> {
                                   _WorkspaceItemCollection(
                                     items: groups,
                                     viewMode: _viewMode,
-                                    maxColumns: 3,
                                     layoutItemCount: sharedGridItemCount,
                                     navigationController: _groupNavigation,
                                     onNavigateDown: hosts.isEmpty

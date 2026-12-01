@@ -633,7 +633,6 @@ class _SnippetsPaneState extends State<_SnippetsPane> {
                           _WorkspaceItemCollection(
                             items: packages,
                             viewMode: _viewMode,
-                            maxColumns: 2,
                             layoutItemCount: sharedGridItemCount,
                             onItemDoubleTap: _openPackage,
                             onContextAction: _handlePackageContextAction,
@@ -650,7 +649,6 @@ class _SnippetsPaneState extends State<_SnippetsPane> {
                           _WorkspaceItemCollection(
                             items: snippets,
                             viewMode: _viewMode,
-                            maxColumns: 2,
                             layoutItemCount: sharedGridItemCount,
                             onItemDoubleTap: widget.onSnippetRun,
                             onContextAction: widget.onSnippetContextAction,

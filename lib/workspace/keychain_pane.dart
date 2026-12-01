@@ -107,7 +107,6 @@ class _KeychainPaneState extends State<_KeychainPane> {
                         _WorkspaceItemCollection(
                           items: keys,
                           viewMode: _viewMode,
-                          maxColumns: 2,
                           layoutItemCount: sharedGridItemCount,
                           navigationController: _keyNavigation,
                           onNavigateDown: identities.isEmpty
@@ -125,7 +124,6 @@ class _KeychainPaneState extends State<_KeychainPane> {
                         _WorkspaceItemCollection(
                           items: identities,
                           viewMode: _viewMode,
-                          maxColumns: 2,
                           layoutItemCount: sharedGridItemCount,
                           navigationController: _identityNavigation,
                           onNavigateUp: keys.isEmpty
