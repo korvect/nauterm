@@ -1613,9 +1613,6 @@ impl Render for Settings {
                                 Input::new(&self.search.input)
                                     .w(px(192.))
                                     .small()
-                                    .h(px(31.))
-                                    .text_size(px(12.))
-                                    .line_height(px(18.))
                                     .font_weight(FontWeights::REGULAR)
                                     .text_color(p.muted)
                                     .bg(p.control)
@@ -1634,6 +1631,8 @@ impl Render for Settings {
                             .child(
                                 Button::new("settings-done")
                                     .accent()
+                                    .small()
+                                    .h(px(31.))
                                     .label(self.text("common.action.done"))
                                     .on_click(
                                         cx.listener(|this, _, window, cx| this.dismiss(window, cx)),

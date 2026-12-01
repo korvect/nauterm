@@ -80,24 +80,44 @@ pub(crate) struct ControlMetrics {
 }
 
 impl ControlMetrics {
-    pub fn settings_button() -> Self {
+    pub fn toolbar_button() -> Self {
+        Self {
+            height: 30.,
+            font: FontSizes::BASE,
+            line_height: FontSizes::BASE + 8.,
+            padding: 10.,
+            vertical_padding: 0.,
+        }
+    }
+    pub fn font_size(size: Size) -> f32 {
+        match size {
+            Size::XSmall => FontSizes::XS,
+            Size::Small => FontSizes::SM,
+            Size::Medium => FontSizes::BASE,
+            Size::Large => FontSizes::LG,
+            Size::Size(_) => FontSizes::BASE,
+        }
+    }
+    pub fn settings_button(size: Size) -> Self {
+        let font = Self::font_size(size);
         Self {
             height: 29.,
-            font: FontSizes::BASE,
-            line_height: 18.,
+            font,
+            line_height: font + 8.,
             padding: 13.,
             vertical_padding: 0.,
         }
     }
     pub fn settings_input(size: Size) -> Self {
+        let font = Self::font_size(size);
         Self {
             height: if matches!(size, Size::Small | Size::XSmall) {
                 31.
             } else {
                 34.
             },
-            font: FontSizes::BASE,
-            line_height: 18.,
+            font,
+            line_height: font * 1.5,
             padding: 10.,
             vertical_padding: 4.,
         }
@@ -105,10 +125,10 @@ impl ControlMetrics {
     pub fn button(size: Size) -> Self {
         // workspace_form_controls.dart::_WorkspaceControlSize.
         let (height, font, padding) = match size {
-            Size::XSmall => (24., 12., 8.),
-            Size::Small => (24., FontSizes::BASE, 9.),
+            Size::XSmall => (24., FontSizes::XS, 8.),
+            Size::Small => (24., FontSizes::SM, 9.),
             Size::Medium => (32., FontSizes::BASE, 12.),
-            Size::Large => (40., FontSizes::BASE, 14.),
+            Size::Large => (40., FontSizes::LG, 14.),
             Size::Size(height) => (height.into(), FontSizes::BASE, 12.),
         };
         Self {
@@ -144,8 +164,11 @@ mod tests {
     use super::*;
     #[test]
     fn settings_metrics_do_not_reuse_workspace_control_sizes() {
-        assert_eq!(ControlMetrics::settings_button().height, 29.);
-        assert_eq!(ControlMetrics::settings_button().font, FontSizes::BASE);
+        assert_eq!(ControlMetrics::settings_button(Size::Medium).height, 29.);
+        assert_eq!(
+            ControlMetrics::settings_button(Size::Medium).font,
+            FontSizes::BASE
+        );
         assert_eq!(
             ControlMetrics::settings_input(Size::Medium).font,
             FontSizes::BASE
@@ -154,22 +177,22 @@ mod tests {
         assert_eq!(ControlMetrics::settings_input(Size::Small).height, 31.);
         assert_eq!(
             ControlMetrics::settings_input(Size::Medium).line_height,
-            18.
+            FontSizes::BASE * 1.5
         );
         assert_eq!(ControlMetrics::input(Size::Medium).font, FontSizes::BASE);
         assert_eq!(ControlMetrics::input(Size::Medium).line_height, 19.5);
         assert_ne!(
-            ControlMetrics::settings_button(),
+            ControlMetrics::settings_button(Size::Medium),
             ControlMetrics::button(Size::Medium)
         );
     }
     #[test]
     fn reference_control_sizes_are_shared_not_page_constants() {
         for (size, button, input, font, padding) in [
-            (Size::XSmall, 24., 16., 12., 8.),
-            (Size::Small, 24., 24., FontSizes::BASE, 9.),
+            (Size::XSmall, 24., 16., FontSizes::XS, 8.),
+            (Size::Small, 24., 24., FontSizes::SM, 9.),
             (Size::Medium, 32., 32., FontSizes::BASE, 12.),
-            (Size::Large, 40., 40., FontSizes::BASE, 14.),
+            (Size::Large, 40., 40., FontSizes::LG, 14.),
         ] {
             let metrics = ControlMetrics::button(size);
             assert_eq!(

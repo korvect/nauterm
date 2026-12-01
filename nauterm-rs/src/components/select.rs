@@ -1,10 +1,10 @@
 //! Product-owned typed selection over base Input/Select and our Overlay.
 //! Search/highlight are drafts; only an enabled option or Clear commits an ID.
 //! Editable mode keeps manual text in its owning InputState independently.
-use super::{Field, menu, overlay::Overlay, settings};
+use super::{ControlMetrics, Field, menu, overlay::Overlay, settings};
 use crate::{
     palette::Palette,
-    typography::{ComponentText, FontSizes, FontWeights},
+    typography::{FontSizes, FontWeights},
 };
 use gpui_kit::base::{
     Placement, Select as BaseSelect,
@@ -12,7 +12,7 @@ use gpui_kit::base::{
 };
 use gpui_kit::{
     assets::IconName,
-    component::{ActiveTheme, Disableable, Icon, Selectable, Sizable},
+    component::{ActiveTheme, Disableable, Icon, Selectable, Sizable, Size},
     prelude::*,
     *,
 };
@@ -780,9 +780,13 @@ impl<V: Clone + PartialEq + 'static> SelectState<V> {
         };
         let title = div().flex_1().min_w_0().whitespace_nowrap().text_ellipsis();
         let title = if S {
-            title.text_size(px(FontSizes::BASE))
+            title.text_size(px(ControlMetrics::font_size(
+                gpui_kit::component::Size::Medium,
+            )))
         } else {
-            ComponentText::DropdownItem.apply(title)
+            title.text_size(px(ControlMetrics::font_size(
+                gpui_kit::component::Size::Large,
+            )))
         };
         let option = menu::dropdown_row::<S>(("select-option", index))
             .content_start()
@@ -790,12 +794,19 @@ impl<V: Clone + PartialEq + 'static> SelectState<V> {
             .when(S, |row| {
                 row.h(px(34.))
                     .rounded(px(5.))
-                    .text_size(px(FontSizes::BASE))
+                    .text_size(px(ControlMetrics::font_size(
+                        gpui_kit::component::Size::Medium,
+                    )))
                     .font_weight(if selected {
                         FontWeights::SEMIBOLD
                     } else {
                         FontWeight::NORMAL
                     })
+            })
+            .when(!S, |row| {
+                row.text_size(px(ControlMetrics::font_size(
+                    gpui_kit::component::Size::Large,
+                )))
             })
             .role(Role::ListBoxOption)
             .accessibility_label(option.title.clone())
@@ -990,8 +1001,15 @@ impl<V: Clone + PartialEq + 'static> SelectState<V> {
                             row.ink_ripple(true)
                                 .h(px(34.))
                                 .rounded(px(0.))
-                                .text_size(px(FontSizes::BASE))
+                                .text_size(px(ControlMetrics::font_size(
+                                    gpui_kit::component::Size::Medium,
+                                )))
                                 .font_weight(FontWeights::REGULAR)
+                        })
+                        .when(!settings && !terminal, |row| {
+                            row.text_size(px(ControlMetrics::font_size(
+                                gpui_kit::component::Size::Large,
+                            )))
                         })
                         .role(Role::ListBoxOption)
                         .accessibility_label(label.clone())
@@ -1265,7 +1283,11 @@ impl<V: Clone + PartialEq + 'static> SelectState<V> {
             .and_then(|value| self.options.iter().find(|option| &option.value == value))
             .and_then(SelectOption::leading);
         super::input::Input::<S>::new(&self.input)
-            .large()
+            .with_size(if self.presentation.settings {
+                Size::Medium
+            } else {
+                Size::Large
+            })
             .when(
                 self.presentation.digits_only && self.is_editable(),
                 |input| input.digits_only(),

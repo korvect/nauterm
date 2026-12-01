@@ -415,7 +415,6 @@ impl<const S: bool> Button<S> {
         self
     }
     pub fn toolbar(mut self) -> Self {
-        self.size = Size::XSmall;
         self.toolbar = true;
         self.base = self.base.flex_shrink_0();
         self
@@ -529,13 +528,13 @@ impl<const S: bool> RenderOnce for Button<S> {
                 .take()
                 .map(|label| crate::localization::label(cx, &label));
         }
-        let mut m = ControlMetrics::button(self.size);
-        if self.toolbar {
-            m.height = 30.;
-            m.padding = 10.;
-        }
+        let mut m = if self.toolbar {
+            ControlMetrics::toolbar_button()
+        } else {
+            ControlMetrics::button(self.size)
+        };
         if S && !self.toolbar {
-            m = ControlMetrics::settings_button();
+            m = ControlMetrics::settings_button(self.size);
         }
         let mut overrides = std::mem::take(self.base.style());
         let inert = self.disabled || self.loading;

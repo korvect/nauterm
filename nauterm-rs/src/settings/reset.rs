@@ -66,6 +66,8 @@ impl Settings {
         let page = self.page;
         Button::new("reset-settings")
             .ghost()
+            .small()
+            .h(px(31.))
             .text_color(Palette::settings(self.values.dark).muted)
             .label(self.text("common.action.reset"))
             .icon(IconName::RotateCcw)

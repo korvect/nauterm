@@ -312,7 +312,7 @@ impl Settings {
                 .when(compact, |view| view.w_full())
                 .when(!compact, |view| view.flex_1())
                 .rounded(px(10.)).border_1().border_color(p.border).bg(p.sidebar).p(px(10.)).flex().flex_col().gap(px(10.))
-                .child(Input::new(&self.theme_search).small().aria_label(crate::localization::text(cx, "common.label.searchThemes")).cleanable(true).prefix(Icon::new(IconName::Search).with_size(px(14.))))
+                .child(Input::new(&self.theme_search).aria_label(crate::localization::text(cx, "common.label.searchThemes")).cleanable(true).prefix(Icon::new(IconName::Search).with_size(px(14.))))
                 .child(div().flex_1().min_h_0().overflow_hidden()
                     .when(!ready, |view| view.flex().items_center().justify_center().child(crate::components::Spinner::new()))
                     .when(ready && row_count == 0, |view| view.flex().items_center().justify_center().text_color(p.muted).child(crate::localization::text(cx, "workspace.description.noMatchingThemes")))
