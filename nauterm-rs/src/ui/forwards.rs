@@ -626,7 +626,7 @@ impl Nauterm {
             .min_h_0()
             .overflow_y_scroll()
             .scrollbars()
-            .p(px(26.))
+            .map(crate::components::management::collection_padding)
             .on_click(cx.listener(|this, _, window, cx| {
                 this.selection.clear();
                 this.selection_kind = None;
@@ -641,8 +641,9 @@ impl Nauterm {
                     .flex()
                     .flex_col()
                     .gap(px(12.))
-                    .child(div().mb(px(2.)).font_weight(FontWeights::MEDIUM).child(
-                        crate::localization::text(cx, "workspace.label.portForwarding"),
+                    .child(crate::components::management::section_title(
+                        "workspace.label.portForwarding",
+                        cx,
                     ))
                     .children(rules.iter().map(|rule| self.forward_card(rule, cx))),
             )
