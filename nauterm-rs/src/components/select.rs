@@ -777,9 +777,8 @@ impl<V: Clone + PartialEq + 'static> SelectState<V> {
         };
         let option = menu::dropdown_row::<S>(("select-option", index))
             .content_start()
-            .when(terminal, |row| {
-                row.ink_ripple(true).px(px(9.)).text_size(px(11.5))
-            })
+            .when(terminal, |row| row.ink_ripple(true).px(px(9.)))
+            .when(!S, |row| row.text_size(px(14.)))
             .when(S, |row| {
                 row.h(px(34.))
                     .rounded(px(5.))

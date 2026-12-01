@@ -330,8 +330,7 @@ impl RenderOnce for Field {
 }
 
 /// Empty labels share the editor's actual line box, not an inherited page line
-/// height. Multiline labels stay on its first line. Flutter's outline decorator
-/// scales its 12px floating style by .75; its line box straddles the top stroke.
+/// height. Floating labels shrink slightly and straddle the top stroke.
 struct LabelLayout {
     left: f32,
     top: f32,
@@ -346,8 +345,8 @@ impl LabelLayout {
         } else {
             (m.height - m.line_height) / 2.
         };
-        let floating_font = 12. * 0.75;
-        let floating_line = 18. * 0.75;
+        let floating_font = 10.;
+        let floating_line = 15.;
         let mix = |from: f32, to: f32| from + (to - from) * amount;
         Self {
             // The border lies outside frame padding; label's animated gap must
