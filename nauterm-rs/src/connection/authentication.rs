@@ -690,10 +690,7 @@ impl Connection {
                     })),
             )
             .dropdown(
-                self.action("authenticate-menu", "", true)
-                    .w(px(if self.compact_controls() { 24. } else { 30. }))
-                    .px_0()
-                    .icon(IconName::ChevronDown)
+                super::action_dropdown("authenticate-menu", self.compact_controls())
                     .disabled(!can_continue),
                 move |menu, _, _| {
                     let owner = owner.clone();

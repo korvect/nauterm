@@ -149,15 +149,27 @@ fn action(id: &str, label: &str, primary: bool, compact: bool) -> Button {
     let button = if compact {
         button.with_size(gpui_kit::component::Size::XSmall)
     } else {
-        button
+        button.with_size(gpui_kit::component::Size::Large)
     };
     button
         .flex_shrink_0()
-        .when(!compact, |button| button.h(px(36.)).px(px(16.)))
         .rounded(px(8.))
         .label(label.to_owned())
         .when(primary, |button| button.primary())
         .when(!primary, |button| button.secondary())
+}
+
+fn action_dropdown(id: &str, compact: bool) -> Button {
+    Button::new(SharedString::from(id.to_owned()))
+        .with_size(if compact {
+            gpui_kit::component::Size::XSmall
+        } else {
+            gpui_kit::component::Size::Large
+        })
+        .flex_shrink_0()
+        .icon(IconName::ChevronDown)
+        .icon_size(px(if compact { 16. } else { 18. }))
+        .primary()
 }
 
 impl Connection {

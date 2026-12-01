@@ -152,28 +152,23 @@ impl Connection {
             );
             if self.can_save_connection() && self.auth.save.is_none() {
                 let owner = cx.weak_entity();
+                let compact = self.compact_controls();
                 primary.push(
                     ButtonGroup::new()
                         .controls()
                         .button(confirm)
-                        .dropdown(
-                            self.action("trust-menu", "", true)
-                                .w(px(if self.compact_controls() { 24. } else { 30. }))
-                                .px_0()
-                                .icon(IconName::ChevronDown),
-                            move |menu, _, _| {
-                                let owner = owner.clone();
-                                menu.item(
-                                    MenuItem::localized("workspace.label.continueSave").on_click(
-                                        move |_, window, cx| {
-                                            let _ = owner.update(cx, |this, cx| {
-                                                this.continue_host_key(true, window, cx)
-                                            });
-                                        },
-                                    ),
-                                )
-                            },
-                        )
+                        .dropdown(action_dropdown("trust-menu", compact), move |menu, _, _| {
+                            let owner = owner.clone();
+                            menu.item(
+                                MenuItem::localized("workspace.label.continueSave").on_click(
+                                    move |_, window, cx| {
+                                        let _ = owner.update(cx, |this, cx| {
+                                            this.continue_host_key(true, window, cx)
+                                        });
+                                    },
+                                ),
+                            )
+                        })
                         .into_any_element(),
                 );
             } else {
