@@ -223,9 +223,15 @@ impl Panel {
     pub fn open(&mut self, cx: &mut Context<Self>) {
         self.opened = true;
         cx.notify();
-        self.refresh(cx);
+        self.refresh_with_remote_status(cx);
     }
     fn refresh(&mut self, cx: &mut Context<Self>) {
+        self.load_overview(false, cx);
+    }
+    fn refresh_with_remote_status(&mut self, cx: &mut Context<Self>) {
+        self.load_overview(true, cx);
+    }
+    fn load_overview(&mut self, refresh_remote_status: bool, cx: &mut Context<Self>) {
         if self.busy() {
             return;
         }
@@ -256,8 +262,52 @@ impl Panel {
                             this.key.pending = None;
                         }
                         this.overview = Some(overview);
+                        this.error = None;
                         if backups.is_some() {
                             this.backups = backups;
+                        }
+                    }
+                    Err(error) => this.error = Some(error.to_string()),
+                }
+                cx.emit(Event::Settled(success));
+                cx.notify();
+                if success && refresh_remote_status {
+                    cx.spawn(async move |this, cx| {
+                        cx.background_executor()
+                            .timer(std::time::Duration::from_millis(16))
+                            .await;
+                        let _ = this.update(cx, |this, cx| {
+                            if this.opened && this.overview.is_some() {
+                                this.refresh_remote_status(cx);
+                            }
+                        });
+                    })
+                    .detach();
+                }
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+    fn refresh_remote_status(&mut self, cx: &mut Context<Self>) {
+        if self.busy() {
+            return;
+        }
+        let Some(service) = self.service.clone() else {
+            return;
+        };
+        self.loading = true;
+        self.error = None;
+        self.validation_error = None;
+        cx.spawn(async move |this, cx| {
+            let result = service.refresh_remote_status().await;
+            let _ = this.update(cx, |this, cx| {
+                this.loading = false;
+                let success = result.is_ok();
+                match result {
+                    Ok(status) => {
+                        if let Some(overview) = this.overview.as_mut() {
+                            overview.status = status;
                         }
                     }
                     Err(error) => this.error = Some(error.to_string()),
@@ -1030,7 +1080,7 @@ impl Render for Panel {
                             .icon(IconName::RotateCcw)
                             .tooltip("settings.sync.action.refreshStatus")
                             .disabled(self.busy())
-                            .on_click(cx.listener(|this, _, _, cx| this.refresh(cx))),
+                            .on_click(cx.listener(|this, _, _, cx| this.refresh_remote_status(cx))),
                     )
                     .child(
                         Button::new("sync-now")

@@ -328,6 +328,11 @@ impl Service {
     pub async fn overview(&self) -> Result<Overview> {
         self.vault.dispatch(|db| overview(&mut db.inner)).await
     }
+    pub async fn refresh_remote_status(&self) -> Result<Status> {
+        self.vault
+            .dispatch(|db| request(&mut db.inner, json!({"op":"refresh_remote_sync_status"})))
+            .await
+    }
     pub async fn sync_now(
         &self,
         plan: SyncPlan,
