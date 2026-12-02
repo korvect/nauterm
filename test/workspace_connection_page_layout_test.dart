@@ -357,7 +357,7 @@ void main() {
         height: 280,
       );
       _expectChromeInsideViewport(tester);
-      final heading = tester.getRect(find.text('Protocol'));
+      final heading = tester.getRect(find.text('Choose protocol'));
       final footer = tester.getRect(find.byKey(_footerKey));
       final cards = find.byKey(
         const ValueKey('connection-protocol-scrollable'),
@@ -369,7 +369,7 @@ void main() {
       await tester.drag(cards, const Offset(0, -100));
       await tester.pump();
       expect(scrollState.position.pixels, greaterThan(0));
-      expect(tester.getRect(find.text('Protocol')), heading);
+      expect(tester.getRect(find.text('Choose protocol')), heading);
       expect(tester.getRect(find.byKey(_footerKey)), footer);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());

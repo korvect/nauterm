@@ -23,7 +23,7 @@ void main() {
         );
         await _finishWithPumps(tester, opened);
         final terminal = _remoteController(tester);
-        expect(find.text('Protocol'), findsNothing);
+        expect(find.text('Choose protocol'), findsNothing);
         if (scheme == 'telnet') {
           final profile = terminal.telnetProfile!;
           expect(profile.host, 'host.invalid');
@@ -58,7 +58,7 @@ void main() {
       expect(find.byType(CircularProgressIndicator), findsNWidgets(2));
       data.complete(const NautermWorkspaceData());
       await _finishWithPumps(tester, opened);
-      expect(find.text('Please enter username'), findsOneWidget);
+      expect(find.byKey(const ValueKey('connection-username')), findsOneWidget);
       expect(find.text('Continue & Save'), findsNothing);
       expect(_remoteController(tester).sshProfile!.username, isEmpty);
       expect(tester.takeException(), isNull);
@@ -113,7 +113,7 @@ void main() {
         NautermApp(onOpenSettings: () {}, workspaceController: controller),
       );
       await _finishWithPumps(tester, opened);
-      expect(find.text('Please enter username'), findsOneWidget);
+      expect(find.byKey(const ValueKey('connection-username')), findsOneWidget);
       expect(_remoteController(tester).sshProfile!.host, 'host.invalid');
       await tester.pumpWidget(const SizedBox.shrink());
     },

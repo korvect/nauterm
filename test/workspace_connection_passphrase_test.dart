@@ -39,7 +39,10 @@ void main() {
             inDrawer: inDrawer,
             height: height,
           );
-          expect(find.text('Please enter username'), findsOneWidget);
+          expect(
+            find.byKey(const ValueKey('connection-username')),
+            findsOneWidget,
+          );
           expect(find.text('Please Enter passphrase for key'), findsNothing);
           expect(find.text('Public Key'), findsNothing);
           final field = find.byType(TextField);
@@ -115,10 +118,16 @@ void main() {
         await tester.pump(const Duration(milliseconds: 200));
         if (changedHost) {
           expect(controller.attempts.last.profile.username, isEmpty);
-          expect(find.text('Please enter username'), findsOneWidget);
+          expect(
+            find.byKey(const ValueKey('connection-username')),
+            findsOneWidget,
+          );
         } else {
           expect(controller.attempts.last.profile.username, 'runtime-user');
-          expect(find.text('Please enter username'), findsNothing);
+          expect(
+            find.byKey(const ValueKey('connection-username')),
+            findsNothing,
+          );
           await tester.tap(find.text('Continue'));
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 200));

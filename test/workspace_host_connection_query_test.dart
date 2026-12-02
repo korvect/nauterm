@@ -19,7 +19,7 @@ void main() {
           ? "ssh -p 2022 -l 'Admin' -- 'host.invalid'"
           : 'telnet -l Admin host.invalid 2022';
       await _submit(tester, input);
-      expect(find.text('Protocol'), findsNothing);
+      expect(find.text('Choose protocol'), findsNothing);
       final controller = _remoteController(tester);
       final ssh = controller.sshProfile;
       final telnet = controller.telnetProfile;
@@ -46,8 +46,8 @@ void main() {
   ) async {
     await _pumpApp(tester);
     await _submit(tester, 'ssh host.invalid');
-    expect(find.text('Protocol'), findsNothing);
-    expect(find.text('Please enter username'), findsOneWidget);
+    expect(find.text('Choose protocol'), findsNothing);
+    expect(find.byKey(const ValueKey('connection-username')), findsOneWidget);
     expect(find.text('Continue'), findsOneWidget);
     expect(find.text('Continue & Save'), findsNothing);
     expect(_remoteController(tester).sshProfile!.port, 22);
@@ -59,7 +59,7 @@ void main() {
   ) async {
     await _pumpApp(tester);
     await _submit(tester, 'Admin@host.invalid');
-    expect(find.text('Protocol'), findsOneWidget);
+    expect(find.text('Choose protocol'), findsOneWidget);
     _expectPorts(tester, ssh: 22, mosh: 22, telnet: 23);
     await tester.tap(find.text('Telnet'));
     await tester.pump();
@@ -79,13 +79,13 @@ void main() {
     ) async {
       await _pumpApp(tester);
       await _submit(tester, 'Admin@host.invalid -p 2022');
-      expect(find.text('Protocol'), findsOneWidget);
+      expect(find.text('Choose protocol'), findsOneWidget);
       _expectPorts(tester, ssh: 2022, mosh: 2022, telnet: 2022);
       await tester.tap(find.text(protocol));
       await tester.pump();
       await tester.tap(find.text('Connect'));
       await _pumpConnection(tester);
-      expect(find.text('Protocol'), findsNothing);
+      expect(find.text('Choose protocol'), findsNothing);
       final controller = _remoteController(tester);
       expect(controller.isMoshSession, protocol == 'Mosh');
       if (protocol == 'Telnet') {
@@ -117,7 +117,7 @@ void main() {
     expect(tester.widget<TextField>(_search).onSubmitted, isNotNull);
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await _pumpConnection(tester);
-    expect(find.text('Protocol'), findsNothing);
+    expect(find.text('Choose protocol'), findsNothing);
     expect(_remoteController(tester).sshProfile!.host, 'host.invalid');
     expect(_remoteController(tester).sshProfile!.port, 22);
     await tester.pumpWidget(const SizedBox.shrink());
@@ -141,10 +141,10 @@ void main() {
       await _pumpConnection(tester);
       expect(find.text('Quick Connect'), findsNothing);
       if (input.startsWith('Admin@')) {
-        expect(find.text('Protocol'), findsOneWidget);
+        expect(find.text('Choose protocol'), findsOneWidget);
         _expectPorts(tester, ssh: 2022, mosh: 2022, telnet: 2022);
       } else {
-        expect(find.text('Protocol'), findsNothing);
+        expect(find.text('Choose protocol'), findsNothing);
         final controller = _remoteController(tester);
         expect(controller.telnetProfile != null, input.startsWith('telnet'));
         expect(controller.sshProfile != null, input.startsWith('ssh'));
