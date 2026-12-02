@@ -129,6 +129,69 @@ void main() {
     );
   });
 
+  for (final language in [AppLanguage.english, AppLanguage.simplifiedChinese]) {
+    testWidgets('cursor shape options use ${language.name} labels', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1000, 820);
+      final previousShape = terminalCursorShape;
+      final previousLocalizations = NautermLocalizations.current;
+      final chinese = language == AppLanguage.simplifiedChinese;
+      setAppLanguage(language);
+      terminalCursorShape = TerminalCursorShape.block;
+      NautermLocalizations.current = chinese
+          ? (await tester.runAsync(
+              () => NautermLocalizations.load(const Locale('zh', 'CN')),
+            ))!
+          : const NautermLocalizations(Locale('en'));
+      addTearDown(() {
+        terminalCursorShape = previousShape;
+        setAppLanguage(AppLanguage.english);
+        NautermLocalizations.current = previousLocalizations;
+        tester.view.resetDevicePixelRatio();
+        tester.view.resetPhysicalSize();
+      });
+      await tester.pumpWidget(
+        const MaterialApp(home: SettingsPanel(detectExternalEditors: false)),
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('settings-nav-terminal')));
+      await tester.pump();
+
+      final select = find.byKey(
+        const ValueKey('settings-terminal-cursor-shape-select'),
+      );
+      final scrollable = find
+          .descendant(
+            of: find.byKey(const ValueKey('settings-terminal-scroll-view')),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      await tester.scrollUntilVisible(select, 300, scrollable: scrollable);
+      await Scrollable.ensureVisible(tester.element(select), alignment: 0.5);
+      await tester.pump();
+
+      final labels = chinese
+          ? ['实心方块', '下划线', '竖线', '空心方块']
+          : ['Block', 'Underline', 'Beam', 'Hollow Block'];
+      expect(
+        find.descendant(of: select, matching: find.text(labels.first)),
+        findsOneWidget,
+      );
+      await tester.tap(select);
+      await tester.pump();
+
+      final menu = find.byKey(const ValueKey('settings-select-menu'));
+      for (final label in labels) {
+        expect(
+          find.descendant(of: menu, matching: find.text(label)),
+          findsOneWidget,
+        );
+      }
+    });
+  }
+
   testWidgets('settings render in Simplified Chinese', (
     WidgetTester tester,
   ) async {

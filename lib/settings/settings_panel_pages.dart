@@ -610,13 +610,17 @@ Widget _buildSettingsTerminalContent(_SettingsPanelState state) {
                   title: 'Shape',
                   subtitle: 'Cursor appearance in the terminal.',
                   trailing: _SettingsSelect(
+                    key: const ValueKey(
+                      'settings-terminal-cursor-shape-select',
+                    ),
                     label: 'settings.terminal.cursorShape.label',
                     showLabel: false,
                     value: terminalCursorShape.name,
                     values: TerminalCursorShape.values
                         .map((s) => s.name)
                         .toList(growable: false),
-                    format: _cursorShapeLabelKey,
+                    format: _cursorShapeLabel,
+                    localizeOptions: false,
                     onChanged: (value) {
                       final shape = TerminalCursorShape.values.firstWhere(
                         (s) => s.name == value,
@@ -1788,14 +1792,15 @@ String _weightLabel(String value) {
   };
 }
 
-String _cursorShapeLabelKey(String value) {
-  return switch (value) {
-    'block' => 'settings.terminal.cursor.shape.block',
-    'underline' => 'settings.terminal.cursor.shape.underline',
-    'beam' => 'settings.terminal.cursor.shape.beam',
-    'hollowBlock' => 'settings.terminal.cursor.shape.hollowBlock',
+String _cursorShapeLabel(String value) {
+  final fallback = switch (value) {
+    'block' => 'Block',
+    'underline' => 'Underline',
+    'beam' => 'Beam',
+    'hollowBlock' => 'Hollow Block',
     _ => value,
   };
+  return tr('settings.terminal.cursor.shape.$value', fallback: fallback);
 }
 
 String _shellPathLabel(String value) {
