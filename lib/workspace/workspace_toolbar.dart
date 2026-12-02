@@ -50,7 +50,7 @@ class _HostsToolbar extends StatelessWidget {
                 entries: [
                   NautermContextMenuAction<_HostCreateAction>(
                     value: _HostCreateAction.group,
-                    label: 'New group',
+                    label: 'workspace.label.newGroup',
                     icon: Icons.create_new_folder_rounded,
                     enabled: onCreateGroup != null,
                   ),
@@ -77,7 +77,7 @@ class _HostsToolbar extends StatelessWidget {
                 },
                 triggerBuilder: (openMenu) => _ToolbarSplitButton(
                   icon: Icons.add_rounded,
-                  label: 'New host',
+                  label: 'workspace.label.newHost',
                   onPrimaryPressed: onCreateHost,
                   onSecondaryPressed: (_) => openMenu(),
                 ),
@@ -85,13 +85,13 @@ class _HostsToolbar extends StatelessWidget {
               SizedBox(width: 10),
               _ResponsiveModeButton(
                 icon: LucideIcons.squareTerminal,
-                label: 'Terminal',
+                label: 'common.label.terminal',
                 onTap: onOpenLocalTerminal,
               ),
               SizedBox(width: 6),
               _ResponsiveModeButton(
                 icon: LucideIcons.usb,
-                label: 'Serial',
+                label: 'common.label.serial',
                 onTap: onOpenSerialTerminal,
               ),
             ],

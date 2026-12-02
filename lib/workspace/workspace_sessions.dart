@@ -62,7 +62,7 @@ class _WorkspaceSessionsScaffoldState
                   horizontal: _workspaceSidebarHorizontalInset,
                 ),
                 child: _WorkspaceButton(
-                  label: 'New workspace',
+                  label: 'workspace.label.newWorkspace',
                   icon: Icons.add_rounded,
                   onPressed: widget.onCreateWorkspace,
                   variant: _WorkspaceButtonVariant.filled,
@@ -961,7 +961,7 @@ class _WorkspaceTerminalEmptyState extends StatelessWidget {
           ),
           SizedBox(height: 18),
           _WorkspaceButton(
-            label: 'New Connect',
+            label: 'workspace.label.newConnect',
             icon: Icons.add_rounded,
             onPressed: onNewTerminal,
             variant: _WorkspaceButtonVariant.solid,
