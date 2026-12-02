@@ -23,6 +23,28 @@ const int terminalFlagDashedUnderline = 0x4000;
 
 enum TerminalCursorShape { block, underline, beam, hollowBlock }
 
+enum TerminalFontFaceStyle {
+  normal,
+  italic,
+  oblique;
+
+  static TerminalFontFaceStyle fromJson(Object? value) =>
+      values.where((style) => style.name == value).firstOrNull ?? normal;
+
+  FontStyle get fontStyle =>
+      this == normal ? FontStyle.normal : FontStyle.italic;
+}
+
+class TerminalFontFace {
+  const TerminalFontFace(this.name, this.weight, this.style);
+
+  final String name;
+  final int weight;
+  final TerminalFontFaceStyle style;
+
+  String get id => '$weight:${style.name}';
+}
+
 enum TerminalEmulatorBackend {
   alacritty,
   ghostty;

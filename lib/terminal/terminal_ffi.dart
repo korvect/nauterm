@@ -26,6 +26,31 @@ part 'terminal_ffi_bindings.dart';
 
 bool _nativeTerminalRuntimeShutdown = false;
 
+Future<List<TerminalFontFace>> listTerminalFontFaces(String family) =>
+    Isolate.run(() => _listTerminalFontFaces(family));
+
+List<TerminalFontFace> _listTerminalFontFaces(String family) {
+  final bindings = _TerminalBindings.open();
+  final nativeFamily = family.toNativeUtf8();
+  var result = nullptr.cast<Utf8>();
+  try {
+    result = bindings.listFontFaces(nativeFamily);
+    if (result == nullptr) return const [];
+    final records = jsonDecode(result.toDartString()) as List<dynamic>;
+    return [
+      for (final record in records.cast<Map<String, dynamic>>())
+        TerminalFontFace(
+          record['name'] as String,
+          record['weight'] as int,
+          TerminalFontFaceStyle.fromJson(record['style']),
+        ),
+    ];
+  } finally {
+    malloc.free(nativeFamily);
+    if (result != nullptr) bindings.freeString(result);
+  }
+}
+
 void initializeNativeTerminalRuntime() {
   final operation = NautermLog.begin('native', 'Initialize terminal runtime');
   try {

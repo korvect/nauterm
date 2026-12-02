@@ -467,27 +467,15 @@ Widget _buildSettingsTerminalContent(_SettingsPanelState state) {
                   },
                 ),
                 SizedBox(height: 18),
-                _SettingsRow(
-                  localizationKey: 'settings.terminal.cjkFont',
-                  title: 'CJK Font',
-                  subtitle:
-                      'Fallback font for Chinese, Japanese, and Korean text.',
-                  trailing: _SettingsSelect(
-                    key: const ValueKey('settings-terminal-cjk-font-select'),
-                    label: 'settings.terminal.cjkFont.label',
-                    showLabel: false,
-                    value: state._cjkFontFamily,
-                    values: cjkFontOptions,
-                    format: (value) => value.isEmpty
-                        ? tr(
-                            'settings.terminal.cjkFont.auto',
-                            fallback: 'Automatic',
-                          )
-                        : value,
-                    localizeOptions: false,
-                    optionPreviewBuilder: (value) =>
-                        _fontOptionPreview(value, cjk: true),
-                    onChanged: state._updateTerminalCjkFont,
+                _SettingsFontFaces(
+                  font: terminalFontConfig,
+                  onFaceChanged: (face) => state._updateTerminalFont(
+                    weight: face.weight,
+                    style: face.style,
+                  ),
+                  onBoldFaceChanged: (face) => state._updateTerminalFont(
+                    boldWeight: face.weight,
+                    boldStyle: face.style,
                   ),
                 ),
                 SizedBox(height: 18),
@@ -537,44 +525,26 @@ Widget _buildSettingsTerminalContent(_SettingsPanelState state) {
                 ),
                 SizedBox(height: 18),
                 _SettingsRow(
-                  localizationKey: 'settings.terminal.weight',
-                  title: 'Weight',
-                  subtitle: 'Font weight for normal text.',
+                  localizationKey: 'settings.terminal.cjkFont',
+                  title: 'CJK Font',
+                  subtitle:
+                      'Fallback font for Chinese, Japanese, and Korean text.',
                   trailing: _SettingsSelect(
-                    key: const ValueKey('settings-terminal-weight-select'),
-                    label: 'Weight',
+                    key: const ValueKey('settings-terminal-cjk-font-select'),
+                    label: 'settings.terminal.cjkFont.label',
                     showLabel: false,
-                    value: terminalFontConfig.weight.toString(),
-                    values: const ['300', '400', '500'],
-                    format: _weightLabel,
+                    value: state._cjkFontFamily,
+                    values: cjkFontOptions,
+                    format: (value) => value.isEmpty
+                        ? tr(
+                            'settings.terminal.cjkFont.auto',
+                            fallback: 'Automatic',
+                          )
+                        : value,
                     localizeOptions: false,
-                    onChanged: (value) {
-                      final parsed = int.tryParse(value);
-                      if (parsed != null) {
-                        state._updateTerminalFont(weight: parsed);
-                      }
-                    },
-                  ),
-                ),
-                SizedBox(height: 18),
-                _SettingsRow(
-                  localizationKey: 'settings.terminal.boldWeight',
-                  title: 'Bold Weight',
-                  subtitle: 'Font weight for bold text.',
-                  trailing: _SettingsSelect(
-                    key: const ValueKey('settings-terminal-bold-weight-select'),
-                    label: 'Bold Weight',
-                    showLabel: false,
-                    value: terminalFontConfig.boldWeight.toString(),
-                    values: const ['600', '700', '800', '900'],
-                    format: _weightLabel,
-                    localizeOptions: false,
-                    onChanged: (value) {
-                      final parsed = int.tryParse(value);
-                      if (parsed != null) {
-                        state._updateTerminalFont(boldWeight: parsed);
-                      }
-                    },
+                    optionPreviewBuilder: (value) =>
+                        _fontOptionPreview(value, cjk: true),
+                    onChanged: state._updateTerminalCjkFont,
                   ),
                 ),
                 SizedBox(height: 18),
@@ -1777,19 +1747,115 @@ Widget _buildSettingsAiContent(_SettingsPanelState state) {
   );
 }
 
-String _weightLabel(String value) {
-  return switch (value) {
-    '100' => 'Thin',
-    '200' => 'Extra Light',
-    '300' => 'Light',
-    '400' => 'Regular',
-    '500' => 'Medium',
-    '600' => 'Semi Bold',
-    '700' => 'Bold',
-    '800' => 'Extra Bold',
-    '900' => 'Black',
-    _ => value,
-  };
+class _SettingsFontFaces extends StatefulWidget {
+  const _SettingsFontFaces({
+    required this.font,
+    required this.onFaceChanged,
+    required this.onBoldFaceChanged,
+  });
+
+  final TerminalFontConfig font;
+  final ValueChanged<TerminalFontFace> onFaceChanged;
+  final ValueChanged<TerminalFontFace> onBoldFaceChanged;
+
+  @override
+  State<_SettingsFontFaces> createState() => _SettingsFontFacesState();
+}
+
+class _SettingsFontFacesState extends State<_SettingsFontFaces> {
+  late Future<List<TerminalFontFace>> _faces = _loadFaces();
+
+  Future<List<TerminalFontFace>> _loadFaces() =>
+      (settingsFontFacesLoaderOverride ?? listTerminalFontFaces)(
+        widget.font.resolvedFamily(),
+      );
+
+  @override
+  void didUpdateWidget(covariant _SettingsFontFaces oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final family = widget.font.resolvedFamily();
+    if (family != oldWidget.font.resolvedFamily()) {
+      _faces = _loadFaces();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<TerminalFontFace>>(
+      future: _faces,
+      builder: (context, snapshot) {
+        final faces = <String, TerminalFontFace>{
+          if (snapshot.connectionState == ConnectionState.done)
+            for (final face in snapshot.data ?? <TerminalFontFace>[])
+              face.id: face,
+        };
+
+        Widget select({
+          required String key,
+          required String label,
+          required int weight,
+          required TerminalFontFaceStyle style,
+          required ValueChanged<TerminalFontFace> onChanged,
+        }) {
+          return _SettingsSelect(
+            key: ValueKey(key),
+            label: label,
+            showLabel: false,
+            value: '$weight:${style.name}',
+            values: faces.keys.toList(growable: false),
+            localizeOptions: false,
+            format: (id) =>
+                faces[id]?.name ??
+                tr(
+                  'settings.terminal.fontFace.unavailable',
+                  fallback: 'Unavailable',
+                ),
+            optionTextStyle: (id, base) {
+              final face = faces[id];
+              return face == null
+                  ? base
+                  : base.copyWith(
+                      fontFamily: widget.font.resolvedFamily(),
+                      fontWeight: FontWeight(face.weight),
+                      fontStyle: face.style.fontStyle,
+                    );
+            },
+            onChanged: (id) => onChanged(faces[id]!),
+          );
+        }
+
+        return Column(
+          children: [
+            _SettingsRow(
+              localizationKey: 'settings.terminal.fontFace',
+              title: 'Font Face',
+              subtitle: 'Font face for normal text.',
+              trailing: select(
+                key: 'settings-terminal-face-select',
+                label: 'settings.terminal.fontFace.label',
+                weight: widget.font.weight,
+                style: widget.font.style,
+                onChanged: widget.onFaceChanged,
+              ),
+            ),
+            SizedBox(height: 18),
+            _SettingsRow(
+              localizationKey: 'settings.terminal.boldFontFace',
+              title: 'Bold Font Face',
+              subtitle: 'Font face for bold text.',
+              trailing: select(
+                key: 'settings-terminal-bold-face-select',
+                label: 'settings.terminal.boldFontFace.label',
+                weight: widget.font.boldWeight,
+                style: widget.font.boldStyle,
+                onChanged: widget.onBoldFaceChanged,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
 }
 
 String _cursorShapeLabel(String value) {

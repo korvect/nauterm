@@ -20,6 +20,7 @@ alacritty_terminal = { version = "0.26.0", default-features = false }
 argon2 = "0.6"
 base64.workspace = true
 ctap-hid-fido2 = "3.6.1"
+fontdb = "0.23.0"
 hkdf = "0.13"
 keyring = "4"
 libc.workspace = true
@@ -57,6 +58,7 @@ russh-sftp = "4.0.0"
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
+skrifa = { version = "0.44.0", default-features = false, features = ["std"] }
 tokio = { workspace = true, features = ["io-util", "net", "rt-multi-thread", "sync", "time"] }
 unicode-normalization = "0.1"
 url.workspace = true

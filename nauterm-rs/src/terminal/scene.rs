@@ -144,6 +144,7 @@ struct Style {
     font: Font,
     size: f32,
     bold_weight: u16,
+    bold_font_style: nauterm_core::font_faces::FontFaceStyle,
     cell: Size<Pixels>,
     palette: TerminalPalette,
 }
@@ -186,6 +187,7 @@ impl Cache {
             font: font.clone(),
             size: appearance.size,
             bold_weight: appearance.bold_weight,
+            bold_font_style: appearance.bold_font_style,
             cell,
             palette,
         };
@@ -423,6 +425,7 @@ mod tests {
             font: font("Synthetic Mono"),
             size: 12.,
             bold_weight: 700,
+            bold_font_style: Default::default(),
             cell: size(px(8.), px(16.)),
             palette: Appearance::default().palette(),
         };
@@ -441,7 +444,9 @@ mod tests {
         resized.cell.width = px(9.);
         let mut bold = resized.clone();
         bold.bold_weight = 800;
-        for (index, changed) in [cjk, theme, resized, bold].into_iter().enumerate() {
+        let mut slanted = bold.clone();
+        slanted.bold_font_style = nauterm_core::font_faces::FontFaceStyle::Italic;
+        for (index, changed) in [cjk, theme, resized, bold, slanted].into_iter().enumerate() {
             cache.prepare(&frame, changed, None, None, prepare);
             assert_eq!(calls.get(), (index + 2) * 3);
         }

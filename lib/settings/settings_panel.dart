@@ -29,6 +29,7 @@ import '../data/nauterm_data_store.dart';
 import '../data/nauterm_paths.dart';
 import '../data/terminal_theme_store.dart';
 import '../terminal/terminal_config.dart';
+import '../terminal/terminal_ffi.dart' show listTerminalFontFaces;
 import '../terminal/external_editor_catalog.dart';
 import '../terminal/terminal_models.dart';
 import '../terminal/system_font_catalog.dart';
@@ -65,6 +66,10 @@ Future<void> Function(Directory directory)? settingsDirectoryOpenerOverride;
 @visibleForTesting
 Future<void> Function(NautermRuntimeSettings settings)?
 settingsRuntimeSettingsSaverOverride;
+
+@visibleForTesting
+Future<List<TerminalFontFace>> Function(String family)?
+settingsFontFacesLoaderOverride;
 
 void notifyNautermDatabaseBulkChange() {
   nautermDatabaseBulkChangeRevision.value++;
@@ -1123,16 +1128,19 @@ class _SettingsPanelState extends State<SettingsPanel> {
     bool? enableLigatures,
     int? weight,
     int? boldWeight,
+    TerminalFontFaceStyle? style,
+    TerminalFontFaceStyle? boldStyle,
   }) {
-    final nextFont = TerminalFontConfig(
-      family: family ?? terminalFontConfig.family,
-      cjkFamily: terminalFontConfig.cjkFamily,
-      size: size ?? terminalFontConfig.size,
-      lineHeight: lineHeight ?? terminalFontConfig.lineHeight,
-      letterSpacing: letterSpacing ?? terminalFontConfig.letterSpacing,
-      enableLigatures: enableLigatures ?? terminalFontConfig.enableLigatures,
-      weight: weight ?? terminalFontConfig.weight,
-      boldWeight: boldWeight ?? terminalFontConfig.boldWeight,
+    final nextFont = terminalFontConfig.copyWith(
+      family: family,
+      size: size,
+      lineHeight: lineHeight,
+      letterSpacing: letterSpacing,
+      enableLigatures: enableLigatures,
+      weight: weight,
+      boldWeight: boldWeight,
+      style: style,
+      boldStyle: boldStyle,
     );
     setState(() {
       _fontFamily = nextFont.family;
@@ -1144,15 +1152,9 @@ class _SettingsPanelState extends State<SettingsPanel> {
 
   void _updateTerminalCjkFont(String value) {
     final normalized = value.trim();
-    final nextFont = TerminalFontConfig(
-      family: terminalFontConfig.family,
-      cjkFamily: normalized.isEmpty ? null : normalized,
-      size: terminalFontConfig.size,
-      lineHeight: terminalFontConfig.lineHeight,
-      letterSpacing: terminalFontConfig.letterSpacing,
-      enableLigatures: terminalFontConfig.enableLigatures,
-      weight: terminalFontConfig.weight,
-      boldWeight: terminalFontConfig.boldWeight,
+    final nextFont = terminalFontConfig.copyWith(
+      cjkFamily: normalized,
+      useAutomaticCjkFont: normalized.isEmpty,
     );
     setState(() {
       _cjkFontFamily = nextFont.cjkFamily ?? '';

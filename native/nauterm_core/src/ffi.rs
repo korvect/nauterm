@@ -3,6 +3,7 @@ pub use database::*;
 pub(crate) mod capture;
 mod common;
 mod fido2;
+mod font_faces;
 mod port_forward;
 mod runtime;
 mod serial;
@@ -15,6 +16,7 @@ mod terminal;
 
 pub use capture::*;
 pub use fido2::*;
+pub use font_faces::*;
 pub use port_forward::*;
 pub use runtime::*;
 pub use serial::*;

@@ -4,7 +4,7 @@
 use crate::{
     editor_config::Editor,
     model::AppState,
-    terminal_appearance::{Palette, ThemeId},
+    terminal_appearance::{Appearance, Palette, ThemeId},
 };
 use anyhow::{Context, Result, ensure};
 use serde::{Serialize, de::DeserializeOwned};
@@ -126,10 +126,26 @@ impl Document {
             "/terminal/appearance/font/letterSpacing",
             &mut terminal.letter_spacing,
         )?;
-        self.read("/terminal/appearance/font/weight", &mut terminal.weight)?;
+        let defaults = Appearance::default();
+        terminal.weight = defaults.weight;
+        terminal.bold_weight = defaults.bold_weight;
+        terminal.font_style = defaults.font_style;
+        terminal.bold_font_style = defaults.bold_font_style;
         self.read(
-            "/terminal/appearance/font/boldWeight",
+            "/terminal/appearance/font/face/weight",
+            &mut terminal.weight,
+        )?;
+        self.read(
+            "/terminal/appearance/font/face/style",
+            &mut terminal.font_style,
+        )?;
+        self.read(
+            "/terminal/appearance/font/boldFace/weight",
             &mut terminal.bold_weight,
+        )?;
+        self.read(
+            "/terminal/appearance/font/boldFace/style",
+            &mut terminal.bold_font_style,
         )?;
         self.read(
             "/terminal/appearance/cursor/blink",
@@ -407,8 +423,13 @@ impl Document {
         self.put("/terminal/appearance/font/size", t.size)?;
         self.put("/terminal/appearance/font/lineHeight", t.line_height)?;
         self.put("/terminal/appearance/font/letterSpacing", t.letter_spacing)?;
-        self.put("/terminal/appearance/font/weight", t.weight)?;
-        self.put("/terminal/appearance/font/boldWeight", t.bold_weight)?;
+        self.put("/terminal/appearance/font/face/weight", t.weight)?;
+        self.put("/terminal/appearance/font/face/style", t.font_style)?;
+        self.put("/terminal/appearance/font/boldFace/weight", t.bold_weight)?;
+        self.put(
+            "/terminal/appearance/font/boldFace/style",
+            t.bold_font_style,
+        )?;
         self.put("/terminal/appearance/cursor/blink", t.cursor_blink)?;
         self.put("/terminal/appearance/cursor/shape", t.cursor_shape)?;
         self.put("/terminal/appearance/scrollbar", t.scrollbar)?;
@@ -769,6 +790,38 @@ mod tests {
         }
         Ok(())
     }
+    #[test]
+    fn terminal_faces_roundtrip_independently_of_legacy_weights() -> Result<()> {
+        use nauterm_core::font_faces::FontFaceStyle;
+        let document = Document::parse(
+            br#"{"schemaVersion":1,"terminal":{"appearance":{"font":{"weight":300,"boldWeight":800}}}}"#,
+        )?;
+        let mut state = AppState {
+            terminal: Appearance {
+                weight: 300,
+                bold_weight: 800,
+                ..Appearance::default()
+            },
+            ..AppState::default()
+        };
+        document.apply(&mut state)?;
+        assert_eq!(state.terminal.weight, 400);
+        assert_eq!(state.terminal.bold_weight, 700);
+        assert_eq!(state.terminal.font_style, FontFaceStyle::Normal);
+        state.terminal.weight = 250;
+        state.terminal.font_style = FontFaceStyle::Italic;
+        state.terminal.bold_font_style = FontFaceStyle::Oblique;
+        let encoded = document.encode(&state)?;
+        let json: Value = serde_json::from_slice(&encoded)?;
+        let font = &json["terminal"]["appearance"]["font"];
+        assert_eq!(font["face"], json!({"weight": 250, "style": "italic"}));
+        assert_eq!(font["boldFace"], json!({"weight": 700, "style": "oblique"}));
+        let mut restored = AppState::default();
+        Document::parse(&encoded)?.apply(&mut restored)?;
+        assert_eq!(restored.terminal, state.terminal);
+        Ok(())
+    }
+
     #[cfg(any(target_os = "windows", target_os = "linux"))]
     #[test]
     fn terminal_font_defaults_preserve_explicit_preferences() -> Result<()> {

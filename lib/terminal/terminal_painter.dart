@@ -64,6 +64,7 @@ class TerminalPainter extends CustomPainter {
     this.predictedText = '',
     this.weight = 400,
     this.boldWeight = 700,
+    this.boldStyle = FontStyle.normal,
     this.graphicImages = const {},
     this.textCache,
   }) : _powerlinePainter = _PowerlineGlyphPainter(
@@ -86,6 +87,7 @@ class TerminalPainter extends CustomPainter {
   final String predictedText;
   final int weight;
   final int boldWeight;
+  final FontStyle boldStyle;
   final Map<int, ui.Image> graphicImages;
   final TerminalTextCache? textCache;
   final _PowerlineGlyphPainter _powerlinePainter;
@@ -311,8 +313,7 @@ class TerminalPainter extends CustomPainter {
     final painter = TextPainter(textDirection: TextDirection.ltr, maxLines: 1);
     final style = textStyle.copyWith(
       color: theme.primary.foreground.withValues(alpha: 0.72),
-      fontWeight:
-          FontWeight.values[((weight / 100).round() - 1).clamp(0, 8).toInt()],
+      fontWeight: FontWeight(weight),
     );
     final underline = Paint()
       ..color = theme.primary.foreground.withValues(alpha: 0.42)
@@ -509,13 +510,19 @@ class TerminalPainter extends CustomPainter {
         selection: selection,
         weight: weight,
         boldWeight: boldWeight,
+        boldStyle: boldStyle,
       ),
     );
 
     TextStyle resolvedStyle(_CellStyleKey style) {
       return styleCache.putIfAbsent(
         style,
-        () => style.resolve(textStyle, weight: weight, boldWeight: boldWeight),
+        () => style.resolve(
+          textStyle,
+          weight: weight,
+          boldWeight: boldWeight,
+          boldStyle: boldStyle,
+        ),
       );
     }
 
@@ -1158,6 +1165,7 @@ class TerminalPainter extends CustomPainter {
         oldDelegate.metrics.strikeoutY != metrics.strikeoutY ||
         oldDelegate.weight != weight ||
         oldDelegate.boldWeight != boldWeight ||
+        oldDelegate.boldStyle != boldStyle ||
         oldDelegate.graphicImages != graphicImages ||
         oldDelegate.textCache != textCache;
   }
@@ -1379,11 +1387,20 @@ class _CellStyleKey {
   final bool bold;
   final bool italic;
 
-  TextStyle resolve(TextStyle base, {int boldWeight = 700, int weight = 400}) {
+  TextStyle resolve(
+    TextStyle base, {
+    required int weight,
+    required int boldWeight,
+    required FontStyle boldStyle,
+  }) {
     return base.copyWith(
       color: foreground,
       fontWeight: bold ? FontWeight(boldWeight) : FontWeight(weight),
-      fontStyle: italic ? FontStyle.italic : FontStyle.normal,
+      fontStyle: italic
+          ? FontStyle.italic
+          : bold
+          ? boldStyle
+          : base.fontStyle,
       decoration: TextDecoration.none,
       decorationColor: foreground,
     );

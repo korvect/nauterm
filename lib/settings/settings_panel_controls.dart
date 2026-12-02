@@ -864,6 +864,7 @@ class _SettingsSelect extends StatefulWidget {
     this.format,
     this.leadingBuilder,
     this.optionPreviewBuilder,
+    this.optionTextStyle,
     this.semanticsLabel,
     this.showLabel = true,
     this.localizeOptions = true,
@@ -878,6 +879,7 @@ class _SettingsSelect extends StatefulWidget {
   final String Function(String value)? format;
   final Widget? Function(String value)? leadingBuilder;
   final Widget? Function(String value)? optionPreviewBuilder;
+  final TextStyle Function(String value, TextStyle base)? optionTextStyle;
   final String? semanticsLabel;
   final bool showLabel;
   final bool localizeOptions;
@@ -1094,6 +1096,7 @@ class _SettingsSelectState extends State<_SettingsSelect> {
                   localizeOptions: widget.localizeOptions,
                   leadingBuilder: widget.leadingBuilder,
                   optionPreviewBuilder: widget.optionPreviewBuilder,
+                  optionTextStyle: widget.optionTextStyle,
                   scrollController: _menuScrollController!,
                   onSelected: _selectValue,
                 ),
@@ -1129,9 +1132,9 @@ class _SettingsSelectState extends State<_SettingsSelect> {
   void _removeMenuOverlay() {
     final entry = _overlayEntry;
     _overlayEntry = null;
-    if (entry?.mounted ?? false) {
-      entry!.remove();
-    }
+    // An inserted entry may be closed by keyboard before its first build.
+    entry?.remove();
+    entry?.dispose();
     _menuScrollController?.dispose();
     _menuScrollController = null;
   }
@@ -1232,6 +1235,13 @@ class _SettingsSelectState extends State<_SettingsSelect> {
     final displayValue = widget.value;
     final label = context.tr(widget.label);
     final focused = _open || _fieldFocusNode.hasFocus;
+    final displayStyle = TextStyle(
+      color: _text,
+      fontSize: _settingsFieldFontSize,
+      fontWeight: NautermFontWeights.regular,
+      height: 1.2,
+      letterSpacing: 0,
+    );
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -1332,14 +1342,12 @@ class _SettingsSelectState extends State<_SettingsSelect> {
                                             _formatOption(displayValue),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              color: _text,
-                                              fontSize: _settingsFieldFontSize,
-                                              fontWeight:
-                                                  NautermFontWeights.regular,
-                                              height: 1.2,
-                                              letterSpacing: 0,
-                                            ),
+                                            style:
+                                                widget.optionTextStyle?.call(
+                                                  displayValue,
+                                                  displayStyle,
+                                                ) ??
+                                                displayStyle,
                                           ),
                                         ),
                                       ],
@@ -1393,6 +1401,7 @@ class _SettingsSelectMenu extends StatelessWidget {
     this.localizeOptions = true,
     required this.leadingBuilder,
     this.optionPreviewBuilder,
+    this.optionTextStyle,
     required this.scrollController,
     required this.onSelected,
   });
@@ -1404,6 +1413,7 @@ class _SettingsSelectMenu extends StatelessWidget {
   final bool localizeOptions;
   final Widget? Function(String value)? leadingBuilder;
   final Widget? Function(String value)? optionPreviewBuilder;
+  final TextStyle Function(String value, TextStyle base)? optionTextStyle;
   final ScrollController scrollController;
   final ValueChanged<String> onSelected;
 
@@ -1454,6 +1464,15 @@ class _SettingsSelectMenu extends StatelessWidget {
                     final value = values[index];
                     final selected = value == selectedValue;
                     final highlighted = index == highlightedIndex;
+                    final textStyle = TextStyle(
+                      color: selected ? _primary : _text,
+                      fontSize: _settingsFieldFontSize,
+                      height: 1.2,
+                      fontWeight: selected
+                          ? NautermFontWeights.semibold
+                          : NautermFontWeights.regular,
+                      letterSpacing: 0,
+                    );
                     return ColoredBox(
                       color: selected
                           ? (_settingsDark
@@ -1489,15 +1508,12 @@ class _SettingsSelectMenu extends StatelessWidget {
                                 Expanded(
                                   child: _SettingsOverflowTooltipText(
                                     text: _formatOption(value),
-                                    style: TextStyle(
-                                      color: selected ? _primary : _text,
-                                      fontSize: _settingsFieldFontSize,
-                                      height: 1.2,
-                                      fontWeight: selected
-                                          ? NautermFontWeights.semibold
-                                          : NautermFontWeights.regular,
-                                      letterSpacing: 0,
-                                    ),
+                                    style:
+                                        optionTextStyle?.call(
+                                          value,
+                                          textStyle,
+                                        ) ??
+                                        textStyle,
                                   ),
                                 ),
                                 if (optionPreviewBuilder?.call(value)

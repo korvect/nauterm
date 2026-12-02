@@ -754,6 +754,8 @@ class TerminalFontConfig {
     this.enableLigatures = false,
     this.weight = 400,
     this.boldWeight = 700,
+    this.style = TerminalFontFaceStyle.normal,
+    this.boldStyle = TerminalFontFaceStyle.normal,
   });
 
   final String family;
@@ -764,6 +766,8 @@ class TerminalFontConfig {
   final bool enableLigatures;
   final int weight;
   final int boldWeight;
+  final TerminalFontFaceStyle style;
+  final TerminalFontFaceStyle boldStyle;
 
   TerminalFontConfig copyWith({
     String? family,
@@ -775,6 +779,8 @@ class TerminalFontConfig {
     bool? enableLigatures,
     int? weight,
     int? boldWeight,
+    TerminalFontFaceStyle? style,
+    TerminalFontFaceStyle? boldStyle,
   }) {
     return TerminalFontConfig(
       family: family ?? this.family,
@@ -785,6 +791,8 @@ class TerminalFontConfig {
       enableLigatures: enableLigatures ?? this.enableLigatures,
       weight: weight ?? this.weight,
       boldWeight: boldWeight ?? this.boldWeight,
+      style: style ?? this.style,
+      boldStyle: boldStyle ?? this.boldStyle,
     );
   }
 
@@ -804,6 +812,7 @@ class TerminalFontConfig {
       height: lineHeight,
       letterSpacing: letterSpacing,
       fontWeight: FontWeight(bold ? boldWeight : weight),
+      fontStyle: (bold ? boldStyle : style).fontStyle,
       fontFeatures: enableLigatures
           ? null
           : const [FontFeature.disable('liga'), FontFeature.disable('calt')],

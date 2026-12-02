@@ -17,6 +17,17 @@ import 'package:nauterm/terminal/terminal_theme.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('font faces default independently of legacy weight preferences', () {
+    final font = NautermTerminalAppearanceConfig.fromJson({
+      'font': {'weight': 300, 'boldWeight': 800},
+    }).font;
+
+    expect(font.weight, 400);
+    expect(font.boldWeight, 700);
+    expect(font.style, TerminalFontFaceStyle.normal);
+    expect(font.boldStyle, TerminalFontFaceStyle.normal);
+  });
+
   test('word boundaries default and preserve explicit empty values', () async {
     expect(
       NautermTerminalBehaviorConfig.fromJson({}).wordBoundaries,
@@ -359,6 +370,9 @@ void main() {
           family: 'JetBrains Mono',
           cjkFamily: 'Sarasa Mono SC',
           size: 15,
+          weight: 250,
+          style: TerminalFontFaceStyle.italic,
+          boldStyle: TerminalFontFaceStyle.oblique,
         ),
         keyboard: TerminalKeyboardConfig(
           useOptionAsMetaKey: false,
@@ -426,6 +440,9 @@ void main() {
     expect(loaded.font.family, 'JetBrains Mono');
     expect(loaded.font.cjkFamily, 'Sarasa Mono SC');
     expect(loaded.font.size, 15);
+    expect(loaded.font.weight, 250);
+    expect(loaded.font.style, TerminalFontFaceStyle.italic);
+    expect(loaded.font.boldStyle, TerminalFontFaceStyle.oblique);
     expect(loaded.keyboard.useOptionAsMetaKey, isFalse);
     expect(loaded.keyboard.reportMouseEvents, isFalse);
     expect(loaded.keyboard.navigationKeysScrollOutsideInteractiveApps, isFalse);
@@ -473,6 +490,10 @@ void main() {
     expect(persistedFont['size'], 15.0);
     expect(persistedFont, isNot(contains('fallback')));
     expect(persistedFont['cjkFamily'], 'Sarasa Mono SC');
+    expect(persistedFont['face'], {'weight': 250, 'style': 'italic'});
+    expect(persistedFont['boldFace'], {'weight': 700, 'style': 'oblique'});
+    expect(persistedFont, isNot(contains('weight')));
+    expect(persistedFont, isNot(contains('boldWeight')));
     expect((terminal['appearance'] as Map)['scrollbar'], isFalse);
     expect((terminal['behavior'] as Map)['copyOnSelect'], isTrue);
     expect((terminal['behavior'] as Map)['selectCommandBlockOnClick'], isFalse);

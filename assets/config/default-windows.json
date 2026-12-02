@@ -31,8 +31,14 @@
         "lineHeight": 1.18,
         "letterSpacing": 0,
         "enableLigatures": false,
-        "weight": 400,
-        "boldWeight": 700
+        "face": {
+          "weight": 400,
+          "style": "normal"
+        },
+        "boldFace": {
+          "weight": 700,
+          "style": "normal"
+        }
       },
       "cursor": {
         "shape": "block",

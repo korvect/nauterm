@@ -3,6 +3,12 @@ part of 'terminal_ffi.dart';
 class _TerminalBindings {
   static const _expectedAbiVersion = 9;
 
+  late final listFontFaces = library
+      .lookupFunction<
+        Pointer<Utf8> Function(Pointer<Utf8>),
+        Pointer<Utf8> Function(Pointer<Utf8>)
+      >('nauterm_font_faces');
+
   _TerminalBindings(this.library)
     : createLocalSessionConfigured = library
           .lookupFunction<

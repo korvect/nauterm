@@ -192,6 +192,107 @@ void main() {
     });
   }
 
+  testWidgets('font face choices use the selected family and style', (
+    tester,
+  ) async {
+    const family = 'Fixture Mono';
+    const singleFaceFamily = 'Fixture Single';
+    final previousFont = terminalFontConfig;
+    terminalFontConfig = const TerminalFontConfig(family: family);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1100, 900);
+    settingsRuntimeSettingsSaverOverride = (_) async {};
+    settingsFontFacesLoaderOverride = (name) async {
+      return name == family
+          ? const [
+              TerminalFontFace('Regular', 400, TerminalFontFaceStyle.normal),
+              TerminalFontFace('Italic', 400, TerminalFontFaceStyle.italic),
+              TerminalFontFace('Bold', 700, TerminalFontFaceStyle.normal),
+              TerminalFontFace(
+                'Bold Italic',
+                700,
+                TerminalFontFaceStyle.italic,
+              ),
+            ]
+          : const [
+              TerminalFontFace('Regular', 400, TerminalFontFaceStyle.normal),
+            ];
+    };
+    addTearDown(() {
+      settingsFontFacesLoaderOverride = null;
+      settingsRuntimeSettingsSaverOverride = null;
+      terminalFontConfig = previousFont;
+      tester.view.resetDevicePixelRatio();
+      tester.view.resetPhysicalSize();
+    });
+    await tester.pumpWidget(
+      const MaterialApp(home: SettingsPanel(detectExternalEditors: false)),
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('settings-nav-terminal')));
+    await tester.pump();
+    final select = find.byKey(
+      const ValueKey('settings-terminal-bold-face-select'),
+    );
+    final scrollable = find
+        .descendant(
+          of: find.byKey(const ValueKey('settings-terminal-scroll-view')),
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    await tester.scrollUntilVisible(select, 300, scrollable: scrollable);
+    await Scrollable.ensureVisible(tester.element(select), alignment: 0.5);
+    await tester.pump();
+    await tester.tap(select);
+    await tester.pump();
+
+    final menu = find.byKey(const ValueKey('settings-select-menu'));
+    final boldItalic = find.descendant(
+      of: menu,
+      matching: find.text('Bold Italic'),
+    );
+    final label = tester.widget<Text>(boldItalic);
+    expect(label.style?.fontFamily, family);
+    expect(label.style?.fontWeight, FontWeight.w700);
+    expect(label.style?.fontStyle, FontStyle.italic);
+    expect(
+      find.descendant(of: menu, matching: find.textContaining('Aa')),
+      findsNothing,
+    );
+    await tester.tap(boldItalic);
+    await tester.pump();
+    expect(terminalFontConfig.boldStyle, TerminalFontFaceStyle.italic);
+    expect(
+      terminalFontConfig.textStyle(bold: true).fontStyle,
+      FontStyle.italic,
+    );
+
+    final familySelect = find.byKey(
+      const ValueKey('settings-terminal-font-select'),
+    );
+    await Scrollable.ensureVisible(
+      tester.element(familySelect),
+      alignment: 0.5,
+    );
+    await tester.pump();
+    await tester.enterText(
+      find.descendant(of: familySelect, matching: find.byType(TextField)),
+      singleFaceFamily,
+    );
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump();
+    expect(terminalFontConfig.family, singleFaceFamily);
+    await Scrollable.ensureVisible(tester.element(select), alignment: 0.5);
+    await tester.pump();
+    await tester.tap(select);
+    await tester.pump();
+    expect(
+      find.descendant(of: menu, matching: find.text('Regular')),
+      findsOneWidget,
+    );
+    expect(boldItalic, findsNothing);
+  });
+
   testWidgets('settings render in Simplified Chinese', (
     WidgetTester tester,
   ) async {
