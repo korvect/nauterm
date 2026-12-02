@@ -423,7 +423,16 @@ fn read_file(path: &Path) -> Result<String> {
 async fn managed_output(shell: &str, args: &[String], timeout: Duration) -> Result<String> {
     use smol::io::AsyncReadExt;
     use std::process::Stdio;
-    let mut child = smol::process::Command::new(shell)
+    let mut command = smol::process::Command::new(shell);
+    #[cfg(windows)]
+    {
+        use smol::process::windows::CommandExt;
+
+        // Redirecting stdio alone does not prevent Windows from opening a console.
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    let mut child = command
         .args(args)
         .stdin(Stdio::null())
         .stderr(Stdio::null())
