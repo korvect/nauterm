@@ -1161,7 +1161,6 @@ impl Render for Providers {
                         view.child(
                             Button::new("ai-add-empty")
                                 .primary()
-                                .small()
                                 .icon(crate::assets::icon(IconName::Plus))
                                 .label("settings.label.addProvider")
                                 .disabled(unavailable)
@@ -1186,7 +1185,6 @@ impl Render for Providers {
                 .bg(p.sidebar)
                 .child(
                     Button::new("ai-add")
-                        .small()
                         .ghost()
                         .icon(crate::assets::icon(IconName::Plus))
                         .label(crate::localization::text(cx, "settings.label.addProvider"))

@@ -498,7 +498,6 @@ impl Panel {
                 Button::new("save-authorized-gist-settings")
                     .primary()
                     .w_full()
-                    .h(px(32.))
                     .label(if self.loading {
                         "common.label.saving"
                     } else {

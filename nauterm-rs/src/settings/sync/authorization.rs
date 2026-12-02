@@ -420,7 +420,6 @@ impl Panel {
                                     .ghost()
                                     .small()
                                     .icon_size(px(14.))
-                                    .text_size(px(11.))
                                     .label(if *copied {
                                         "common.status.copied"
                                     } else {
@@ -453,7 +452,6 @@ impl Panel {
                         Button::new("open-github-device-sign-in")
                             .primary()
                             .w_full()
-                            .h(px(36.))
                             .icon(IconName::ExternalLink)
                             .icon_size(px(14.))
                             .label("settings.label.openGithub")
