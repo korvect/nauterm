@@ -485,10 +485,8 @@ impl Nauterm {
             .flex_col()
             .child(
                 Button::new("new-workspace")
-                    .xsmall()
                     .secondary()
                     .mx(px(12.))
-                    .h(px(32.))
                     .label("workspace.label.newWorkspace")
                     .icon(crate::assets::icon(IconName::Plus))
                     .on_click(
@@ -809,7 +807,6 @@ impl Nauterm {
         }
         tiles.push(
             Button::new("workspace-new-connect")
-                .large()
                 .ghost()
                 .w(px(tile_width))
                 .h(px(tile_height))
@@ -838,11 +835,7 @@ impl Nauterm {
                                         .text_color(p.accent),
                                 ),
                         )
-                        .child(
-                            div()
-                                .font_weight(FontWeights::MEDIUM)
-                                .child(crate::localization::text(cx, "workspace.label.newConnect")),
-                        ),
+                        .child(crate::localization::text(cx, "workspace.label.newConnect")),
                 )
                 .on_click(
                     cx.listener(|this, _, window, cx| this.open_quick_connect(false, window, cx)),
