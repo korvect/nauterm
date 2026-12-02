@@ -135,7 +135,9 @@ mod platform {
     }
 
     fn matches(app: &AppInfo, paths: &[PathBuf]) -> bool {
-        let executable = app.executable();
+        let Some(executable) = app.executable() else {
+            return false;
+        };
         let path = if executable.is_absolute() {
             executable
         } else if executable.components().count() == 1 {
