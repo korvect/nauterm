@@ -1,6 +1,6 @@
 //! Shared Quick Connect for the title bar and workspace creation/new sessions.
 use crate::{
-    components::{Button, ControlMetrics, Input, ScrollbarsExt},
+    components::{Button, ButtonCustomVariant, ControlMetrics, Input, ScrollbarsExt},
     model::{AppState, Host},
     palette::Palette,
     shells::{self, Shell},
@@ -18,7 +18,6 @@ use gpui_kit::{
 const PANEL_INSET: f32 = 18.;
 const PANEL_PADDING: f32 = 14.;
 const SHELL_GAP: f32 = 6.;
-const SHELL_HEIGHT: f32 = 36.;
 
 #[derive(Clone)]
 pub enum Target {
@@ -308,8 +307,9 @@ fn shell_columns(available: f32, widest_label: f32) -> usize {
     if available < 360. {
         2
     } else {
-        let metrics = ControlMetrics::button(Size::Small);
-        let label_width = (available - SHELL_GAP * 3.) / 4. - metrics.padding * 2.;
+        let metrics = ControlMetrics::button(Size::default());
+        let inset = metrics.padding + 1.; // The outlined button has a 1px border.
+        let label_width = (available - SHELL_GAP * 3.) / 4. - inset * 2.;
         if widest_label > label_width { 3 } else { 4 }
     }
 }
@@ -377,6 +377,22 @@ impl QuickConnect {
     }
     fn host_row(&self, host: Host, first: bool, last: bool, cx: &mut Context<Self>) -> AnyElement {
         let p = Palette::new(self.data.dark);
+        let id = host.id;
+        let pressed = p.accent.alpha(0.24).into();
+        let protocol_colors = ButtonCustomVariant::for_surface(p)
+            .hover(p.accent.alpha(0.16).into())
+            .active(pressed)
+            .highlight(pressed);
+        let protocol_button = |protocol: &str| {
+            Button::new(SharedString::from(format!("quick-host-{id}-{protocol}")))
+                .xsmall()
+                .custom(protocol_colors)
+                .outline()
+                .flex_shrink_0()
+                .px(px(11.))
+                // Keep the parent row's hover out of the protocol hitbox.
+                .block_mouse_except_scroll()
+        };
         let details = host_details(&self.data, &host);
         let target = host.clone();
         let ssh_target = host.clone();
@@ -452,12 +468,7 @@ impl QuickConnect {
                 .gap(px(6.))
                 .when(ssh_enabled, |view| {
                     view.child(
-                        Button::new(SharedString::from(format!("quick-host-{}-ssh", host.id)))
-                            .xsmall()
-                            .ghost()
-                            .outline()
-                            .flex_shrink_0()
-                            .px(px(11.))
+                        protocol_button("ssh")
                             .label("SSH")
                             .tooltip("workspace.label.connectWithSsh")
                             .on_click(cx.listener(move |_, _, _, cx| {
@@ -469,52 +480,31 @@ impl QuickConnect {
                 })
                 .when(mosh_enabled, |view| {
                     view.child(
-                        Button::new(SharedString::from(format!(
-                            "quick-host-{}-mosh",
-                            mosh_target.id
-                        )))
-                        .xsmall()
-                        .ghost()
-                        .outline()
-                        .flex_shrink_0()
-                        .px(px(11.))
-                        .label("Mosh")
-                        .tooltip("workspace.label.connectWithMosh")
-                        .on_click(cx.listener(move |_, _, _, cx| {
-                            cx.emit(QuickConnectEvent::connect(Target::SavedMosh(
-                                mosh_target.clone(),
-                            )))
-                        })),
+                        protocol_button("mosh")
+                            .label("Mosh")
+                            .tooltip("workspace.label.connectWithMosh")
+                            .on_click(cx.listener(move |_, _, _, cx| {
+                                cx.emit(QuickConnectEvent::connect(Target::SavedMosh(
+                                    mosh_target.clone(),
+                                )))
+                            })),
                     )
                 })
                 .when(telnet_enabled, |view| {
                     view.child(
-                        Button::new(SharedString::from(format!(
-                            "quick-host-{}-telnet",
-                            telnet_target.id
-                        )))
-                        .xsmall()
-                        .ghost()
-                        .outline()
-                        .flex_shrink_0()
-                        .px(px(11.))
-                        .label("Telnet")
-                        .tooltip("workspace.label.connectWithTelnet")
-                        .on_click(cx.listener(move |_, _, _, cx| {
-                            cx.emit(QuickConnectEvent::connect(Target::SavedTelnet(
-                                telnet_target.clone(),
-                            )))
-                        })),
+                        protocol_button("telnet")
+                            .label("Telnet")
+                            .tooltip("workspace.label.connectWithTelnet")
+                            .on_click(cx.listener(move |_, _, _, cx| {
+                                cx.emit(QuickConnectEvent::connect(Target::SavedTelnet(
+                                    telnet_target.clone(),
+                                )))
+                            })),
                     )
                 })
                 .when(ssh_enabled, |view| {
                     view.child(
-                        Button::new(SharedString::from(format!("quick-host-{}-sftp", host.id)))
-                            .xsmall()
-                            .ghost()
-                            .outline()
-                            .flex_shrink_0()
-                            .px(px(11.))
+                        protocol_button("sftp")
                             .label("settings.pages.sftp.title")
                             .tooltip("workspace.label.connectWithSftp")
                             .on_click(cx.listener(move |_, _, _, cx| {
@@ -621,7 +611,7 @@ impl Render for QuickConnect {
         let available = (width - 2. - PANEL_PADDING * 2.).max(0.);
         let mut text_style = window.text_style();
         text_style.font_weight = FontWeights::MEDIUM;
-        let metrics = ControlMetrics::button(Size::Small);
+        let metrics = ControlMetrics::button(Size::default());
         let widest_label = self
             .shells
             .iter()
@@ -809,14 +799,12 @@ impl Render for QuickConnect {
                                             "quick-shell-{}",
                                             shell.path
                                         )))
-                                        .small()
                                         .ghost()
                                         .outline()
                                         .bg(p.surface)
                                         .w(px(shell_width))
                                         .flex_shrink_0()
                                         .min_w_0()
-                                        .h(px(SHELL_HEIGHT))
                                         .raw_label(shell.label)
                                         .raw_tooltip(shell.path)
                                         .on_click(
@@ -964,9 +952,9 @@ mod tests {
         assert_eq!(shell_columns(359., 20.), 2);
         assert_eq!(shell_columns(470., 60.), 4);
         assert_eq!(shell_columns(470., 120.), 3);
-        // 360px: (360 - 3 * 6) / 4 - 2 * 9 = 67.5px per label.
-        assert_eq!(shell_columns(360., 67.5), 4);
-        assert_eq!(shell_columns(360., 68.), 3);
+        // 360px: (360 - 3 * 6) / 4 - 2 * (12 + 1) = 59.5px per label.
+        assert_eq!(shell_columns(360., 59.5), 4);
+        assert_eq!(shell_columns(360., 60.), 3);
     }
     #[test]
     fn host_metadata_shows_group_and_only_nondefault_ports_with_unambiguous_ipv6() {

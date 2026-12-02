@@ -47,10 +47,19 @@ pub(crate) fn init(cx: &mut App) {
             .detach();
         Host {
             overlay: cx.new(|_| {
-                TooltipOverlay::new().render_with(|view, _, _, _| {
+                TooltipOverlay::new().render_with(|view, _, window, cx| {
+                    let overlays = crate::components::overlay::manager(window, cx).read(cx);
+                    let priority = overlays
+                        .modal_top()
+                        .map_or(0, |id| overlays.modal_priority(id))
+                        + POPUP_PRIORITY
+                        + 200;
                     // Symmetric transparent gutters keep a 6px gap on either side
                     // of a flipped tooltip and an 8px visible viewport inset.
-                    div().px(px(4.)).py(px(6.)).child(view).into_any_element()
+                    let tooltip = div().px(px(4.)).py(px(6.)).child(view);
+                    // The base overlay defers its positioner at a fixed priority.
+                    // Lift the positioned content itself above the current modal.
+                    deferred(tooltip).with_priority(priority).into_any_element()
                 })
             }),
             owner: None,
@@ -140,12 +149,6 @@ impl Render for Host {
         if !window.is_window_active() || !window.is_window_hovered() {
             self.hide(cx);
         }
-        let overlays = crate::components::overlay::manager(window, cx).read(cx);
-        let priority = overlays
-            .modal_top()
-            .map_or(0, |id| overlays.modal_priority(id))
-            + POPUP_PRIORITY
-            + 200;
         div()
             .absolute()
             .inset_0()
@@ -173,6 +176,6 @@ impl Render for Host {
                 .absolute()
                 .inset_0(),
             )
-            .child(deferred(self.overlay.clone()).with_priority(priority))
+            .child(self.overlay.clone())
     }
 }
