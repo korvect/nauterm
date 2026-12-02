@@ -955,7 +955,7 @@ class _WorkspaceTerminalEmptyState extends StatelessWidget {
             style: TextStyle(
               color: _mutedText,
               fontSize: NautermFontSizes.labelLarge,
-              fontWeight: NautermFontWeights.medium,
+              fontWeight: NautermFontWeights.regular,
               letterSpacing: 0,
             ),
           ),

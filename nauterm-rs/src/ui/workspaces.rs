@@ -584,7 +584,7 @@ impl Nauterm {
                                     .child(
                                         div()
                                             .text_size(px(12.))
-                                            .font_weight(FontWeights::MEDIUM)
+                                            .font_weight(FontWeights::REGULAR)
                                             .text_color(p.muted)
                                             .child(sessions),
                                     ),

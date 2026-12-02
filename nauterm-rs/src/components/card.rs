@@ -147,7 +147,7 @@ pub fn card_text(
                 div()
                     .text_size(px(11.))
                     .line_height(px(14.))
-                    .font_weight(FontWeights::MEDIUM)
+                    .font_weight(FontWeights::REGULAR)
                     .text_color(p.muted)
                     .truncate()
                     .child(detail),
