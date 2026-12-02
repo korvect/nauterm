@@ -1531,7 +1531,7 @@ mod tests {
             async fn auth_publickey_offered(
                 &mut self,
                 _user: &str,
-                _public_key: &russh::keys::ssh_key::PublicKey,
+                _public_key: russh::server::PublicKeyOffer<'_>,
             ) -> Result<russh::server::Auth, Self::Error> {
                 Ok(russh::server::Auth::Accept)
             }
@@ -1539,10 +1539,10 @@ mod tests {
             async fn auth_publickey(
                 &mut self,
                 user: &str,
-                public_key: &russh::keys::ssh_key::PublicKey,
+                verified: russh::server::VerifiedPublicKey<'_>,
             ) -> Result<russh::server::Auth, Self::Error> {
                 assert_eq!(user, "testuser");
-                assert_eq!(public_key, &self.expected_key);
+                assert_eq!(verified.public_key, &self.expected_key);
                 Ok(russh::server::Auth::Accept)
             }
 

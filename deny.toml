@@ -41,6 +41,13 @@ name = "target-lexicon"
 version = "=0.13.5"
 allow = ["Apache-2.0 WITH LLVM-exception"]
 
+# Bundled SQLCipher now comes from this source crate. Its license expression
+# also covers SQLite's public-domain dedication and the vendored LibTomCrypt.
+[[licenses.exceptions]]
+name = "sqlcipher-src"
+version = "=420.0.0"
+allow = ["blessing", "WTFPL"]
+
 [licenses.private]
 ignore = true
 

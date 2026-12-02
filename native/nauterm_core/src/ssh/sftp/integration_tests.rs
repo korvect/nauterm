@@ -3,7 +3,7 @@
 use super::*;
 use russh::server;
 use russh_sftp::protocol::{
-    Attrs, Data, File as RemoteFile, FileAttributes, Handle, Name, Status, StatusCode,
+    Attrs, Data, File as RemoteFile, FileAttributes, Handle, Name, SftpHandle, Status, StatusCode,
 };
 use std::collections::{HashMap, HashSet};
 
@@ -143,8 +143,8 @@ impl server::Handler for SshHandler {
 
 struct Files {
     root: PathBuf,
-    files: HashMap<String, std::fs::File>,
-    directories: HashMap<String, Option<Vec<RemoteFile>>>,
+    files: HashMap<SftpHandle, std::fs::File>,
+    directories: HashMap<SftpHandle, Option<Vec<RemoteFile>>>,
     next: u64,
 }
 fn status(id: u32) -> Status {
@@ -190,9 +190,9 @@ impl Files {
         }
         Ok(result)
     }
-    fn handle(&mut self) -> String {
+    fn handle(&mut self) -> SftpHandle {
         self.next += 1;
-        self.next.to_string()
+        SftpHandle::from(&self.next.to_be_bytes())
     }
 }
 impl russh_sftp::server::Handler for Files {
@@ -213,7 +213,7 @@ impl russh_sftp::server::Handler for Files {
         self.files.insert(handle.clone(), file);
         Ok(Handle { id, handle })
     }
-    async fn close(&mut self, id: u32, handle: String) -> Result<Status, Self::Error> {
+    async fn close(&mut self, id: u32, handle: SftpHandle) -> Result<Status, Self::Error> {
         self.files.remove(&handle);
         self.directories.remove(&handle);
         Ok(status(id))
@@ -227,7 +227,7 @@ impl russh_sftp::server::Handler for Files {
     async fn lstat(&mut self, id: u32, path: String) -> Result<Attrs, Self::Error> {
         self.stat(id, path).await
     }
-    async fn fstat(&mut self, id: u32, handle: String) -> Result<Attrs, Self::Error> {
+    async fn fstat(&mut self, id: u32, handle: SftpHandle) -> Result<Attrs, Self::Error> {
         Ok(Attrs {
             id,
             attrs: attributes(
@@ -243,7 +243,7 @@ impl russh_sftp::server::Handler for Files {
     async fn read(
         &mut self,
         id: u32,
-        handle: String,
+        handle: SftpHandle,
         offset: u64,
         len: u32,
     ) -> Result<Data, Self::Error> {
@@ -260,7 +260,7 @@ impl russh_sftp::server::Handler for Files {
     async fn write(
         &mut self,
         id: u32,
-        handle: String,
+        handle: SftpHandle,
         offset: u64,
         data: Vec<u8>,
     ) -> Result<Status, Self::Error> {
@@ -284,7 +284,7 @@ impl russh_sftp::server::Handler for Files {
         self.directories.insert(handle.clone(), Some(entries));
         Ok(Handle { id, handle })
     }
-    async fn readdir(&mut self, id: u32, handle: String) -> Result<Name, Self::Error> {
+    async fn readdir(&mut self, id: u32, handle: SftpHandle) -> Result<Name, Self::Error> {
         let files = self
             .directories
             .get_mut(&handle)

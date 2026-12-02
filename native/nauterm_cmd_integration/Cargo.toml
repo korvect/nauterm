@@ -11,4 +11,4 @@ base64.workspace = true
 url.workspace = true
 
 [build-dependencies]
-cc = "1"
+cc = "1.12"

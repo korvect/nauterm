@@ -2,7 +2,9 @@ use std::ptr;
 
 use super::*;
 use russh::{server, Channel, ChannelId};
-use russh_sftp::protocol::{Attrs, File, FileAttributes, Handle, Name, Status, StatusCode};
+use russh_sftp::protocol::{
+    Attrs, File, FileAttributes, Handle, Name, SftpHandle, Status, StatusCode,
+};
 use std::borrow::Cow;
 use std::ffi::{CStr, CString};
 use std::net::SocketAddr;
@@ -171,10 +173,13 @@ impl russh_sftp::server::Handler for TestSftp {
 
     async fn opendir(&mut self, id: u32, path: String) -> Result<Handle, StatusCode> {
         self.listed = false;
-        Ok(Handle { id, handle: path })
+        Ok(Handle {
+            id,
+            handle: path.into(),
+        })
     }
 
-    async fn readdir(&mut self, id: u32, _: String) -> Result<Name, StatusCode> {
+    async fn readdir(&mut self, id: u32, _: SftpHandle) -> Result<Name, StatusCode> {
         if self.listed {
             return Err(StatusCode::Eof);
         }
@@ -195,7 +200,7 @@ impl russh_sftp::server::Handler for TestSftp {
         })
     }
 
-    async fn close(&mut self, id: u32, _: String) -> Result<Status, StatusCode> {
+    async fn close(&mut self, id: u32, _: SftpHandle) -> Result<Status, StatusCode> {
         Ok(ok_status(id))
     }
 

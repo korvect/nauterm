@@ -51,14 +51,14 @@ impl server::Handler for TestServer {
     async fn auth_publickey_offered(
         &mut self,
         _: &str,
-        _: &russh::keys::ssh_key::PublicKey,
+        _: server::PublicKeyOffer<'_>,
     ) -> Result<server::Auth, Self::Error> {
         Ok(server::Auth::Accept)
     }
     async fn auth_publickey(
         &mut self,
         _: &str,
-        _: &russh::keys::ssh_key::PublicKey,
+        _: server::VerifiedPublicKey<'_>,
     ) -> Result<server::Auth, Self::Error> {
         Ok(methods(&[MethodKind::KeyboardInteractive], true))
     }

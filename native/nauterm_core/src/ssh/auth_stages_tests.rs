@@ -58,10 +58,10 @@ impl server::Handler for StageServer {
     async fn auth_publickey_offered(
         &mut self,
         _: &str,
-        public_key: &PublicKey,
+        offered: server::PublicKeyOffer<'_>,
     ) -> Result<server::Auth, Self::Error> {
         assert_eq!(self.methods[self.stage], MethodKind::PublicKey);
-        Ok(if public_key == key().public_key() {
+        Ok(if offered.public_key == key().public_key() {
             server::Auth::Accept
         } else {
             self.reject(false)
@@ -70,10 +70,10 @@ impl server::Handler for StageServer {
     async fn auth_publickey(
         &mut self,
         _: &str,
-        public_key: &PublicKey,
+        verified: server::VerifiedPublicKey<'_>,
     ) -> Result<server::Auth, Self::Error> {
         assert_eq!(self.methods[self.stage], MethodKind::PublicKey);
-        assert_eq!(public_key, key().public_key());
+        assert_eq!(verified.public_key, key().public_key());
         Ok(self.accept_factor())
     }
     async fn auth_keyboard_interactive(

@@ -73,22 +73,22 @@ impl russh::server::Handler for TestServer {
     async fn auth_publickey_offered(
         &mut self,
         user: &str,
-        public_key: &PublicKey,
+        offered: russh::server::PublicKeyOffer<'_>,
     ) -> Result<russh::server::Auth, Self::Error> {
         self.observations.probes.fetch_add(1, Ordering::SeqCst);
         Ok(accepted(
-            user == "testuser" && public_key == key(1).public_key(),
+            user == "testuser" && offered.public_key == key(1).public_key(),
         ))
     }
 
     async fn auth_publickey(
         &mut self,
         user: &str,
-        public_key: &PublicKey,
+        verified: russh::server::VerifiedPublicKey<'_>,
     ) -> Result<russh::server::Auth, Self::Error> {
         self.observations.signatures.fetch_add(1, Ordering::SeqCst);
         Ok(accepted(
-            user == "testuser" && public_key == key(1).public_key(),
+            user == "testuser" && verified.public_key == key(1).public_key(),
         ))
     }
 

@@ -1,6 +1,6 @@
 //! Shared management cards and explicit grid tracks. Cards never decide when
 //! to wrap from independently rounded widths during a window resize.
-use super::{ink, Button, ButtonCustomVariant};
+use super::{Button, ButtonCustomVariant, ink};
 use crate::{layout, palette::Palette, typography::FontWeights};
 use gpui_kit::{assets::IconName, component::Sizable, prelude::*, *};
 use std::time::Duration;
