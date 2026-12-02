@@ -1,6 +1,7 @@
 //! Font samples use direct glyph queries, never a fallback-shaped text width.
 use crate::components::SelectOption;
-use gpui_kit::{TextSystem, font, px};
+use gpui_kit::{FontStyle, FontWeight, TextSystem, font, px};
+use nauterm_core::font_faces::{FontFace, FontFaceStyle};
 
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 mod noto;
@@ -19,26 +20,23 @@ pub(crate) fn install(cx: &mut gpui_kit::App) -> anyhow::Result<()> {
         .add_fonts(vec![std::borrow::Cow::Borrowed(SYMBOLS_DATA)])
 }
 
-/// Font settings use standard numeric weights, independently of UI role aliases.
-pub(crate) fn weight_options(values: &[u16]) -> Vec<SelectOption<String>> {
-    values
-        .iter()
-        .map(|value| {
-            let name = match value {
-                100 => "Thin",
-                200 => "Extra Light",
-                300 => "Light",
-                400 => "Regular",
-                500 => "Medium",
-                600 => "Semi Bold",
-                700 => "Bold",
-                800 => "Extra Bold",
-                900 => "Black",
-                _ => return SelectOption::new(value.to_string(), value.to_string()),
-            };
-            SelectOption::new(value.to_string(), name)
-        })
-        .collect()
+pub(crate) fn font_style(style: FontFaceStyle) -> FontStyle {
+    match style {
+        FontFaceStyle::Normal => FontStyle::Normal,
+        FontFaceStyle::Italic => FontStyle::Italic,
+        FontFaceStyle::Oblique => FontStyle::Oblique,
+    }
+}
+
+pub(crate) fn face_value(weight: u16, style: FontFaceStyle) -> String {
+    format!("{weight}:{}", style.as_str())
+}
+
+pub(crate) fn face_option(family: &str, face: &FontFace) -> SelectOption<String> {
+    let mut label_font = font(family.to_owned());
+    label_font.style = font_style(face.style);
+    label_font.weight = FontWeight(f32::from(face.weight));
+    SelectOption::new(face_value(face.weight, face.style), face.name.clone()).title_font(label_font)
 }
 
 #[derive(Clone)]

@@ -1478,6 +1478,8 @@ class _TerminalWidgetState extends State<TerminalWidget> with TextInputClient {
                                           widget.controller.sourceTheme,
                                       weight: _config.font.weight,
                                       boldWeight: _config.font.boldWeight,
+                                      boldStyle:
+                                          _config.font.boldStyle.fontStyle,
                                       graphicImages: Map.unmodifiable(
                                         _graphicImageCache,
                                       ),

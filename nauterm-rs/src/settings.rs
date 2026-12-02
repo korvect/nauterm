@@ -18,6 +18,7 @@ use gpui_kit::{
     prelude::*,
     *,
 };
+use nauterm_core::font_faces::FontFaceStyle;
 use std::path::PathBuf;
 mod about;
 mod ai;
@@ -126,8 +127,8 @@ enum Field {
     Size,
     LineHeight,
     LetterSpacing,
-    Weight,
-    BoldWeight,
+    Face,
+    BoldFace,
 }
 impl Field {
     fn value(self, appearance: &Appearance) -> String {
@@ -137,8 +138,10 @@ impl Field {
             Self::Size => appearance.size.to_string(),
             Self::LineHeight => format!("{:.2}", appearance.line_height),
             Self::LetterSpacing => format!("{:.1}", appearance.letter_spacing),
-            Self::Weight => appearance.weight.to_string(),
-            Self::BoldWeight => appearance.bold_weight.to_string(),
+            Self::Face => crate::fonts::face_value(appearance.weight, appearance.font_style),
+            Self::BoldFace => {
+                crate::fonts::face_value(appearance.bold_weight, appearance.bold_font_style)
+            }
         }
     }
     fn apply(self, value: &str, appearance: &mut Appearance) -> anyhow::Result<()> {
@@ -150,8 +153,23 @@ impl Field {
             Self::Size => appearance.size = value.parse()?,
             Self::LineHeight => appearance.line_height = value.parse()?,
             Self::LetterSpacing => appearance.letter_spacing = value.parse()?,
-            Self::Weight => appearance.weight = value.parse()?,
-            Self::BoldWeight => appearance.bold_weight = value.parse()?,
+            Self::Face | Self::BoldFace => {
+                let (weight, style) = value
+                    .split_once(':')
+                    .ok_or_else(|| anyhow::anyhow!("Invalid terminal font face"))?;
+                let weight = weight.parse()?;
+                let style = match style {
+                    "normal" => FontFaceStyle::Normal,
+                    "italic" => FontFaceStyle::Italic,
+                    "oblique" => FontFaceStyle::Oblique,
+                    _ => anyhow::bail!("Invalid terminal font style"),
+                };
+                if self == Self::Face {
+                    (appearance.weight, appearance.font_style) = (weight, style);
+                } else {
+                    (appearance.bold_weight, appearance.bold_font_style) = (weight, style);
+                }
+            }
         }
         appearance.validate()
     }
@@ -203,6 +221,7 @@ pub struct Settings {
     controls: Vec<Control>,
     font_options: Option<fonts::Options>,
     font_loading: Option<Task<()>>,
+    terminal_faces: fonts::FaceOptions,
     session_controls: Option<session::Controls>,
     padding_control: Option<padding::Control>,
     window_controls: general::WindowControls,
@@ -569,6 +588,7 @@ impl Settings {
             controls: vec![],
             font_options: None,
             font_loading: None,
+            terminal_faces: Default::default(),
             session_controls: None,
             padding_control: None,
             window_controls,
@@ -823,6 +843,7 @@ impl Settings {
                 });
             }));
         }
+        self.load_terminal_faces(window, cx);
         self.init_recording_controls(window, cx);
         self.init_session_controls(window, cx);
         self.init_padding_control(window, cx);
@@ -856,24 +877,23 @@ impl Settings {
                 Field::LetterSpacing,
                 numeric(&["0.0", "0.5", "1.0", "1.5", "2.0"]),
             ),
-            (
-                Field::Weight,
-                crate::fonts::weight_options(&[300, 400, 500]),
-            ),
-            (
-                Field::BoldWeight,
-                crate::fonts::weight_options(&[600, 700, 800, 900]),
-            ),
+            (Field::Face, self.terminal_faces.options()),
+            (Field::BoldFace, self.terminal_faces.options()),
         ];
         for (field, mut options) in options {
-            let selected = field.value(&self.values.terminal);
+            let value = field.value(&self.values.terminal);
+            let mut selected = Some(value.clone());
             if !options
                 .iter()
-                .any(|option| option.value() == &Some(selected.clone()))
+                .any(|option| option.value().as_ref() == Some(&value))
             {
-                options.push(SelectOption::new(selected.clone(), selected.clone()));
+                if matches!(field, Field::Face | Field::BoldFace) {
+                    selected = None;
+                } else {
+                    options.push(SelectOption::new(value.clone(), value));
+                }
             }
-            let select = SelectModel::new(options, Some(selected), window, cx);
+            let select = SelectModel::new(options, selected, window, cx);
             let select = if field == Field::Family {
                 select.allow_custom_values(str::to_owned, cx)
             } else {
@@ -902,6 +922,9 @@ impl Settings {
                                             .is_some()
                                     });
                         this.values.terminal = appearance;
+                        if field == Field::Family {
+                            this.load_terminal_faces(window, cx);
+                        }
                         #[cfg(any(target_os = "linux", target_os = "windows"))]
                         if refresh_font_options {
                             this.refresh_font_options(window, cx);
@@ -1145,10 +1168,18 @@ impl Settings {
                         )
                         .child(
                             self.row(
-                                "settings.terminal.cjkFont.label",
-                                "settings.terminal.cjkFont.description",
-                                self.control(Field::CjkFamily)
-                                    .control("settings.terminal.cjkFont.label", cx),
+                                "settings.terminal.fontFace.label",
+                                "settings.terminal.fontFace.description",
+                                self.control(Field::Face)
+                                    .control("settings.terminal.fontFace.label", cx),
+                            ),
+                        )
+                        .child(
+                            self.row(
+                                "settings.terminal.boldFontFace.label",
+                                "settings.terminal.boldFontFace.description",
+                                self.control(Field::BoldFace)
+                                    .control("settings.terminal.boldFontFace.label", cx),
                             ),
                         )
                         .child(
@@ -1169,18 +1200,10 @@ impl Settings {
                         )
                         .child(
                             self.row(
-                                "settings.terminal.weight.label",
-                                "settings.terminal.weight.description",
-                                self.control(Field::Weight)
-                                    .control("settings.terminal.weight.label", cx),
-                            ),
-                        )
-                        .child(
-                            self.row(
-                                "settings.terminal.boldWeight.label",
-                                "settings.terminal.boldWeight.description",
-                                self.control(Field::BoldWeight)
-                                    .control("settings.terminal.boldWeight.label", cx),
+                                "settings.terminal.cjkFont.label",
+                                "settings.terminal.cjkFont.description",
+                                self.control(Field::CjkFamily)
+                                    .control("settings.terminal.cjkFont.label", cx),
                             ),
                         )
                         .child(
@@ -1737,8 +1760,8 @@ mod tests {
             (Field::Size, "16"),
             (Field::LineHeight, "1.18"),
             (Field::LetterSpacing, "0.5"),
-            (Field::Weight, "500"),
-            (Field::BoldWeight, "800"),
+            (Field::Face, "250:italic"),
+            (Field::BoldFace, "800:oblique"),
         ] {
             field.apply(value, &mut appearance)?;
             assert_eq!(field.value(&appearance), value);

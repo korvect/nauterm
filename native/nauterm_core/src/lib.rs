@@ -6,6 +6,7 @@ mod database;
 #[cfg(feature = "ffi")]
 mod ffi;
 pub mod fido2;
+pub mod font_faces;
 #[cfg(feature = "terminal-ghostty")]
 mod ghostty_terminal;
 mod github_gist_sync;

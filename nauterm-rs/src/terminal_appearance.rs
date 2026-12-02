@@ -1,5 +1,6 @@
 //! Public terminal presentation preferences and the reference Nysa palettes.
 use anyhow::{Result, ensure};
+use nauterm_core::font_faces::FontFaceStyle;
 use serde::{Deserialize, Serialize};
 
 pub const DEFAULT_WORD_BOUNDARIES: &str = " \t'\"│`|:;,()[]{}<>$";
@@ -118,6 +119,8 @@ pub struct Appearance {
     pub letter_spacing: f32,
     pub weight: u16,
     pub bold_weight: u16,
+    pub font_style: FontFaceStyle,
+    pub bold_font_style: FontFaceStyle,
     pub cursor_blink: bool,
     pub cursor_shape: CursorShape,
     pub scrollbar: bool,
@@ -154,6 +157,8 @@ impl Default for Appearance {
             letter_spacing: 0.,
             weight: 400,
             bold_weight: 700,
+            font_style: FontFaceStyle::Normal,
+            bold_font_style: FontFaceStyle::Normal,
             cursor_blink: true,
             cursor_shape: CursorShape::Block,
             scrollbar: true,
@@ -233,11 +238,11 @@ impl Appearance {
             "Invalid terminal letter spacing"
         );
         ensure!(
-            [300, 400, 500].contains(&self.weight),
+            (1..=1000).contains(&self.weight),
             "Invalid terminal font weight"
         );
         ensure!(
-            [600, 700, 800, 900].contains(&self.bold_weight),
+            (1..=1000).contains(&self.bold_weight),
             "Invalid terminal bold weight"
         );
         Ok(())
@@ -591,7 +596,11 @@ mod tests {
                 ..Appearance::default()
             },
             Appearance {
-                weight: 999,
+                weight: 0,
+                ..Appearance::default()
+            },
+            Appearance {
+                bold_weight: 1001,
                 ..Appearance::default()
             },
             Appearance {

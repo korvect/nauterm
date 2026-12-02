@@ -28,6 +28,7 @@ pub struct SelectOption<V: Clone + PartialEq> {
     icon: Option<IconName>,
     image: Option<std::sync::Arc<Image>>,
     font_sample: Option<(SharedString, SharedString)>,
+    title_font: Option<Font>,
 }
 impl<V: Clone + PartialEq> SelectOption<V> {
     pub fn new(value: V, title: impl Into<SharedString>) -> Self {
@@ -40,6 +41,7 @@ impl<V: Clone + PartialEq> SelectOption<V> {
             icon: None,
             image: None,
             font_sample: None,
+            title_font: None,
         }
     }
     /// Product choices opt into translation; resource names and font families stay literal.
@@ -96,6 +98,10 @@ impl<V: Clone + PartialEq> SelectOption<V> {
         self.font_sample = Some((family.into(), sample.into()));
         self
     }
+    pub fn title_font(mut self, font: Font) -> Self {
+        self.title_font = Some(font);
+        self
+    }
     pub fn value(&self) -> &Option<V> {
         &self.value
     }
@@ -125,6 +131,7 @@ fn with_missing<V: Clone + PartialEq>(
             icon: None,
             image: None,
             font_sample: None,
+            title_font: None,
         });
     }
     options
@@ -790,7 +797,8 @@ impl<V: Clone + PartialEq + 'static> SelectState<V> {
             .min_w_0()
             .whitespace_nowrap()
             .text_ellipsis()
-            .text_size(px(title_size));
+            .text_size(px(title_size))
+            .when_some(option.title_font.clone(), |title, font| title.font(font));
         let option = menu::dropdown_row::<S>(("select-option", index))
             .content_start()
             .when(terminal, |row| {
@@ -1281,11 +1289,10 @@ impl<V: Clone + PartialEq + 'static> SelectState<V> {
             .committed
             .as_ref()
             .is_some_and(|v| self.options.iter().any(|o| &o.value == v && o.unavailable));
-        let leading = self
+        let selected = self
             .committed
             .as_ref()
-            .and_then(|value| self.options.iter().find(|option| &option.value == value))
-            .and_then(SelectOption::leading);
+            .and_then(|value| self.options.iter().find(|option| &option.value == value));
         super::input::Input::<S>::new(&self.input)
             .with_size(if self.presentation.settings {
                 Size::Medium
@@ -1310,7 +1317,14 @@ impl<V: Clone + PartialEq + 'static> SelectState<V> {
             .disabled(self.presentation.disabled)
             .invalid(missing)
             .when_some(notch, |input, notch| input.label_notch(notch))
-            .when_some(leading, |input, leading| input.prefix(leading).gap(px(7.)))
+            .when_some(
+                selected.and_then(SelectOption::leading),
+                |input, leading| input.prefix(leading).gap(px(7.)),
+            )
+            .when_some(
+                selected.and_then(|option| option.title_font.clone()),
+                |input, font| input.font(font),
+            )
             .suffix(suffix)
             .when(S, |v| v.h(px(34.)).pr(px(8.)))
             .when_some(self.presentation.terminal_palette, |v, palette| {
@@ -1807,7 +1821,7 @@ impl<V: Clone + PartialEq + 'static> RenderOnce for SelectView<V> {
 #[cfg(test)]
 mod tests {
     use super::{SelectAction, SelectOption, fit_dropdown, next_enabled, with_missing};
-    use gpui_kit::{assets::IconName, base::Placement};
+    use gpui_kit::{FontStyle, FontWeight, assets::IconName, base::Placement};
     #[test]
     fn localization_changes_product_choices_without_touching_ids_or_user_names() {
         use crate::localization::Language;
@@ -1825,12 +1839,23 @@ mod tests {
             assert_eq!(resource.title, name);
             assert_eq!(resource.value(), &Some(42));
         }
-        let mut weight = crate::fonts::weight_options(&[300]).remove(0);
-        weight.translate(Language::Chinese);
-        assert_eq!(weight.title, "Light");
-        assert!(weight.matches("Light"));
-        weight.translate(Language::English);
-        assert_eq!(weight.title, "Light");
+        let mut face = crate::fonts::face_option(
+            "Example Mono",
+            &nauterm_core::font_faces::FontFace {
+                name: "Light Italic".to_owned(),
+                weight: 300,
+                style: nauterm_core::font_faces::FontFaceStyle::Italic,
+            },
+        );
+        face.translate(Language::Chinese);
+        assert_eq!(face.title, "Light Italic");
+        assert!(face.matches("Light"));
+        face.translate(Language::English);
+        assert_eq!(face.title, "Light Italic");
+        let font = face.title_font.unwrap();
+        assert_eq!(font.family, "Example Mono");
+        assert_eq!(font.weight, FontWeight(300.));
+        assert_eq!(font.style, FontStyle::Italic);
     }
     #[test]
     fn dropdown_opens_below_then_flips_then_shrinks_on_the_larger_side() {

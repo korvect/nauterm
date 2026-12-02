@@ -225,8 +225,9 @@ pub(super) fn prepare_row(
         let mut face = font.clone();
         if run.style.bold {
             face.weight = FontWeight(f32::from(appearance.bold_weight));
+            face.style = crate::fonts::font_style(appearance.bold_font_style);
         }
-        if run.style.italic {
+        if run.style.italic && face.style == FontStyle::Normal {
             face.style = FontStyle::Italic;
         }
         let text: SharedString = run.text.into();

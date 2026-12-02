@@ -570,6 +570,9 @@ TerminalType _terminalType(Object? value) => switch (value) {
 
 TerminalFontConfig _fontFromJson(Object? value) {
   final json = _map(value);
+  final face = _map(json['face']);
+  final boldFace = _map(json['boldFace']);
+  const defaults = TerminalFontConfig();
   return TerminalFontConfig(
     family: (json['family'] as String?)?.trim().isNotEmpty == true
         ? (json['family'] as String).trim()
@@ -586,9 +589,10 @@ TerminalFontConfig _fontFromJson(Object? value) {
         terminalFontConfig.letterSpacing,
     enableLigatures:
         json['enableLigatures'] as bool? ?? terminalFontConfig.enableLigatures,
-    weight: (json['weight'] as num?)?.toInt() ?? terminalFontConfig.weight,
-    boldWeight:
-        (json['boldWeight'] as num?)?.toInt() ?? terminalFontConfig.boldWeight,
+    weight: (face['weight'] as int?) ?? defaults.weight,
+    boldWeight: (boldFace['weight'] as int?) ?? defaults.boldWeight,
+    style: TerminalFontFaceStyle.fromJson(face['style']),
+    boldStyle: TerminalFontFaceStyle.fromJson(boldFace['style']),
   );
 }
 
@@ -599,8 +603,8 @@ Map<String, Object?> _fontToJson(TerminalFontConfig value) => <String, Object?>{
   'lineHeight': value.lineHeight,
   'letterSpacing': value.letterSpacing,
   'enableLigatures': value.enableLigatures,
-  'weight': value.weight,
-  'boldWeight': value.boldWeight,
+  'face': {'weight': value.weight, 'style': value.style.name},
+  'boldFace': {'weight': value.boldWeight, 'style': value.boldStyle.name},
 };
 
 TerminalCursorConfig _cursorFromJson(Object? value) {

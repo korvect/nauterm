@@ -20,6 +20,7 @@ pub(super) fn padded_bounds(
 pub(super) fn terminal_font(appearance: &Appearance) -> Font {
     let mut face = font(appearance.resolved_family().to_owned());
     face.weight = FontWeight(f32::from(appearance.weight));
+    face.style = crate::fonts::font_style(appearance.font_style);
     face.features = if appearance.enable_ligatures {
         FontFeatures::default()
     } else {
