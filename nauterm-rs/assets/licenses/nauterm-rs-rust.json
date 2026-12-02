@@ -1052,7 +1052,7 @@
         {"name": "gpui-pre-shared-string", "version": "0.3.14", "source": "registry+https://github.com/rust-lang/crates.io-index"},
         {"name": "gpui-pre-sum-tree", "version": "0.3.14", "source": "registry+https://github.com/rust-lang/crates.io-index"},
         {"name": "gpui-pre-util", "version": "0.3.14", "source": "registry+https://github.com/rust-lang/crates.io-index"},
-        {"name": "gpui-pre-wgpu", "version": "0.3.14", "source": "registry+https://github.com/rust-lang/crates.io-index"},
+        {"name": "gpui-pre-wgpu", "version": "0.3.14", "source": "git+https://github.com/korvect/gpui-pre-wgpu?rev=8696fe7583b77f35f836af2cac3e50aa06435715#8696fe7583b77f35f836af2cac3e50aa06435715"},
         {"name": "gpui-pre-ztracing-macro", "version": "0.3.14", "source": "registry+https://github.com/rust-lang/crates.io-index"},
         {"name": "gpui-pre-ztracing", "version": "0.3.14", "source": "registry+https://github.com/rust-lang/crates.io-index"},
         {"name": "gpui-pre", "version": "0.3.14", "source": "registry+https://github.com/rust-lang/crates.io-index"}

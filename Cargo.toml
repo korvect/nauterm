@@ -4,6 +4,8 @@ resolver = "2"
 
 [patch.crates-io]
 gpui-pre-linux = { git = "https://github.com/korvect/gpui-pre-linux", rev = "9a0678a59ce53bceb1da9e63d8b7e4f1f7109267" }
+# Keep symbol-only fonts available in the Linux explicit fallback chain.
+gpui-pre-wgpu = { git = "https://github.com/korvect/gpui-pre-wgpu", rev = "8696fe7583b77f35f836af2cac3e50aa06435715" }
 # Preserve AppKit's Touch Bar observers when the AccessKit adapter is dropped.
 gpui-pre-macos = { git = "https://github.com/korvect/gpui-pre-macos", rev = "c970231b135d65a013ccdec5f6df8ad60a6b0eea" }
 gpui-pre-windows = { git = "https://github.com/korvect/gpui-pre-windows", rev = "33821bf8ffbad3eb87a5befda0f2a3fdb05efb91" }
