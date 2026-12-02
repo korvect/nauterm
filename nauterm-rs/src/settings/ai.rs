@@ -263,6 +263,11 @@ impl Providers {
         });
     }
     fn draft(&self, cx: &App) -> Result<Draft, String> {
+        let protocol = self
+            .editor
+            .as_ref()
+            .ok_or("Select an AI provider.")?
+            .protocol;
         let value = |index: usize| self.fields[index].read(cx).value().to_string();
         let tokens = value(4);
         let temperature = value(5);
@@ -276,7 +281,7 @@ impl Providers {
                     .map_err(|_| "Max Tokens must be a positive whole number.")?,
             )
         };
-        let temperature = if temperature.trim().is_empty() {
+        let temperature = if !protocol.supports_temperature() || temperature.trim().is_empty() {
             None
         } else {
             Some(
@@ -291,11 +296,7 @@ impl Providers {
             base_url: value(1),
             model: value(2),
             api_key: Zeroizing::new(value(3)),
-            protocol: self
-                .editor
-                .as_ref()
-                .ok_or("Select an AI provider.")?
-                .protocol,
+            protocol,
             max_tokens,
             temperature,
         };
@@ -581,6 +582,10 @@ impl Providers {
         } else {
             "settings.ai.provider.editTitle"
         };
+        let supports_temperature = self
+            .editor
+            .as_ref()
+            .is_some_and(|editor| editor.protocol.supports_temperature());
         let body = if self.editor.is_none() {
             div()
                 .h(px(120.))
@@ -647,29 +652,37 @@ impl Providers {
                         })),
                 )
                 .when(self.advanced, |view| {
-                    view.child(pair(
-                        self.field(
-                            "settings.ai.provider.maxTokens.label",
-                            "settings.ai.provider.maxTokens.hint",
-                            Input::new(&self.fields[4])
-                                .disabled(self.busy)
-                                .digits_only()
-                                .aria_label(crate::localization::text(
-                                    cx,
+                    view.child(
+                        div()
+                            .w_full()
+                            .flex()
+                            .gap(px(10.))
+                            .child(
+                                self.field(
                                     "settings.ai.provider.maxTokens.label",
-                                )),
-                        ),
-                        self.field(
-                            "settings.ai.provider.temperature.label",
-                            "settings.ai.provider.temperature.hint",
-                            Input::new(&self.fields[5]).disabled(self.busy).aria_label(
-                                crate::localization::text(
-                                    cx,
-                                    "settings.ai.provider.temperature.label",
+                                    "settings.ai.provider.maxTokens.hint",
+                                    Input::new(&self.fields[4])
+                                        .disabled(self.busy)
+                                        .digits_only()
+                                        .aria_label(crate::localization::text(
+                                            cx,
+                                            "settings.ai.provider.maxTokens.label",
+                                        )),
                                 ),
-                            ),
-                        ),
-                    ))
+                            )
+                            .when(supports_temperature, |row| {
+                                row.child(self.field(
+                                    "settings.ai.provider.temperature.label",
+                                    "settings.ai.provider.temperature.hint",
+                                    Input::new(&self.fields[5]).disabled(self.busy).aria_label(
+                                        crate::localization::text(
+                                            cx,
+                                            "settings.ai.provider.temperature.label",
+                                        ),
+                                    ),
+                                ))
+                            }),
+                    )
                 })
                 .children(crate::components::validation_message(
                     self.validation_error.as_deref(),

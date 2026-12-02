@@ -91,6 +91,10 @@ impl Protocol {
             Self::Ollama => "http://localhost:11434",
         }
     }
+
+    pub fn supports_temperature(self) -> bool {
+        self != Self::Anthropic
+    }
 }
 
 #[derive(Clone)]
@@ -157,6 +161,11 @@ pub struct Draft {
     pub temperature: Option<f64>,
 }
 impl Draft {
+    fn sampling_temperature(&self) -> Option<f64> {
+        self.temperature
+            .filter(|_| self.protocol.supports_temperature())
+    }
+
     pub fn validate(&self) -> Result<()> {
         ensure!(
             !self.name.trim().is_empty() && self.name.len() <= 1024,
@@ -178,7 +187,7 @@ impl Draft {
             "Max Tokens must be a positive whole number or blank."
         );
         ensure!(
-            self.temperature
+            self.sampling_temperature()
                 .is_none_or(|value| value.is_finite() && (0. ..=1.).contains(&value)),
             "Temperature must be between 0 and 1, or blank."
         );
@@ -194,7 +203,7 @@ impl Draft {
         record.0.api_key = self.api_key.to_string();
         for (key, value) in [
             ("max_tokens", self.max_tokens.map(Value::from)),
-            ("temperature", self.temperature.map(Value::from)),
+            ("temperature", self.sampling_temperature().map(Value::from)),
         ] {
             if let Some(value) = value {
                 record.0.config.insert(key.into(), value);
@@ -422,6 +431,11 @@ mod tests {
         assert_eq!(record.0.config["temperature"], 0.25);
         assert_eq!(record.0.api_key, "rotated-key");
         assert_eq!(record.0.uuid.as_deref(), Some("provider-uuid"));
+
+        draft.protocol = Protocol::Anthropic;
+        draft.apply(&mut record)?;
+        assert!(!record.0.config.contains_key("temperature"));
+        assert_eq!(record.0.config["future"]["preserve"], true);
         Ok(())
     }
     #[test]

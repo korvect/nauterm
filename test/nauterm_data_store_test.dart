@@ -90,6 +90,12 @@ void main() {
     final loaded = store.load(const AiAssistantConfig()).config;
     expect(loaded.maxTokens, 2048);
     expect(loaded.temperature, 0.5);
+
+    final anthropic = store.save(
+      loaded.copyWith(protocol: AiApiProtocol.anthropic),
+      existing: saved,
+    );
+    expect(anthropic.config, {'future_setting': true, 'max_tokens': 2048});
   });
 
   test(

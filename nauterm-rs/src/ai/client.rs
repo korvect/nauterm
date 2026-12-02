@@ -231,7 +231,7 @@ fn request(
             if draft.protocol == Protocol::Anthropic {
                 path.push_str("/v1/messages");
                 secret("x-api-key", draft.api_key.trim().to_owned())?;
-                headers.insert("anthropic-version", HeaderValue::from_static("2023-06-01"));
+                headers.insert("anthropic-version", HeaderValue::from_static("2026-10-21"));
                 json!({"model":model,"system":system,"messages":encoded,"max_tokens":draft.max_tokens.unwrap_or(4096),"stream":true})
             } else {
                 let model = model.strip_prefix("models/").unwrap_or(model);
@@ -279,7 +279,7 @@ fn request(
             _ => "max_tokens",
         }] = value.into();
     }
-    if let Some(value) = draft.temperature {
+    if let Some(value) = draft.sampling_temperature() {
         target["temperature"] = value.into();
     }
     if terminal_tool {
@@ -926,11 +926,14 @@ mod tests {
                     assert_eq!(request.url.path(), "/v1/chat/completions");
                     assert_eq!(request.body["messages"][1]["role"], "user");
                     assert_eq!(request.body["max_tokens"], 123);
+                    assert_eq!(request.body["temperature"], 0.4);
                 }
                 Protocol::Anthropic => {
                     assert_eq!(request.url.path(), "/v1/messages");
+                    assert_eq!(request.headers["anthropic-version"], "2026-10-21");
                     assert_eq!(request.body["messages"][0]["role"], "user");
                     assert_eq!(request.body["max_tokens"], 123);
+                    assert!(request.body.get("temperature").is_none());
                 }
                 Protocol::Google => {
                     assert_eq!(
@@ -939,11 +942,13 @@ mod tests {
                     );
                     assert_eq!(request.body["contents"][0]["role"], "user");
                     assert_eq!(request.body["generationConfig"]["maxOutputTokens"], 123);
+                    assert_eq!(request.body["generationConfig"]["temperature"], 0.4);
                 }
                 Protocol::Ollama => {
                     assert_eq!(request.url.path(), "/api/chat");
                     assert_eq!(request.body["messages"][1]["role"], "user");
                     assert_eq!(request.body["options"]["num_predict"], 123);
+                    assert_eq!(request.body["options"]["temperature"], 0.4);
                 }
             }
         }

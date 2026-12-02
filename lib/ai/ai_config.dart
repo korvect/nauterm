@@ -20,6 +20,8 @@ enum AiApiProtocol {
 
   bool get requiresApiKey => this != AiApiProtocol.ollama;
 
+  bool get supportsTemperature => this != AiApiProtocol.anthropic;
+
   static AiApiProtocol fromString(Object? value) {
     return switch (value) {
       'anthropic' => AiApiProtocol.anthropic,

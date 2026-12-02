@@ -122,7 +122,7 @@ void main() {
       expect(request.method, 'POST');
       expect(request.uri.path, '/anthropic/v1/messages');
       expect(request.headers.value('x-api-key'), 'anthropic-key');
-      expect(request.headers.value('anthropic-version'), '2023-06-01');
+      expect(request.headers.value('anthropic-version'), '2026-10-21');
       final body = jsonDecode(await utf8.decoder.bind(request).join()) as Map;
       expect(body['model'], 'anthropic-model');
       expect(body['max_tokens'], 2048);
@@ -564,7 +564,7 @@ void main() {
 
     final anthropic = await capture(AiApiProtocol.anthropic);
     expect(anthropic, containsPair('max_tokens', 1024));
-    expect(anthropic, containsPair('temperature', 0.7));
+    expect(anthropic, isNot(contains('temperature')));
 
     final google = await capture(AiApiProtocol.google);
     expect(google['generationConfig'], {

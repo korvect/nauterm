@@ -327,7 +327,9 @@ class _AiProviderEditorState extends State<_AiProviderEditor> {
     final uri = Uri.tryParse(_baseUrl.text.trim());
     final tokensText = _maxTokens.text.trim();
     final tokens = int.tryParse(tokensText);
-    final temperatureText = _temperature.text.trim();
+    final temperatureText = _protocol.supportsTemperature
+        ? _temperature.text.trim()
+        : '';
     final temperature = double.tryParse(temperatureText);
     final error = _name.text.trim().isEmpty
         ? 'settings.ai.provider.error.name'
@@ -408,24 +410,27 @@ class _AiProviderEditorState extends State<_AiProviderEditor> {
     );
   }
 
-  Widget _pair(Widget first, Widget second) => LayoutBuilder(
-    builder: (context, constraints) {
-      if (constraints.maxWidth < 400) {
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [first, const SizedBox(height: 12), second],
+  Widget _pair(Widget first, [Widget? second]) {
+    if (second == null) return first;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth < 400) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [first, const SizedBox(height: 12), second],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: first),
+            const SizedBox(width: 10),
+            Expanded(child: second),
+          ],
         );
-      }
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(child: first),
-          const SizedBox(width: 10),
-          Expanded(child: second),
-        ],
-      );
-    },
-  );
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -551,12 +556,14 @@ class _AiProviderEditorState extends State<_AiProviderEditor> {
                         _maxTokens,
                         hint: 'settings.ai.provider.maxTokens.hint',
                       ),
-                      _field(
-                        'temperature',
-                        'Temperature',
-                        _temperature,
-                        hint: 'settings.ai.provider.temperature.hint',
-                      ),
+                      _protocol.supportsTemperature
+                          ? _field(
+                              'temperature',
+                              'Temperature',
+                              _temperature,
+                              hint: 'settings.ai.provider.temperature.hint',
+                            )
+                          : null,
                     ),
                   )
                 : const SizedBox.shrink(),

@@ -44,6 +44,34 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('Anthropic hides Temperature and saves without it', (
+    tester,
+  ) async {
+    final store = _ProviderStore();
+    await _pumpSettings(tester, store);
+    await tester.tap(find.text('Example'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('settings-ai-advanced')));
+    await tester.pumpAndSettle();
+    expect(_field('temperature'), findsOneWidget);
+    await tester.enterText(_field('temperature'), 'invalid');
+
+    await tester.tap(find.byKey(const ValueKey('settings-ai-protocol-select')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Anthropic'));
+    await tester.pumpAndSettle();
+    expect(_field('temperature'), findsNothing);
+    expect(_field('maxTokens'), findsOneWidget);
+    await tester.enterText(_field('maxTokens'), '2048');
+    await tester.tap(find.byKey(const ValueKey('settings-ai-save-provider')));
+    await tester.pumpAndSettle();
+
+    expect(store.saves, 1);
+    expect(store.entries.single.protocol, 'anthropic');
+    expect(store.entries.single.config, {'max_tokens': 2048});
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('provider edits remain a draft until Save, with validation', (
     tester,
   ) async {

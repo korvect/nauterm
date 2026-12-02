@@ -273,7 +273,6 @@ class AiProtocolClient {
       final request = anthropic.MessageCreateRequest.fromJson(<String, dynamic>{
         'model': config.model.trim(),
         'max_tokens': config.maxTokens ?? 4096,
-        if (config.temperature != null) 'temperature': config.temperature,
         if (system.isNotEmpty) 'system': system,
         'messages': _anthropicMessages(messages),
         if (enableTerminalTool) 'tools': [_anthropicTerminalCommandTool],

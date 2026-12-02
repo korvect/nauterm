@@ -164,7 +164,11 @@ AiProviderEntry _entryFromConfig(
   } else {
     providerConfig['max_tokens'] = config.maxTokens;
   }
-  _setOptionalConfigValue(providerConfig, 'temperature', config.temperature);
+  if (config.protocol.supportsTemperature && config.temperature != null) {
+    providerConfig['temperature'] = config.temperature;
+  } else {
+    providerConfig.remove('temperature');
+  }
   return AiProviderEntry(
     id: existing?.id,
     uuid: existing?.uuid,
@@ -197,16 +201,4 @@ AiAssistantConfig _configFromEntry(
     includeTerminalSelection: preferences.includeTerminalSelection,
     includeRecentTerminalOutput: preferences.includeRecentTerminalOutput,
   );
-}
-
-void _setOptionalConfigValue(
-  Map<String, Object?> config,
-  String key,
-  Object? value,
-) {
-  if (value == null || (value is Iterable && value.isEmpty)) {
-    config.remove(key);
-  } else {
-    config[key] = value;
-  }
 }
