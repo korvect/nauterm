@@ -3,6 +3,7 @@
 use super::{
     ControlMetrics,
     button::Button,
+    field::LabelNotch,
     menu::{self, Menu, MenuItem, MenuState},
     motion::{self, Transition},
 };
@@ -20,6 +21,8 @@ use gpui_kit::{
     *,
 };
 use std::{rc::Rc, time::Instant};
+
+const CORNER_RADIUS: f32 = 8.;
 
 #[derive(Clone)]
 enum InputType {
@@ -267,6 +270,7 @@ pub struct Input<const SETTINGS: bool> {
     invalid: bool,
     appearance: bool,
     bordered: bool,
+    label_notch: Option<LabelNotch>,
     disabled: bool,
     readonly: bool,
     focused: bool,
@@ -291,6 +295,7 @@ impl<const S: bool> Input<S> {
             invalid: false,
             appearance: true,
             bordered: true,
+            label_notch: None,
             disabled: false,
             readonly: false,
             focused: false,
@@ -305,6 +310,10 @@ impl<const S: bool> Input<S> {
     }
     pub fn new(state: &Entity<InputState>) -> Self {
         Self::from_type(InputType::Text(state.clone()))
+    }
+    pub(crate) fn label_notch(mut self, notch: LabelNotch) -> Self {
+        self.label_notch = Some(notch);
+        self
     }
     pub fn digits_only(mut self) -> Self {
         self.digits_only = true;
@@ -598,7 +607,7 @@ impl<const S: bool> RenderOnce for Input<S> {
                 let gutter = f32::from(!S && self.bordered);
                 f.px(px(metrics.padding + gutter))
                     .py(px(metrics.vertical_padding + gutter))
-                    .rounded(px(if S { 7. } else { 8. }))
+                    .rounded(px(if S { 7. } else { CORNER_RADIUS }))
                     .bg(fill)
                     .when(self.bordered, |f| {
                         if S {
@@ -728,22 +737,43 @@ impl<const S: bool> RenderOnce for Input<S> {
                 .children(self.suffix);
             frame = frame.child(affixes);
         }
-        // Native style painting keeps the stroke and fill on the same resolved
-        // corners, including caller overrides and clamping on compact inputs.
         // The positioned border does not change the editor's content insets.
         frame = frame.when(!S && self.appearance && self.bordered, |f| {
-            f.child(
-                div()
+            let width = px(if self.invalid { 1.2 } else { 1. + 0.6 * amount });
+            let radii = self.style.corner_radii;
+            if let Some(notch) = self.label_notch {
+                let rem = window.rem_size();
+                let corners = Corners {
+                    top_left: radii.top_left.unwrap_or(px(CORNER_RADIUS).into()),
+                    top_right: radii.top_right.unwrap_or(px(CORNER_RADIUS).into()),
+                    bottom_left: radii.bottom_left.unwrap_or(px(CORNER_RADIUS).into()),
+                    bottom_right: radii.bottom_right.unwrap_or(px(CORNER_RADIUS).into()),
+                }
+                .to_pixels(rem);
+                f.child(
+                    canvas(
+                        |_, _, _| {},
+                        move |bounds, _, window, _| {
+                            notch.paint_outline(bounds, corners, width, border, window);
+                        },
+                    )
                     .absolute()
-                    .inset_0()
-                    .rounded(px(8.))
-                    .refine_style(&StyleRefinement {
-                        corner_radii: self.style.corner_radii,
-                        ..Default::default()
-                    })
-                    .border(px(if self.invalid { 1.2 } else { 1. + 0.6 * amount }))
-                    .border_color(border),
-            )
+                    .inset_0(),
+                )
+            } else {
+                f.child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .rounded(px(CORNER_RADIUS))
+                        .refine_style(&StyleRefinement {
+                            corner_radii: radii,
+                            ..Default::default()
+                        })
+                        .border(width)
+                        .border_color(border),
+                )
+            }
         });
         // A zero-size child hosts the pointer-positioned overlay without
         // wrapping the editor or altering its flex/viewport/label geometry.

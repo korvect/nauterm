@@ -58,6 +58,7 @@ pub use choice::{Checkbox, Switch};
 pub type WorkspaceSwitch = choice::Toggle<false>;
 pub use color::{RgbChange, RgbPicker, RgbState};
 pub use dialog::{Dialog, DialogColors, DialogFrame};
+pub(crate) use field::LabelNotch;
 pub use field::{Field, terminal_field, validation_message};
 pub use file_conflict::FileConflictDialog;
 pub use modal::Modal;

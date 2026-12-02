@@ -1,7 +1,7 @@
 //! Product-owned typed selection over base Input/Select and our Overlay.
 //! Search/highlight are drafts; only an enabled option or Clear commits an ID.
 //! Editable mode keeps manual text in its owning InputState independently.
-use super::{ControlMetrics, Field, menu, overlay::Overlay, settings};
+use super::{ControlMetrics, Field, LabelNotch, menu, overlay::Overlay, settings};
 use crate::{
     palette::Palette,
     typography::{FontSizes, FontWeights},
@@ -1204,6 +1204,7 @@ impl<V: Clone + PartialEq + 'static> SelectState<V> {
     fn editor<const S: bool>(
         &self,
         state: &Entity<Self>,
+        notch: Option<LabelNotch>,
         window: &mut Window,
         cx: &mut App,
     ) -> AnyElement {
@@ -1308,6 +1309,7 @@ impl<V: Clone + PartialEq + 'static> SelectState<V> {
             .focused(self.open)
             .disabled(self.presentation.disabled)
             .invalid(missing)
+            .when_some(notch, |input, notch| input.label_notch(notch))
             .when_some(leading, |input, leading| input.prefix(leading).gap(px(7.)))
             .suffix(suffix)
             .when(S, |v| v.h(px(34.)).pr(px(8.)))
@@ -1387,10 +1389,13 @@ impl<V: Clone + PartialEq + 'static> Render for SelectState<V> {
         }
         let focus = self.focus_handle(cx);
         let p = self.palette(cx);
+        let floating_label = !self.presentation.settings
+            && (!self.terminal_popup() || self.presentation.terminal_form);
+        let notch = floating_label.then(LabelNotch::default);
         let editor = if self.presentation.settings {
-            self.editor::<true>(&state, window, cx)
+            self.editor::<true>(&state, None, window, cx)
         } else {
-            self.editor::<false>(&state, window, cx)
+            self.editor::<false>(&state, notch.clone(), window, cx)
         };
         let down = cx.weak_entity();
         let hover = cx.weak_entity();
@@ -1524,10 +1529,7 @@ impl<V: Clone + PartialEq + 'static> Render for SelectState<V> {
             .w_full()
             .min_w_0()
             .child(overlay);
-        if self.presentation.settings || (self.terminal_popup() && !self.presentation.terminal_form)
-        {
-            root.into_any_element()
-        } else {
+        if let Some(notch) = notch {
             let missing = self
                 .committed
                 .as_ref()
@@ -1537,6 +1539,7 @@ impl<V: Clone + PartialEq + 'static> Render for SelectState<V> {
                 self.presentation.label.clone(),
                 focus,
                 self.input.read(cx).text().len() > 0,
+                notch,
             )
             .with_palette(self.presentation.terminal_palette)
             .when(self.presentation.terminal_form, |field| {
@@ -1545,6 +1548,8 @@ impl<V: Clone + PartialEq + 'static> Render for SelectState<V> {
             .disabled(self.presentation.disabled)
             .error(missing.then(|| "The selected item is no longer available.".into()))
             .into_any_element()
+        } else {
+            root.into_any_element()
         }
     }
 }

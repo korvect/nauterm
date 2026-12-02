@@ -9,7 +9,7 @@ use gpui_kit::{
     prelude::*,
     *,
 };
-use std::time::Instant;
+use std::{cell::Cell, rc::Rc, time::Instant};
 
 /// Cross-field validation stays with the form; operation failures use Message.
 pub fn validation_message(error: Option<&str>, cx: &App) -> Option<AnyElement> {
@@ -54,7 +54,57 @@ enum Content {
     Input(Entity<InputState>),
     Multiline(Entity<TextareaState>, Option<f32>),
     Trigger(Box<Button>, bool),
-    Control(AnyElement, FocusHandle, bool),
+    Control(AnyElement, FocusHandle, bool, LabelNotch),
+}
+
+/// The field and its frame share the label bounds from this frame's layout.
+#[derive(Clone, Default)]
+pub(crate) struct LabelNotch(Rc<Cell<Option<Bounds<Pixels>>>>);
+
+impl LabelNotch {
+    pub(super) fn paint_outline(
+        &self,
+        bounds: Bounds<Pixels>,
+        corners: Corners<Pixels>,
+        width: Pixels,
+        color: Rgba,
+        window: &mut Window,
+    ) {
+        let corners = corners.clamp_radii_for_quad_size(bounds.size);
+        let mut stroke = outline(bounds, color, BorderStyle::Solid);
+        stroke.background = color.opacity(0.).into();
+        stroke.corner_radii = corners;
+        stroke.border_widths = width.into();
+
+        if let Some(label) = self
+            .0
+            .get()
+            .filter(|label| label.top() <= bounds.top() && label.bottom() > bounds.top())
+        {
+            let start = label.left().max(bounds.left() + corners.top_left);
+            let end = label.right().min(bounds.right() - corners.top_right);
+            if start < end {
+                let bottom = label.bottom().min(bounds.bottom());
+                // Clip only the stroke. Each region paints the same rounded
+                // outline, so the notch cannot change its corner geometry.
+                for (left, top, right) in [
+                    (bounds.left(), bounds.top(), start),
+                    (end, bounds.top(), bounds.right()),
+                    (start, bottom, end),
+                ] {
+                    if left < right && top < bounds.bottom() {
+                        let clip =
+                            Bounds::from_corners(point(left, top), point(right, bounds.bottom()));
+                        window.with_content_mask(Some(ContentMask { bounds: clip }), |window| {
+                            window.paint_quad(stroke.clone());
+                        });
+                    }
+                }
+                return;
+            }
+        }
+        window.paint_quad(stroke);
+    }
 }
 /// Workspace floating-label/error presentation, not the settings label layout.
 /// Never clones the input text to decide label position, including passwords.
@@ -76,9 +126,10 @@ impl Field {
         label: impl Into<SharedString>,
         focus: FocusHandle,
         nonempty: bool,
+        notch: LabelNotch,
     ) -> Self {
         Self {
-            content: Content::Control(control.into_any_element(), focus, nonempty),
+            content: Content::Control(control.into_any_element(), focus, nonempty, notch),
             label: label.into(),
             localize_label: true,
             secret: false,
@@ -198,7 +249,7 @@ impl RenderOnce for Field {
                 true,
             ),
             Content::Trigger(_, nonempty) => (None, *nonempty, false),
-            Content::Control(_, focus, nonempty) => (Some(focus.clone()), *nonempty, false),
+            Content::Control(_, focus, nonempty, _) => (Some(focus.clone()), *nonempty, false),
         };
         let focused = !self.disabled
             && match &self.content {
@@ -211,7 +262,7 @@ impl RenderOnce for Field {
             Content::Input(state) => ("field-label", state.entity_id()).into(),
             Content::Multiline(state, _) => ("field-label", state.entity_id()).into(),
             Content::Trigger(button, _) => (button.element_id(), "field-label").into(),
-            Content::Control(_, focus, _) => (ElementId::from(focus), "field-label").into(),
+            Content::Control(_, focus, ..) => (ElementId::from(focus), "field-label").into(),
         };
         let motion = window.use_keyed_state((key.clone(), "motion"), cx, |_, _| {
             Transition::new(f32::from(floating))
@@ -243,21 +294,31 @@ impl RenderOnce for Field {
             palette.muted
         };
         let layout = LabelLayout::at(multiline, amount, self.size);
+        let notch = match &self.content {
+            Content::Control(_, _, _, notch) => notch.clone(),
+            _ => LabelNotch::default(),
+        };
+        let measure = notch.clone();
         let label = div()
             .id(key)
-            .absolute()
-            .left(px(layout.left))
-            .top(px(layout.top))
+            .relative()
+            .min_w_0()
             .px(px(3. * amount))
             .h(px(layout.line_height))
             .line_height(px(layout.line_height))
-            .max_w(relative(0.9))
-            .text_ellipsis()
-            .bg(fill)
+            .truncate()
             .text_color(label_color)
             .text_size(px(layout.font))
             .font_weight(FontWeights::REGULAR)
             .child(self.label.clone())
+            .child(
+                canvas(
+                    move |bounds, _, _| measure.0.set(Some(bounds)),
+                    |_, _, _, _| {},
+                )
+                .absolute()
+                .inset_0(),
+            )
             .when_some(
                 focus.filter(|_| !self.disabled && !matches!(self.content, Content::Control(..))),
                 |label, focus| {
@@ -270,6 +331,7 @@ impl RenderOnce for Field {
             Content::Input(state) => Input::new(&state)
                 .when(self.digits_only, |input| input.digits_only())
                 .with_size(self.size)
+                .label_notch(notch)
                 .when_some(self.palette, |input, p| input.palette(p).bg(p.control))
                 .aria_label(self.label.clone())
                 .cleanable(!self.secret)
@@ -279,6 +341,7 @@ impl RenderOnce for Field {
                 .into_any_element(),
             Content::Multiline(state, height) => Input::multiline(&state)
                 .with_size(self.size)
+                .label_notch(notch)
                 .when_some(self.palette, |input, p| input.palette(p).bg(p.control))
                 .when_some(height, |field, height| field.h(px(height)))
                 .aria_label(self.label.clone())
@@ -295,8 +358,7 @@ impl RenderOnce for Field {
                         .highlight(rgba(0).into()),
                 )
                 .ink_ripple(false)
-                .outline()
-                .border_color(palette.border)
+                .field_outline(notch, if invalid { label_color } else { palette.border })
                 .rounded(px(8.))
                 .h(px(ControlMetrics::input(self.size).height))
                 .content_start()
@@ -308,15 +370,24 @@ impl RenderOnce for Field {
                 .text_size(px(ControlMetrics::input(self.size).font))
                 .line_height(px(ControlMetrics::input(self.size).line_height))
                 .font_weight(FontWeights::REGULAR)
-                .when(invalid, |button| button.border_color(rgb(0xe5453d)))
                 .into_any_element(),
-            Content::Control(control, _, _) => control,
+            Content::Control(control, ..) => control,
         };
         div()
             .min_w_0()
             .when(multiline, |field| field.flex_grow_1().flex_shrink_0())
             .when(!multiline, |field| field.flex_1())
-            .child(div().relative().child(control).child(label))
+            .child(
+                div().relative().child(control).child(
+                    div()
+                        .absolute()
+                        .left(px(layout.left))
+                        .right(px(8.))
+                        .top(px(layout.top))
+                        .flex()
+                        .child(label),
+                ),
+            )
             .when_some(self.error, |view, error| {
                 view.child(
                     div()

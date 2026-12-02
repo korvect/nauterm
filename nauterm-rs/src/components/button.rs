@@ -1,5 +1,6 @@
 use super::{
     ControlMetrics,
+    field::LabelNotch,
     ink::{self, Highlight, Ink},
     motion::mix,
 };
@@ -235,6 +236,7 @@ pub struct Button<const SETTINGS: bool> {
     selected: bool,
     open: bool,
     outline: bool,
+    field_outline: Option<(LabelNotch, Rgba)>,
     toolbar: bool,
     content_start: bool,
     icon_size: Option<Pixels>,
@@ -282,6 +284,7 @@ impl<const S: bool> Button<S> {
             selected: false,
             open: false,
             outline: false,
+            field_outline: None,
             toolbar: false,
             content_start: false,
             icon_size: None,
@@ -447,6 +450,10 @@ impl<const S: bool> Button<S> {
         self.outline = true;
         self
     }
+    pub(super) fn field_outline(mut self, notch: LabelNotch, color: Rgba) -> Self {
+        self.field_outline = Some((notch, color));
+        self
+    }
     pub fn role(mut self, role: Role) -> Self {
         self.role = role;
         self
@@ -608,6 +615,8 @@ impl<const S: bool> RenderOnce for Button<S> {
         }
         let theme = cx.theme();
         let dark = theme.is_dark();
+        let ring = theme.ring;
+        let field_outline = self.field_outline;
         let colors = self.variant.colors(S, dark);
         // A caller's selected/card/tab background remains the base surface.
         // Ink is alpha-composited over it, never mixed toward unrelated tokens.
@@ -699,10 +708,14 @@ impl<const S: bool> RenderOnce for Button<S> {
             .when(self.selected, |b| b.aria_selected(true))
             .when(self.open, |b| b.aria_expanded(true))
             .when(self.outline, |b| b.border_1().border_color(theme.border))
+            .when(field_outline.is_some(), |b| {
+                b.border_1().border_color(transparent_black())
+            })
             .when(!inert, |b| {
                 b.cursor_pointer().when(self.focusable, |b| {
-                    b.track_focus(&focus)
-                        .focus_visible(|s| s.border_1().border_color(theme.ring))
+                    b.track_focus(&focus).when(field_outline.is_none(), |b| {
+                        b.focus_visible(|s| s.border_1().border_color(ring))
+                    })
                 })
             })
             .when(inert, |b| b.opacity(0.45).cursor_default())
@@ -826,6 +839,7 @@ impl<const S: bool> RenderOnce for Button<S> {
                 .map(|surface| (crate::palette::Palette::new(surface.dark).accent, px(2.)))
         });
         let reveal = std::cell::Cell::new(self.reveal);
+        let outline_focus = (!inert && self.focusable).then_some(focus);
         let overlay = div().absolute().inset_0().child(
             canvas(
                 move |bounds, window, cx| {
@@ -852,6 +866,18 @@ impl<const S: bool> RenderOnce for Button<S> {
                     }
                     for sample in samples {
                         ink::paint(bounds, corners, sample, colors.splash, window);
+                    }
+                    if let Some((notch, color)) = &field_outline {
+                        let color = if window.last_input_was_keyboard()
+                            && outline_focus
+                                .as_ref()
+                                .is_some_and(|focus| focus.is_focused(window))
+                        {
+                            ring.into()
+                        } else {
+                            *color
+                        };
+                        notch.paint_outline(bounds, corners, px(1.), color, window);
                     }
                     if let Some((color, width)) = selection_outline {
                         let mut border = outline(bounds, color, BorderStyle::Solid);

@@ -1,6 +1,6 @@
 use super::Tag;
 use crate::{
-    components::{Button, ButtonCustomVariant, Field, Input, ScrollbarsExt},
+    components::{Button, ButtonCustomVariant, Field, Input, LabelNotch, ScrollbarsExt},
     palette::Palette,
     typography::FontWeights,
 };
@@ -658,6 +658,7 @@ impl Picker {
 impl Render for Picker {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let focus = self.input.read(cx).focus_handle(cx);
+        let notch = (self.mode == Mode::Field).then(LabelNotch::default);
         let state = cx.entity();
         let content = state.downgrade();
         let p = Palette::new(cx.theme().is_dark());
@@ -812,6 +813,7 @@ impl Render for Picker {
                 .aria_label(crate::localization::text(cx, "common.label.tags"))
                 .cursor_pointer()
                 .disabled(self.disabled)
+                .when_some(notch.clone(), |input, notch| input.label_notch(notch))
                 .when(!self.selected.is_empty(), |input| input.prefix(chips))
                 .suffix(suffix);
             let down = cx.weak_entity();
@@ -850,12 +852,13 @@ impl Render for Picker {
             overlay = overlay.inline_focus(&focus).trigger_element(trigger);
         }
         let root = div().id(("tag-picker", cx.entity_id())).child(overlay);
-        if self.mode == Mode::Field {
+        if let Some(notch) = notch {
             Field::control(
                 root.w_full(),
                 "common.label.tags",
                 focus,
                 !self.selected.is_empty() || self.input.read(cx).text().len() > 0,
+                notch,
             )
             .disabled(self.disabled)
             .into_any_element()
