@@ -4,11 +4,18 @@
 use std::{
     fs::{File, OpenOptions, TryLockError},
     io,
-    path::Path,
+    path::{Path, PathBuf},
 };
 
 pub struct RecordingLease {
     _file: File,
+}
+
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum LeaseFile {
+    Existing,
+    ExistingOrNew,
+    New,
 }
 
 pub fn valid_recording_id(id: &str) -> bool {
@@ -27,16 +34,30 @@ impl RecordingLease {
     /// Locks are descriptor scoped (including within one process) and released
     /// automatically on process exit. Never unlink the stable sidecar file.
     pub fn try_acquire(directory: &Path, id: &str) -> io::Result<Option<Self>> {
-        Self::acquire(directory, id, true)
+        Self::acquire(directory, id, LeaseFile::ExistingOrNew)
     }
 
     /// Legacy sessions without a lease may still be owned by an older client.
     /// Their missing lease is not evidence that it is safe to recover them.
     pub fn try_acquire_existing(directory: &Path, id: &str) -> io::Result<Option<Self>> {
-        Self::acquire(directory, id, false)
+        Self::acquire(directory, id, LeaseFile::Existing)
     }
 
-    fn acquire(directory: &Path, id: &str, create: bool) -> io::Result<Option<Self>> {
+    /// Used for an explicitly confirmed legacy log with no lease sidecar.
+    /// None means the sidecar already exists or another operation holds the lock.
+    pub fn try_acquire_new(directory: &Path, id: &str) -> io::Result<Option<Self>> {
+        Self::acquire(directory, id, LeaseFile::New)
+    }
+
+    pub fn is_missing(directory: &Path, id: &str) -> io::Result<bool> {
+        match std::fs::symlink_metadata(Self::path(directory, id)?) {
+            Ok(_) => Ok(false),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(true),
+            Err(error) => Err(error),
+        }
+    }
+
+    fn path(directory: &Path, id: &str) -> io::Result<PathBuf> {
         if !valid_recording_id(id) {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -51,23 +72,38 @@ impl RecordingLease {
                 "Recording directory must not be a symlink",
             ));
         }
-        if create {
+        Ok(directory.join(format!(".nauterm-recording.{id}.lock")))
+    }
+
+    fn acquire(directory: &Path, id: &str, file: LeaseFile) -> io::Result<Option<Self>> {
+        let path = Self::path(directory, id)?;
+        if file != LeaseFile::Existing {
             crate::capture_crypto::prepare_capture_directory(directory)?;
         }
         let mut options = OpenOptions::new();
         options
             .read(true)
             .write(true)
-            .create(create)
+            .create(file == LeaseFile::ExistingOrNew)
+            .create_new(file == LeaseFile::New)
             .truncate(false);
         #[cfg(unix)]
         {
             use std::os::unix::fs::OpenOptionsExt;
             options.mode(0o600).custom_flags(libc::O_NOFOLLOW);
         }
-        let file = match options.open(directory.join(format!(".nauterm-recording.{id}.lock"))) {
+        let file = match options.open(path) {
             Ok(file) => file,
-            Err(error) if !create && error.kind() == io::ErrorKind::NotFound => return Ok(None),
+            Err(error)
+                if file == LeaseFile::Existing && error.kind() == io::ErrorKind::NotFound =>
+            {
+                return Ok(None);
+            }
+            Err(error)
+                if file == LeaseFile::New && error.kind() == io::ErrorKind::AlreadyExists =>
+            {
+                return Ok(None);
+            }
             Err(error) => return Err(error),
         };
         match file.try_lock() {

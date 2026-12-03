@@ -1348,6 +1348,12 @@ class TerminalLogEntry {
   final DateTime startedAt;
   final DateTime? endedAt;
 
+  bool get unfinishedWithoutCapture =>
+      endedAt == null &&
+      captureFile.isEmpty &&
+      captureBytes == 0 &&
+      captureSha256 == null;
+
   TerminalLogEntry copyWith({
     String? id,
     String? title,

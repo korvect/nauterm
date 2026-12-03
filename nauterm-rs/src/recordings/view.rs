@@ -1,4 +1,4 @@
-use super::{Catalog, Entry, Event, Service, presentation};
+use super::{Catalog, Deletion, Entry, Event, Service, presentation};
 use crate::{
     components::{
         Button, ButtonCustomVariant, DialogColors, DialogFrame, Modal,
@@ -61,7 +61,7 @@ pub struct Logs {
     error: Option<String>,
     catalog_error: Option<(String, bool)>,
     notice: Option<crate::components::message::Message>,
-    deletion: Option<Vec<Entry>>,
+    deletion: Option<Deletion>,
     detail: Option<Entry>,
     events: Vec<Event>,
     detail_loading: bool,
@@ -166,6 +166,7 @@ impl Logs {
             catalog: Rc::new(Catalog {
                 entries: vec![],
                 active: BTreeSet::new(),
+                legacy_deletable: BTreeSet::new(),
                 warnings: vec![],
                 storage_bytes: Some(0),
                 next_offset: 0,
@@ -327,6 +328,19 @@ impl Logs {
         .detach();
         cx.notify();
     }
+    fn request_row_delete(&mut self, entry: &Entry, cx: &mut Context<Self>) {
+        if self.loading || self.loading_more || self.busy {
+            return;
+        }
+        self.selection = BTreeSet::from([entry.id.clone()]);
+        if self.catalog.legacy_deletable.contains(&entry.id) {
+            self.deletion = Some(Deletion::Legacy(Box::new(entry.clone())));
+            self.error = None;
+            cx.notify();
+        } else {
+            self.request_delete(false, cx);
+        }
+    }
     fn request_delete(&mut self, all: bool, cx: &mut Context<Self>) {
         if self.loading || self.loading_more || self.busy {
             return;
@@ -341,7 +355,7 @@ impl Logs {
                     view.busy = false;
                     match result {
                         Ok(entries) if !entries.is_empty() => {
-                            view.deletion = Some(entries);
+                            view.deletion = Some(Deletion::Finished(entries));
                             view.error = None;
                         }
                         Ok(_) => {
@@ -382,7 +396,7 @@ impl Logs {
                 },
             ));
         } else {
-            self.deletion = Some(selected);
+            self.deletion = Some(Deletion::Finished(selected));
             self.error = None;
         }
         cx.notify();
@@ -391,14 +405,14 @@ impl Logs {
         if self.busy {
             return;
         }
-        let Some(entries) = self.deletion.clone() else {
+        let Some(deletion) = self.deletion.clone() else {
             return;
         };
         self.busy = true;
         self.notice = None;
         let service = self.service.clone();
         cx.spawn(async move |view, cx| {
-            let result = service.delete(entries).await;
+            let result = service.delete(deletion).await;
             let _ = view.update(cx, |view, cx| {
                 view.busy = false;
                 view.deletion = None;
@@ -583,6 +597,7 @@ impl Logs {
         let remove = entry.clone();
         let selected = self.selection.contains(&id);
         let live = self.catalog.active.contains(&id);
+        let can_delete = !live || self.catalog.legacy_deletable.contains(&id);
         let can_read = !live && !entry.capture_file.is_empty() && entry.capture_sha256.is_some();
         let owner = cx.weak_entity();
         let menu_owner = owner.clone();
@@ -778,11 +793,10 @@ impl Logs {
                             .ghost()
                             .icon(IconName::Trash)
                             .tooltip("workspace.label.deleteLogAndCapture")
-                            .disabled(live || self.busy)
+                            .disabled(!can_delete || self.busy)
                             .on_click(cx.listener(move |view, _, _, cx| {
                                 cx.stop_propagation();
-                                view.selection = BTreeSet::from([remove.id.clone()]);
-                                view.request_delete(false, cx);
+                                view.request_row_delete(&remove, cx);
                             })),
                     ),
             );
@@ -813,6 +827,7 @@ impl Logs {
                 let delete = menu_owner.clone();
                 let details_entry = context_entry.clone();
                 let replay_entry = context_entry.clone();
+                let delete_entry = context_entry.clone();
                 let (blocked, delete_count, multiple) =
                     menu_owner.upgrade().map_or((true, 0, false), |owner| {
                         let view = owner.read(cx);
@@ -863,10 +878,23 @@ impl Logs {
                         "workspace.label.deleteLogAndCapture"
                     })
                     .icon(IconName::Trash)
-                    .disabled(blocked || delete_count == 0)
+                    .disabled(
+                        blocked
+                            || if multiple {
+                                delete_count == 0
+                            } else {
+                                !can_delete
+                            },
+                    )
                     .destructive(true)
                     .on_click(move |_, _, cx| {
-                        let _ = delete.update(cx, |view, cx| view.request_delete(false, cx));
+                        let _ = delete.update(cx, |view, cx| {
+                            if multiple {
+                                view.request_delete(false, cx);
+                            } else {
+                                view.request_row_delete(&delete_entry, cx);
+                            }
+                        });
                     }),
                 )
             })
@@ -1128,16 +1156,27 @@ impl Render for Logs {
                         ),
                 )
             })
-            .when_some(self.deletion.as_ref(), |view, entries| {
+            .when_some(self.deletion.as_ref(), |view, deletion| {
                 use crate::localization::{format_for, language, text};
-                let title = text(
-                    cx,
-                    if entries.len() == 1 {
-                        "workspace.dialog.deleteTerminalHistory"
-                    } else {
-                        "workspace.dialog.deleteFinishedLogs"
-                    },
-                );
+                let (title, description) = match deletion {
+                    Deletion::Finished(entries) => (
+                        if entries.len() == 1 {
+                            "workspace.dialog.deleteTerminalHistory"
+                        } else {
+                            "workspace.dialog.deleteFinishedLogs"
+                        },
+                        format_for(
+                            language(cx),
+                            "workspace.dialog.deleteFinishedLogs.description",
+                            &[("count", &entries.len().to_string())],
+                        ),
+                    ),
+                    Deletion::Legacy(_) => (
+                        "workspace.dialog.deleteTerminalHistory",
+                        text(cx, "workspace.dialog.deleteUnfinishedLog.description"),
+                    ),
+                };
+                let title = text(cx, title);
                 view.child(
                     crate::components::Dialog::new("delete-logs-dialog", title.clone())
                         .return_focus(&self.focus)
@@ -1153,11 +1192,7 @@ impl Render for Logs {
                             DialogFrame::new("delete-logs-frame", title)
                                 .width(400.)
                                 .colors(DialogColors::workspace(self.dark))
-                                .content(format_for(
-                                    language(cx),
-                                    "workspace.dialog.deleteFinishedLogs.description",
-                                    &[("count", &entries.len().to_string())],
-                                ))
+                                .content(description)
                                 .action(
                                     Button::new("cancel-delete-logs")
                                         .ghost()

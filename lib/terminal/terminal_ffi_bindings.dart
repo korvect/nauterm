@@ -1,7 +1,18 @@
 part of 'terminal_ffi.dart';
 
 class _TerminalBindings {
-  static const _expectedAbiVersion = 9;
+  static const _expectedAbiVersion = 10;
+
+  late final lockDataDirectory = library
+      .lookupFunction<
+        Bool Function(Pointer<Utf8>),
+        bool Function(Pointer<Utf8>)
+      >('nauterm_runtime_lock_data_directory');
+
+  late final recordingLeaseTryAcquireNew = library
+      .lookupFunction<_CaptureRecoverNative, _CaptureRecoverDart>(
+        'nauterm_recording_lease_try_acquire_new',
+      );
 
   late final listFontFaces = library
       .lookupFunction<

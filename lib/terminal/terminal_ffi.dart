@@ -51,6 +51,15 @@ List<TerminalFontFace> _listTerminalFontFaces(String family) {
   }
 }
 
+bool lockNativeDataDirectory(String path) {
+  final nativePath = path.toNativeUtf8();
+  try {
+    return _TerminalBindings.open().lockDataDirectory(nativePath);
+  } finally {
+    malloc.free(nativePath);
+  }
+}
+
 void initializeNativeTerminalRuntime() {
   final operation = NautermLog.begin('native', 'Initialize terminal runtime');
   try {

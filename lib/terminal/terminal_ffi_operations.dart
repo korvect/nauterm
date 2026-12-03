@@ -7,6 +7,8 @@ abstract interface class TerminalRecordingLease {
   void close();
 }
 
+enum TerminalRecordingLeaseFile { existingOrNew, existing, newFile }
+
 class FfiTerminalRecordingLease implements TerminalRecordingLease {
   FfiTerminalRecordingLease._(this.recordingId, this._bindings, this._handle);
 
@@ -18,15 +20,20 @@ class FfiTerminalRecordingLease implements TerminalRecordingLease {
   static FfiTerminalRecordingLease? tryAcquire({
     required String directory,
     required String recordingId,
-    bool existingOnly = false,
+    TerminalRecordingLeaseFile file = TerminalRecordingLeaseFile.existingOrNew,
   }) {
     final bindings = _TerminalBindings.open();
     final nativeDirectory = directory.toNativeUtf8();
     final nativeId = recordingId.toNativeUtf8();
     try {
-      final acquire = existingOnly
-          ? bindings.recordingLeaseTryAcquireExisting
-          : bindings.recordingLeaseTryAcquire;
+      final acquire = switch (file) {
+        TerminalRecordingLeaseFile.existingOrNew =>
+          bindings.recordingLeaseTryAcquire,
+        TerminalRecordingLeaseFile.existing =>
+          bindings.recordingLeaseTryAcquireExisting,
+        TerminalRecordingLeaseFile.newFile =>
+          bindings.recordingLeaseTryAcquireNew,
+      };
       final pointer = acquire(nativeDirectory, nativeId);
       if (pointer == nullptr) {
         throw StateError('Recording lease is unavailable.');

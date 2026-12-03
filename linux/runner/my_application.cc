@@ -776,6 +776,36 @@ static void my_application_init(MyApplication* self) {
   self->pending_connection_uris = g_ptr_array_new_with_free_func(g_free);
 }
 
+static gchar* application_id_for_data_directory() {
+  const gchar* override_directory = g_getenv("NAUTERM_DATA_DIR");
+  const gchar* xdg_data_home = g_getenv("XDG_DATA_HOME");
+  const bool has_override = override_directory != nullptr && *override_directory != '\0';
+  if (!has_override && xdg_data_home == nullptr) {
+    return g_strdup(APPLICATION_ID);
+  }
+
+  const gchar* home = g_getenv("HOME");
+  if (home == nullptr) home = g_getenv("USERPROFILE");
+  if (home == nullptr) home = ".";
+  g_autofree gchar* standard_directory =
+      g_strdup_printf("%s/.local/share/nauterm", home);
+  g_autofree gchar* xdg_directory =
+      has_override ? nullptr : g_strdup_printf("%s/nauterm", xdg_data_home);
+  const gchar* directory = has_override ? override_directory : xdg_directory;
+  g_autofree gchar* canonical_directory =
+      g_canonicalize_filename(directory, nullptr);
+  g_autofree gchar* canonical_standard =
+      g_canonicalize_filename(standard_directory, nullptr);
+  if (g_str_equal(canonical_directory, canonical_standard)) {
+    return g_strdup(APPLICATION_ID);
+  }
+
+  // Keep D-Bus activation and URI forwarding within the selected profile.
+  g_autofree gchar* digest =
+      g_compute_checksum_for_string(G_CHECKSUM_SHA256, canonical_directory, -1);
+  return g_strconcat(APPLICATION_ID, ".profile_", digest, nullptr);
+}
+
 MyApplication* my_application_new() {
   // Set the program name to the application ID, which helps various systems
   // like GTK and desktop environments map this running application to its
@@ -783,7 +813,8 @@ MyApplication* my_application_new() {
   // the application to be recognized beyond its binary name.
   g_set_prgname(APPLICATION_ID);
 
+  g_autofree gchar* application_id = application_id_for_data_directory();
   return MY_APPLICATION(g_object_new(my_application_get_type(),
-                                     "application-id", APPLICATION_ID, "flags",
+                                     "application-id", application_id, "flags",
                                      G_APPLICATION_HANDLES_OPEN, nullptr));
 }

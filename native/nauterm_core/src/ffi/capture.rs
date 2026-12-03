@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::ffi::c_char;
-use std::path::PathBuf;
+use std::io;
+use std::path::{Path, PathBuf};
 use std::ptr;
 use std::slice;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -27,7 +28,7 @@ pub extern "C" fn nauterm_recording_lease_try_acquire(
     directory: *const c_char,
     recording_id: *const c_char,
 ) -> *mut c_char {
-    acquire_recording_lease(directory, recording_id, false)
+    acquire_recording_lease(directory, recording_id, RecordingLease::try_acquire)
 }
 
 #[no_mangle]
@@ -35,25 +36,31 @@ pub extern "C" fn nauterm_recording_lease_try_acquire_existing(
     directory: *const c_char,
     recording_id: *const c_char,
 ) -> *mut c_char {
-    acquire_recording_lease(directory, recording_id, true)
+    acquire_recording_lease(
+        directory,
+        recording_id,
+        RecordingLease::try_acquire_existing,
+    )
+}
+
+#[no_mangle]
+pub extern "C" fn nauterm_recording_lease_try_acquire_new(
+    directory: *const c_char,
+    recording_id: *const c_char,
+) -> *mut c_char {
+    acquire_recording_lease(directory, recording_id, RecordingLease::try_acquire_new)
 }
 
 fn acquire_recording_lease(
     directory: *const c_char,
     recording_id: *const c_char,
-    existing_only: bool,
+    acquire: fn(&Path, &str) -> io::Result<Option<RecordingLease>>,
 ) -> *mut c_char {
     guard(ptr::null_mut(), || {
         let result = (|| {
             let directory = string_from_ptr(directory).ok_or("Missing recording directory")?;
             let id = string_from_ptr(recording_id).ok_or("Missing recording ID")?;
-            let directory = PathBuf::from(directory);
-            let lease = if existing_only {
-                RecordingLease::try_acquire_existing(&directory, &id)
-            } else {
-                RecordingLease::try_acquire(&directory, &id)
-            }
-            .map_err(|error| error.to_string())?;
+            let lease = acquire(Path::new(&directory), &id).map_err(|error| error.to_string())?;
             let Some(lease) = lease else {
                 return Ok(serde_json::json!({"busy":true}));
             };

@@ -2449,7 +2449,14 @@ extension _NautermWorkspaceEditorActions on _NautermWorkspaceState {
         only: only,
       );
       final finished = review.finished;
-      if (finished.isEmpty) {
+      final legacyLog =
+          only != null &&
+              finished.isEmpty &&
+              _recordingService.canDeleteLegacyLog(only, store)
+          ? only
+          : null;
+      final toDelete = legacyLog == null ? finished : [legacyLog];
+      if (toDelete.isEmpty) {
         if (mounted) {
           _showWorkspaceMessage(
             tr(
@@ -2465,8 +2472,10 @@ extension _NautermWorkspaceEditorActions on _NautermWorkspaceState {
         title: only == null
             ? 'workspace.dialog.deleteFinishedLogs'
             : 'workspace.dialog.deleteTerminalHistory',
-        message: 'workspace.dialog.deleteFinishedLogs.description',
-        messageArgs: {'count': finished.length},
+        message: legacyLog == null
+            ? 'workspace.dialog.deleteFinishedLogs.description'
+            : 'workspace.dialog.deleteUnfinishedLog.description',
+        messageArgs: {'count': toDelete.length},
         confirmLabel: 'common.action.delete',
       );
       if (!confirmed || !mounted || !identical(_dataStore, dataStore)) return;
@@ -2474,8 +2483,9 @@ extension _NautermWorkspaceEditorActions on _NautermWorkspaceState {
       final result = await _recordingService.deleteFinishedLogs(
         dataStore,
         store,
-        finished,
+        toDelete,
         isCurrent: () => mounted && identical(_dataStore, dataStore),
+        allowLegacyLog: legacyLog != null,
       );
       deleted = result.deleted;
       if (result.cleanupError case final error?) throw error;

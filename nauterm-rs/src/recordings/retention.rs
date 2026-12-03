@@ -86,7 +86,7 @@ impl Runtime {
             .filter(|entry| plan.deleted.contains(&entry.id))
             .collect();
         if !removed.is_empty() {
-            self.delete(removed)?;
+            self.delete(Deletion::Finished(removed))?;
             let _ = self.notify.try_send(());
         }
         self.cleanup_orphans(false)?;

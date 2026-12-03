@@ -1071,6 +1071,7 @@
   "workspace.dialog.quit": "Quit {app}?",
   "workspace.dialog.deleteCredential.description": "Saved credential references will be cleared. Active sessions are not disconnected.",
   "workspace.dialog.deleteFinishedLogs.description": "Permanently delete the selected session history and recorded output ({count}). Active sessions are kept.",
+  "workspace.dialog.deleteUnfinishedLog.description": "This log has no recorded end time or terminal capture. Delete it only if the original session is closed.",
   "workspace.dialog.deleteForward.description": "This stops the forwarding rule and removes its saved configuration.",
   "workspace.dialog.deleteForwards.description": "Delete {count} port forwards? This stops the rules and removes their saved configuration.",
   "workspace.dialog.deleteGroup.description": "Hosts in this group will be ungrouped.",

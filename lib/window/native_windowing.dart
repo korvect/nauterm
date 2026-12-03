@@ -14,6 +14,7 @@ import '../app/window_config.dart';
 import '../data/nauterm_config_store.dart';
 import '../data/nauterm_paths.dart';
 import '../terminal/terminal_config.dart';
+import '../update/desktop_update.dart';
 
 abstract interface class NautermRootController {
   void showMainWindow();
@@ -311,11 +312,15 @@ Future<bool> restartNautermApplication({
     return false;
   }
   if (launchInstalledExecutable) {
-    await io.Process.start(
-      io.Platform.resolvedExecutable,
-      const [],
-      mode: io.ProcessStartMode.detached,
-    );
+    if (io.Platform.isLinux) {
+      await launchLinuxExecutableAfterQuit(io.Platform.resolvedExecutable);
+    } else {
+      await io.Process.start(
+        io.Platform.resolvedExecutable,
+        const [],
+        mode: io.ProcessStartMode.detached,
+      );
+    }
   }
   await quitNautermApplication();
   return true;

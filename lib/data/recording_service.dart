@@ -2,8 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../terminal/terminal_ffi.dart'
+    show TerminalRecordingLease, TerminalRecordingLeaseFile;
 import '../terminal/terminal_recording.dart';
-import '../terminal/terminal_ffi.dart' show TerminalRecordingLease;
 import 'nauterm_data_store.dart';
 import 'terminal_recording_store.dart';
 
@@ -156,6 +157,16 @@ class RecordingService {
     _captureReferences.remove(recordingId);
   }
 
+  /// Legacy metadata-only sessions never created a lease. A missing lease
+  /// cannot prove they have ended, so only offer explicit single-log deletion.
+  bool canDeleteLegacyLog(
+    TerminalLogEntry log,
+    TerminalLogCaptureStore captureStore,
+  ) =>
+      log.unfinishedWithoutCapture &&
+      leaseFor(log.id) == null &&
+      !captureStore.hasLeaseFile(log.id);
+
   ({List<TerminalLogEntry> finished, bool hasActive}) prepareLogDeletion(
     NautermDataStore dataStore,
     TerminalLogCaptureStore captureStore, {
@@ -166,7 +177,10 @@ class RecordingService {
     for (final log in logs) {
       if (leaseFor(log.id) != null) continue;
       if (log.endedAt == null) {
-        final probe = captureStore.tryAcquireLease(log.id, existingOnly: true);
+        final probe = captureStore.tryAcquireLease(
+          log.id,
+          file: TerminalRecordingLeaseFile.existing,
+        );
         if (probe == null) continue;
         probe.close();
       }
@@ -190,6 +204,7 @@ class RecordingService {
     TerminalLogCaptureStore captureStore,
     List<TerminalLogEntry> logs, {
     required bool Function() isCurrent,
+    bool allowLegacyLog = false,
   }) async {
     final deleted = <String>{};
     Object? cleanupError;
@@ -203,9 +218,19 @@ class RecordingService {
               'Close the selected sessions before deleting their logs.',
             );
           }
+          final leaseFile = switch (expected) {
+            TerminalLogEntry(endedAt: final DateTime _) =>
+              TerminalRecordingLeaseFile.existingOrNew,
+            _
+                when allowLegacyLog &&
+                    logs.length == 1 &&
+                    expected.unfinishedWithoutCapture =>
+              TerminalRecordingLeaseFile.newFile,
+            _ => TerminalRecordingLeaseFile.existing,
+          };
           final lease = captureStore.tryAcquireLease(
             expected.id,
-            existingOnly: expected.endedAt == null,
+            file: leaseFile,
           );
           if (lease == null) {
             throw const NautermDataException(
@@ -216,7 +241,9 @@ class RecordingService {
           final current = dataStore.getTerminalLog(expected.id);
           if (current == null ||
               current.endedAt != expected.endedAt ||
+              current.startedAt != expected.startedAt ||
               current.captureFile != expected.captureFile ||
+              current.captureBytes != expected.captureBytes ||
               current.captureSha256 != expected.captureSha256) {
             throw const NautermDataException(
               'The recording changed. Refresh and try again.',

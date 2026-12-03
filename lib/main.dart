@@ -25,9 +25,15 @@ const _pendingFirstOpenMetadataKey = 'analytics_first_open_pending';
 const _sentFirstOpenMetadataKey = 'analytics_first_open_sent';
 
 Future<void> main() async {
+  final paths = NautermPaths.resolve();
+  try {
+    if (!lockNativeDataDirectory(paths.dataDirectory.path)) exit(1);
+  } on Object catch (error) {
+    stderr.writeln('Nauterm could not lock its data directory: $error');
+    exit(1);
+  }
   flutter_features.isWindowingEnabled = true;
   WidgetsFlutterBinding.ensureInitialized();
-  final paths = NautermPaths.resolve();
   NautermLog.initialize(paths.runtimeLogsDirectory);
   _installUnhandledErrorLogging();
   NautermLog.info(

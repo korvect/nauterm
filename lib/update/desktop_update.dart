@@ -40,6 +40,19 @@ typedef DesktopUpdateProcessRunner = Future<ProcessResult> Function(
   List<String> arguments,
 );
 
+Future<void> launchLinuxExecutableAfterQuit(String executable) async {
+  await Process.start('sh', [
+    '-c',
+    r'''
+while kill -0 "$1" 2>/dev/null; do sleep 0.1; done
+exec "$2"
+''',
+    'nauterm-relaunch',
+    pid.toString(),
+    executable,
+  ], mode: ProcessStartMode.detached);
+}
+
 class DesktopUpdateTarget {
   const DesktopUpdateTarget({
     required this.platform,
@@ -575,11 +588,7 @@ rmdir "\$helper_dir"
           ], mode: ProcessStartMode.detached);
           return DesktopUpdateInstallDisposition.relaunchOnQuit;
         }
-        await Process.start(
-          appImage.path,
-          const [],
-          mode: ProcessStartMode.detached,
-        );
+        await launchLinuxExecutableAfterQuit(appImage.path);
         return DesktopUpdateInstallDisposition.relaunchOnQuit;
     }
   }

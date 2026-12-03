@@ -1071,6 +1071,7 @@
   "workspace.dialog.quit": "退出 {app}？",
   "workspace.dialog.deleteCredential.description": "已保存的凭据引用将被清除。当前会话会保持连接。",
   "workspace.dialog.deleteFinishedLogs.description": "永久删除所选的会话历史和录制输出（共 {count} 条）。当前会话会保留。",
+  "workspace.dialog.deleteUnfinishedLog.description": "这条日志没有结束时间，也没有终端录制。请确认原会话已经关闭，再删除这条记录。",
   "workspace.dialog.deleteForward.description": "此操作会停止这条转发规则并删除其配置。",
   "workspace.dialog.deleteForwards.description": "删除 {count} 条端口转发规则？此操作会停止这些规则并删除其配置。",
   "workspace.dialog.deleteGroup.description": "此分组中的主机将移出分组。",

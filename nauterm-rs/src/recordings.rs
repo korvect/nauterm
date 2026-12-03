@@ -104,6 +104,12 @@ pub struct Entry {
     pub ended_at: Option<i64>,
 }
 impl Entry {
+    fn unfinished_without_capture(&self) -> bool {
+        self.ended_at.is_none()
+            && self.capture_file.is_empty()
+            && self.capture_bytes == 0
+            && self.capture_sha256.is_none()
+    }
     pub fn matches(&self, query: &str) -> bool {
         let text = format!(
             "{} {} {} {}",
@@ -160,6 +166,7 @@ impl Event {
 pub struct Catalog {
     pub entries: Vec<Entry>,
     pub active: BTreeSet<String>,
+    legacy_deletable: BTreeSet<String>,
     pub warnings: Vec<String>,
     pub storage_bytes: Option<u64>,
     pub next_offset: usize,
@@ -174,11 +181,19 @@ impl Catalog {
                 .filter(|entry| ids.insert(entry.id.clone())),
         );
         self.active.extend(page.active);
+        self.legacy_deletable.extend(page.legacy_deletable);
         self.warnings = page.warnings;
         self.next_offset = page.next_offset;
         self.has_more = page.has_more;
     }
 }
+
+#[derive(Clone)]
+enum Deletion {
+    Finished(Vec<Entry>),
+    Legacy(Box<Entry>),
+}
+
 fn read_catalog_page(
     offset: usize,
     limit: usize,
@@ -586,6 +601,7 @@ impl Service {
                 None
             };
             let mut active: BTreeSet<_> = runtime.active.keys().cloned().collect();
+            let mut legacy_deletable = BTreeSet::new();
             for entry in &entries {
                 if entry.ended_at.is_none()
                     && !active.contains(&entry.id)
@@ -593,11 +609,17 @@ impl Service {
                         .is_none()
                 {
                     active.insert(entry.id.clone());
+                    if entry.unfinished_without_capture()
+                        && RecordingLease::is_missing(&runtime.directory, &entry.id)?
+                    {
+                        legacy_deletable.insert(entry.id.clone());
+                    }
                 }
             }
             Ok(Catalog {
                 entries,
                 active,
+                legacy_deletable,
                 warnings: runtime.warnings.clone(),
                 storage_bytes,
                 next_offset,
@@ -636,8 +658,8 @@ impl Service {
         })
         .await
     }
-    pub async fn delete(&self, entries: Vec<Entry>) -> Result<usize> {
-        self.dispatch(move |runtime| runtime.delete(entries)).await
+    async fn delete(&self, deletion: Deletion) -> Result<usize> {
+        self.dispatch(move |runtime| runtime.delete(deletion)).await
     }
 
     pub async fn export_readable(&self, entry: Entry, destination: PathBuf) -> Result<()> {
@@ -1116,43 +1138,56 @@ impl Runtime {
         }
         Ok(())
     }
-    fn delete(&mut self, entries: Vec<Entry>) -> Result<usize> {
+    fn delete(&mut self, deletion: Deletion) -> Result<usize> {
+        let (entries, legacy) = match deletion {
+            Deletion::Finished(entries) => (entries, false),
+            Deletion::Legacy(entry) => (vec![*entry], true),
+        };
         // Hold every selected log through validation, DB commit and file cleanup.
-        // try_acquire is nonblocking, so overlapping batches cannot deadlock.
         let mut leases = Vec::with_capacity(entries.len());
         for entry in &entries {
             ensure!(
                 !self.active.contains_key(&entry.id),
                 "Close the selected sessions before deleting their logs."
             );
-            leases.push(
+            let lease = if legacy {
+                let current = self
+                    .entry(&entry.id)?
+                    .context("A log changed. Refresh and try again.")?;
+                ensure!(
+                    entry.unfinished_without_capture()
+                        && current.unfinished_without_capture()
+                        && current.started_at == entry.started_at,
+                    "A log changed. Refresh and try again."
+                );
+                RecordingLease::try_acquire_new(&self.directory, &entry.id)?
+                    .context("A log changed. Refresh and try again.")?
+            } else if entry.ended_at.is_none() {
+                RecordingLease::try_acquire_existing(&self.directory, &entry.id)?
+                    .context("A selected recording is in use by another client")?
+            } else {
                 RecordingLease::try_acquire(&self.directory, &entry.id)?
-                    .context("A selected recording is in use by another client")?,
-            );
-            let actual = self
-                .entry(&entry.id)?
-                .context("A log changed. Refresh and try again.")?;
-            ensure!(
-                actual.capture_file == entry.capture_file
-                    && actual.capture_sha256 == entry.capture_sha256
-                    && actual.ended_at == entry.ended_at,
-                "A recording changed. Refresh and try again."
-            );
-            if !actual.capture_file.is_empty() {
-                self.capture_path(&actual)?;
+                    .context("A selected recording is in use by another client")?
+            };
+            leases.push(lease);
+            if !entry.capture_file.is_empty() {
+                self.capture_path(entry)?;
             }
         }
-        let expected = entries.clone();
         let removed = smol::block_on(self.vault.dispatch(move |database| {
             database.inner.atomic(|database| {
                 let mut removed = vec![];
-                for expected in expected {
+                for expected in entries {
                     let actual = database
                         .get_terminal_log(&expected.id)?
                         .context("A log changed. Refresh and try again.")?;
                     ensure!(
                         actual.capture_file == expected.capture_file
-                            && actual.capture_sha256 == expected.capture_sha256,
+                            && actual.capture_sha256 == expected.capture_sha256
+                            && actual.ended_at == expected.ended_at
+                            && (!legacy
+                                || (actual.capture_bytes == 0
+                                    && actual.started_at == expected.started_at)),
                         "A recording changed. Refresh and try again."
                     );
                     removed.push((
@@ -1263,6 +1298,7 @@ mod tests {
         let mut catalog = super::Catalog {
             entries: vec![fixture_entry(0), fixture_entry(1)],
             active: Default::default(),
+            legacy_deletable: Default::default(),
             warnings: vec![],
             storage_bytes: Some(123),
             next_offset: 2,
@@ -1271,6 +1307,7 @@ mod tests {
         catalog.append_page(super::Catalog {
             entries: vec![fixture_entry(1), fixture_entry(2)],
             active: Default::default(),
+            legacy_deletable: Default::default(),
             warnings: vec![],
             storage_bytes: None,
             next_offset: 4,
@@ -1320,9 +1357,10 @@ mod tests {
         use nauterm_core::recording_lease::{RecordingLease, recording_id_for_file};
         let directory = tempfile::tempdir()?;
         let id = super::identifier();
+        assert!(RecordingLease::is_missing(directory.path(), &id)?);
         assert!(RecordingLease::try_acquire_existing(directory.path(), &id)?.is_none());
         assert_eq!(std::fs::read_dir(directory.path())?.count(), 0);
-        let lease = RecordingLease::try_acquire(directory.path(), &id)?.unwrap();
+        let lease = RecordingLease::try_acquire_new(directory.path(), &id)?.unwrap();
         assert!(RecordingLease::try_acquire(directory.path(), &id)?.is_none());
         assert_eq!(
             recording_id_for_file(&format!("{id}.ntrcap.state")),
@@ -1330,6 +1368,8 @@ mod tests {
         );
         assert!(recording_id_for_file(&format!(".nauterm-recording.{id}.lock")).is_none());
         drop(lease);
+        assert!(!RecordingLease::is_missing(directory.path(), &id)?);
+        assert!(RecordingLease::try_acquire_new(directory.path(), &id)?.is_none());
         assert!(RecordingLease::try_acquire_existing(directory.path(), &id)?.is_some());
         Ok(())
     }

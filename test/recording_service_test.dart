@@ -104,6 +104,58 @@ void main() {
     },
   );
 
+  test('unfinished logs without a lease require explicit deletion', () async {
+    final directory = Directory.systemTemp.createTempSync(
+      'nauterm-legacy-log-',
+    );
+    addTearDown(() => directory.deleteSync(recursive: true));
+    final dataStore = NautermDataStore.openPath(
+      '${directory.path}/logs.sqlite',
+    );
+    addTearDown(dataStore.dispose);
+    final captureStore = TerminalLogCaptureStore(
+      Directory('${directory.path}/terminal-logs'),
+    );
+    final service = RecordingService();
+    addTearDown(service.dispose);
+    final legacy = TerminalLogEntry(
+      id: '01979f62-8548-7000-8000-000000000003',
+      title: 'Unfinished legacy log',
+      captureFile: '',
+      startedAt: DateTime.utc(2026, 1, 1),
+    );
+    final changed = legacy.copyWith(id: '01979f62-8548-7000-8000-000000000004');
+    dataStore.saveTerminalLog(legacy);
+    dataStore.saveTerminalLog(changed);
+
+    final review = service.prepareLogDeletion(dataStore, captureStore);
+    expect(review.finished, isEmpty);
+    expect(service.canDeleteLegacyLog(legacy, captureStore), isTrue);
+    expect(service.canDeleteLegacyLog(changed, captureStore), isTrue);
+
+    captureStore.tryAcquireLease(changed.id)!.close();
+    await expectLater(
+      service.deleteFinishedLogs(
+        dataStore,
+        captureStore,
+        [changed],
+        isCurrent: () => true,
+        allowLegacyLog: true,
+      ),
+      throwsA(isA<NautermDataException>()),
+    );
+
+    final deletion = await service.deleteFinishedLogs(
+      dataStore,
+      captureStore,
+      [legacy],
+      isCurrent: () => true,
+      allowLegacyLog: true,
+    );
+    expect(deletion.deleted, {legacy.id});
+    expect(dataStore.listTerminalLogs().single.id, changed.id);
+  });
+
   test('recording service owns pending and ignored session state', () {
     final service = RecordingService();
     addTearDown(service.dispose);

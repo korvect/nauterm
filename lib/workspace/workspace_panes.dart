@@ -1802,6 +1802,8 @@ class _LogsTableRow extends StatelessWidget {
 
   bool get _finished => log.endedAt != null;
 
+  bool get _canDelete => _finished || log.unfinishedWithoutCapture;
+
   bool get _canRead =>
       _finished && log.captureFile.isNotEmpty && log.captureSha256 != null;
 
@@ -1855,7 +1857,7 @@ class _LogsTableRow extends StatelessWidget {
           label: 'workspace.label.deleteLogAndCapture',
           icon: LucideIcons.trash2,
           destructive: true,
-          enabled: _finished,
+          enabled: _canDelete,
         ),
       ],
     );
@@ -1974,7 +1976,7 @@ class _LogsTableRow extends StatelessWidget {
                       fallback: 'Delete log and capture',
                     ),
                     icon: LucideIcons.trash2,
-                    onPressed: _finished ? onDelete : null,
+                    onPressed: _canDelete ? onDelete : null,
                   ),
                 ],
               ),

@@ -24,37 +24,38 @@ typedef TerminalCaptureReference = ({String file, bool unfinished});
 class TerminalLogCaptureStore {
   TerminalLogCaptureStore(
     this.directory, {
-    TerminalRecordingLeaseFactory? leaseFactory,
+    this._leaseFactory,
     TerminalCaptureTailWriter? tailWriter,
-  }) : _tailWriter = tailWriter ?? _writeCaptureTail,
-       _leaseFactory =
-           leaseFactory ??
-           ((directory, id) => FfiTerminalRecordingLease.tryAcquire(
-             directory: directory,
-             recordingId: id,
-           )),
-       _existingLeaseFactory =
-           leaseFactory ??
-           ((directory, id) => FfiTerminalRecordingLease.tryAcquire(
-             directory: directory,
-             recordingId: id,
-             existingOnly: true,
-           ));
+  }) : _tailWriter = tailWriter ?? _writeCaptureTail;
 
   final TerminalCaptureTailWriter _tailWriter;
-  final TerminalRecordingLeaseFactory _leaseFactory;
-  final TerminalRecordingLeaseFactory _existingLeaseFactory;
+  final TerminalRecordingLeaseFactory? _leaseFactory;
 
   final Directory directory;
   final Map<String, TerminalCaptureFinalized> _finalized = {};
 
   TerminalRecordingLease? tryAcquireLease(
     String logId, {
-    bool existingOnly = false,
-  }) => (existingOnly ? _existingLeaseFactory : _leaseFactory)(
-    directory.path,
-    logId,
-  );
+    TerminalRecordingLeaseFile file = TerminalRecordingLeaseFile.existingOrNew,
+  }) {
+    final factory = _leaseFactory;
+    if (factory != null) return factory(directory.path, logId);
+    return FfiTerminalRecordingLease.tryAcquire(
+      directory: directory.path,
+      recordingId: logId,
+      file: file,
+    );
+  }
+
+  bool hasLeaseFile(String logId) =>
+      FileSystemEntity.typeSync(
+        _join(
+          directory.path,
+          '.nauterm-recording.${_safeFileName(logId)}.lock',
+        ),
+        followLinks: false,
+      ) !=
+      FileSystemEntityType.notFound;
 
   String captureFileName(String logId) => '${_safeFileName(logId)}.ntrcap';
 
@@ -240,7 +241,9 @@ class TerminalLogCaptureStore {
       final initial = lookup(id);
       final lease = tryAcquireLease(
         id,
-        existingOnly: initial?.unfinished == true,
+        file: initial?.unfinished == true
+            ? TerminalRecordingLeaseFile.existing
+            : TerminalRecordingLeaseFile.existingOrNew,
       );
       if (lease == null) continue;
       try {
