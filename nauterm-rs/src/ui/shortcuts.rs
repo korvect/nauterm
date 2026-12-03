@@ -98,7 +98,6 @@ impl Nauterm {
     ) -> bool {
         if crate::components::overlay::is_modal_open(window, cx)
             || self.quick_connect.is_some()
-            || self.serial_connect.is_some()
             || self.rename_workspace.is_some()
             || self.close_pending.is_some()
             || self.recovery_pending.is_some()

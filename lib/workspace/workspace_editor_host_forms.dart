@@ -2506,7 +2506,6 @@ class _HostEditorContentState extends State<_HostEditorContent>
             children: [
               _SerialConnectionFields(
                 controller: _serialForm,
-                includePort: false,
                 fieldGap: _workspaceFormFieldGap,
               ),
             ],

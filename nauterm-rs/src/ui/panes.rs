@@ -241,7 +241,6 @@ impl Nauterm {
     ) {
         if self.page != Page::Sessions
             || self.quick_connect.is_some()
-            || self.serial_connect.is_some()
             || self.rename_workspace.is_some()
             || self.close_pending.is_some()
         {
@@ -410,7 +409,6 @@ impl Nauterm {
     pub(super) fn close_selected_session(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.page != Page::Sessions
             || self.quick_connect.is_some()
-            || self.serial_connect.is_some()
             || self.rename_workspace.is_some()
             || self.close_pending.is_some()
         {

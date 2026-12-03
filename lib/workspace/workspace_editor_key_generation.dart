@@ -222,7 +222,7 @@ class _GenerateKeyEditorContentState extends State<_GenerateKeyEditorContent>
               tr('workspace.keys.field.type', fallback: 'Key type'),
             ),
             SizedBox(height: 8),
-            _GenerateKeySegmentedControl<String>(
+            _WorkspaceSegmentedControl<String>(
               value: _keyType,
               // OpenSSH-current only defines the composite
               // mldsa44-ed25519 key, which the current russh backend cannot
@@ -247,7 +247,7 @@ class _GenerateKeyEditorContentState extends State<_GenerateKeyEditorContent>
                 ),
               ),
               SizedBox(height: 8),
-              _GenerateKeySegmentedControl<int>(
+              _WorkspaceSegmentedControl<int>(
                 value: _ecdsaBits,
                 values: const [521, 384, 256],
                 labels: const {521: '521', 384: '384', 256: '256'},
@@ -259,7 +259,7 @@ class _GenerateKeyEditorContentState extends State<_GenerateKeyEditorContent>
                 tr('workspace.keys.field.size', fallback: 'Key size (bits)'),
               ),
               SizedBox(height: 8),
-              _GenerateKeySegmentedControl<int>(
+              _WorkspaceSegmentedControl<int>(
                 value: _rsaBits,
                 values: const [4096, 2048, 1024],
                 labels: const {4096: '4096', 2048: '2048', 1024: '1024'},
@@ -332,8 +332,8 @@ class _GenerateKeyFieldLabel extends StatelessWidget {
   }
 }
 
-class _GenerateKeySegmentedControl<T> extends StatelessWidget {
-  const _GenerateKeySegmentedControl({
+class _WorkspaceSegmentedControl<T> extends StatelessWidget {
+  const _WorkspaceSegmentedControl({
     required this.value,
     required this.values,
     required this.labels,
@@ -402,7 +402,7 @@ class _GenerateKeySegmentedControl<T> extends StatelessWidget {
             children: [
               for (final item in values)
                 Expanded(
-                  child: _GenerateKeySegment<T>(
+                  child: _WorkspaceSegment<T>(
                     value: item,
                     label: labels[item] ?? '$item',
                     selected: item == value,
@@ -417,8 +417,8 @@ class _GenerateKeySegmentedControl<T> extends StatelessWidget {
   }
 }
 
-class _GenerateKeySegment<T> extends StatefulWidget {
-  const _GenerateKeySegment({
+class _WorkspaceSegment<T> extends StatefulWidget {
+  const _WorkspaceSegment({
     required this.value,
     required this.label,
     required this.selected,
@@ -431,10 +431,10 @@ class _GenerateKeySegment<T> extends StatefulWidget {
   final ValueChanged<T> onChanged;
 
   @override
-  State<_GenerateKeySegment<T>> createState() => _GenerateKeySegmentState<T>();
+  State<_WorkspaceSegment<T>> createState() => _WorkspaceSegmentState<T>();
 }
 
-class _GenerateKeySegmentState<T> extends State<_GenerateKeySegment<T>> {
+class _WorkspaceSegmentState<T> extends State<_WorkspaceSegment<T>> {
   bool _hovered = false;
   bool _pressed = false;
 
@@ -1069,7 +1069,7 @@ class _KeyEditorContentState extends State<_KeyEditorContent>
             ],
       children: [
         if (credentialCreation) ...[
-          _GenerateKeySegmentedControl<_CredentialCreationMethod>(
+          _WorkspaceSegmentedControl<_CredentialCreationMethod>(
             value: _creationMethod,
             values: methods,
             labels: {for (final method in methods) method: method.label},
@@ -1185,7 +1185,7 @@ class _KeyEditorContentState extends State<_KeyEditorContent>
                 tr('workspace.keys.field.type', fallback: 'Key type'),
               ),
               SizedBox(height: 8),
-              _GenerateKeySegmentedControl<String>(
+              _WorkspaceSegmentedControl<String>(
                 value: _generatedKeyType,
                 values: const ['ed25519', 'ecdsa', 'rsa'],
                 labels: const {
@@ -1207,7 +1207,7 @@ class _KeyEditorContentState extends State<_KeyEditorContent>
                   ),
                 ),
                 SizedBox(height: 8),
-                _GenerateKeySegmentedControl<int>(
+                _WorkspaceSegmentedControl<int>(
                   value: _ecdsaBits,
                   values: const [521, 384, 256],
                   labels: const {521: '521', 384: '384', 256: '256'},
@@ -1219,7 +1219,7 @@ class _KeyEditorContentState extends State<_KeyEditorContent>
                   tr('workspace.keys.field.size', fallback: 'Key size (bits)'),
                 ),
                 SizedBox(height: 8),
-                _GenerateKeySegmentedControl<int>(
+                _WorkspaceSegmentedControl<int>(
                   value: _rsaBits,
                   values: const [4096, 2048, 1024],
                   labels: const {4096: '4096', 2048: '2048', 1024: '1024'},

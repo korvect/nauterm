@@ -638,12 +638,21 @@ extension _NautermWorkspaceSessionActions on _NautermWorkspaceState {
     widget.controller?._notifyTabsChanged();
   }
 
-  Future<void> _openSerialTerminalDialog() async {
-    final draft = await _showWorkspaceDialog<_SerialConnectionDraft>(
-      builder: (context) =>
-          _SerialConnectionDialog(allowSave: _dataStore != null),
+  Future<void> _openSerialConnectionPage() {
+    final host = HostEntry(
+      name: tr('common.label.serial', fallback: 'Serial'),
+      type: NautermHostType.serial,
     );
-    if (draft == null || !mounted) {
+    return _openHostProtocolConnection(
+      host,
+      _mapHost(host, const [], const {}),
+    );
+  }
+
+  void _startPendingSerialConnection(int tabId, _SerialConnectionDraft draft) {
+    final pending = _terminalTabs.where((tab) => tab.id == tabId).firstOrNull;
+    if (pending?.primaryView.activeTab.pendingConnection?.host.type !=
+        NautermHostType.serial) {
       return;
     }
 
@@ -668,20 +677,23 @@ extension _NautermWorkspaceSessionActions on _NautermWorkspaceState {
         return;
       }
     }
-    _openSerialTerminalTab(draft, host: host);
+    _openSerialTerminalTab(draft, host: host, replacing: pending);
   }
 
   void _openSerialTerminalTab(
     _SerialConnectionDraft draft, {
     HostEntry? host,
     TerminalTheme? theme,
+    _TerminalTab? replacing,
   }) {
+    final previousController = replacing?.controller;
     _setWorkspaceState(() {
       _tab = _WorkspaceTab.sessions;
       _workspaceOverviewActive = false;
-      final id = _nextTerminalId++;
+      final id = replacing?.id ?? _nextTerminalId++;
       final tabTitle = host?.name ?? draft.serialPort;
-      final serialTheme = theme ?? _defaultThemeForSettings();
+      final serialTheme =
+          theme ?? replacing?.theme ?? _defaultThemeForSettings();
       final serialConfig = draft.config;
       late final TerminalController controller;
       controller = TerminalController.serial(
@@ -702,19 +714,39 @@ extension _NautermWorkspaceSessionActions on _NautermWorkspaceState {
           }
         },
       );
-      _terminalTabs.add(
-        _TerminalTab(
-          id: id,
+      if (replacing == null) {
+        _terminalTabs.add(
+          _TerminalTab(
+            id: id,
+            title: tabTitle,
+            theme: serialTheme,
+            controller: controller,
+            sourceHostUuid: host?.uuid,
+          ),
+        );
+      } else {
+        final index = _terminalTabs.indexOf(replacing);
+        _terminalTabs[index] = replacing.copyWith(
           title: tabTitle,
-          theme: serialTheme,
-          controller: controller,
-          sourceHostUuid: host?.uuid,
-        ),
-      );
+          rootLayout: _TerminalViewLeaf(
+            _TerminalViewEntry(
+              id: id,
+              title: tabTitle,
+              controller: controller,
+              theme: serialTheme,
+              sourceHostUuid: host?.uuid,
+              composerVisible: currentTerminalConfig().composer.enabled,
+            ),
+          ),
+        );
+      }
       _selectedTerminalId = id;
       _selectedTerminalViewId = id;
       _editorRequest = null;
     });
+    if (previousController != null) {
+      _disposeTerminalController(previousController);
+    }
     widget.controller?._notifyTabsChanged();
   }
 

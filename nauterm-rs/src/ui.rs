@@ -394,7 +394,6 @@ pub struct Nauterm {
     terminals: Sessions<TerminalTab>,
     overview: bool,
     quick_connect: Option<QuickDialog>,
-    serial_connect: Option<serial::SerialDialog>,
     host_import: Option<host_import::Import>,
     host_exporting: bool,
     rename_workspace: Option<RenameWorkspace>,
@@ -679,7 +678,6 @@ impl Nauterm {
             terminals: Sessions::default(),
             overview,
             quick_connect: None,
-            serial_connect: None,
             host_import: None,
             host_exporting: false,
             rename_workspace: None,
@@ -3268,7 +3266,7 @@ impl Nauterm {
                         .label("common.label.serial")
                         .label_collapsed(collapse_labels)
                         .on_click(
-                            cx.listener(|this, _, window, cx| this.open_serial_dialog(window, cx)),
+                            cx.listener(|this, _, window, cx| this.open_serial_setup(window, cx)),
                         ),
                 )
             })
@@ -4400,10 +4398,7 @@ impl Render for Nauterm {
                     this.resolve_recovery(false, window, cx);
                     return;
                 }
-                if this.quick_connect.is_some()
-                    || this.rename_workspace.is_some()
-                    || this.serial_connect.is_some()
-                {
+                if this.quick_connect.is_some() || this.rename_workspace.is_some() {
                     if let Some(dialog) = &mut this.quick_connect {
                         dialog.cancel_pending();
                     }
@@ -4663,7 +4658,6 @@ impl Render for Nauterm {
             .when_some(self.workspace_overlay(cx), |view, overlay| {
                 view.child(overlay)
             })
-            .when_some(self.serial_modal(cx), |view, modal| view.child(modal))
             .when_some(self.recovery_overlay(cx), |view, overlay| {
                 view.child(overlay)
             })

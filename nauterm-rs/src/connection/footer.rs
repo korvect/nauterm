@@ -133,7 +133,39 @@ impl Connection {
             );
         }
         let mut primary = vec![];
-        if choosing {
+        if let Target::SerialSetup(form) = &self.target {
+            let enabled = form.read(cx).configuration(cx).is_ok();
+            let serial = form.clone();
+            let connect = self
+                .action("connect-serial", "common.action.connect", true)
+                .disabled(!enabled)
+                .on_click(move |_, _, cx| serial.update(cx, |view, cx| view.submit(false, cx)));
+            if form.read(cx).can_save() {
+                let serial = form.clone();
+                primary.push(
+                    ButtonGroup::new()
+                        .controls()
+                        .button(connect)
+                        .dropdown(
+                            action_dropdown("connect-serial-menu", self.compact_controls())
+                                .disabled(!enabled),
+                            move |menu, _, _| {
+                                let serial = serial.clone();
+                                menu.item(
+                                    MenuItem::localized("workspace.label.connectSave").on_click(
+                                        move |_, _, cx| {
+                                            serial.update(cx, |view, cx| view.submit(true, cx));
+                                        },
+                                    ),
+                                )
+                            },
+                        )
+                        .into_any_element(),
+                );
+            } else {
+                primary.push(connect.into_any_element());
+            }
+        } else if choosing {
             primary.push(
                 self.action("connect-selected-protocol", "common.action.connect", true)
                     .disabled(self.confirming_protocol())

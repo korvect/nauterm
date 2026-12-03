@@ -1,59 +1,73 @@
 use super::*;
-use crate::{
-    components::Modal,
-    serial::{
-        Config,
-        dialog::{Connection as SerialConnection, Event},
-    },
+use crate::serial::{
+    Config,
+    form::{Connection as SerialForm, Event},
 };
 use anyhow::Context as _;
 
-pub(super) struct SerialDialog {
-    view: Entity<SerialConnection>,
-    _events: Subscription,
-}
 impl Nauterm {
-    pub(super) fn open_serial_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn open_serial_setup(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let workspace = self.data.selected_workspace;
-        let view = cx.new(|cx| {
-            SerialConnection::new(self.core.clone(), window, cx).allow_save(self.resources_ready())
+        let core = match self.core.clone().map(Ok).unwrap_or_else(Core::discover) {
+            Ok(core) => core,
+            Err(error) => {
+                self.notice = Some(error.to_string());
+                cx.notify();
+                return;
+            }
+        };
+        let title = crate::localization::text(cx, "common.label.serial").to_string();
+        let id = self.push_serial_tab(workspace, title.clone(), None);
+        let form = cx.new(|cx| {
+            SerialForm::new(Some(core.clone()), window, cx).allow_save(self.resources_ready())
         });
-        let events = cx.subscribe_in(
-            &view,
-            window,
-            move |this, view, event: &Event, window, cx| {
-                if !this
-                    .serial_connect
-                    .as_ref()
-                    .is_some_and(|dialog| dialog.view == *view)
-                {
-                    return;
-                }
-                let Event::Connect {
-                    config,
-                    save_as_host,
-                } = event;
-                let core = view.read(cx).core();
-                if let Err(error) = this.open_serial(
-                    config,
-                    core,
-                    (workspace, None, false),
-                    *save_as_host,
-                    window,
-                    cx,
-                ) {
-                    view.update(cx, |view, cx| view.failed(error.to_string(), cx));
-                }
-            },
-        );
-        self.quick_connect = None;
-        self.rename_workspace = None;
-        self.serial_connect = Some(SerialDialog {
-            view,
-            _events: events,
+        let connection = cx.new(|cx| {
+            Connection::new_serial_setup(
+                core.clone(),
+                form.clone(),
+                crate::connection::TerminalPresentation {
+                    title,
+                    dark: self.data.dark,
+                    palette: self.data.terminal.palette(),
+                    recording: None,
+                },
+                window,
+                cx,
+            )
         });
+        self.core = Some(core.clone());
+        self.watch_connection(id, connection.clone(), window, cx);
+        let confirmed = cx.subscribe_in(&form, window, move |this, form, event: &Event, window, cx| {
+            if this.exiting.is_some()
+                || !this.session(id).is_some_and(|session| {
+                    matches!(&session.content, TabContent::Connection(current) if current == &connection)
+                })
+            {
+                return;
+            }
+            let Event::Connect {config, save_as_host} = event;
+            let saved = if *save_as_host {
+                match this.save_serial_host(config) {
+                    Ok(host) => Some(host),
+                    Err(error) => {
+                        form.update(cx, |view, cx| view.failed(error.to_string(), cx));
+                        return;
+                    }
+                }
+            } else {
+                None
+            };
+            let session = this.session_mut(id).expect("serial setup tab is current");
+            session.title = saved.as_ref().map_or_else(|| config.path.clone(), |(_, name)| name.clone());
+            session.restore_target = saved.map(|(id, _)| RestoreTarget::Host { id, port: None });
+            this.install_serial_connection(id, core.clone(), config.clone(), window, cx);
+        });
+        self.session_mut(id).unwrap()._metadata.push(confirmed);
+        self.show_session(id, false, window, cx);
+        self.notice = None;
         cx.notify();
     }
+
     fn save_serial_host(&mut self, config: &Config) -> anyhow::Result<(Id, String)> {
         anyhow::ensure!(self.resources_ready(), "Workspace storage is unavailable.");
         let mut candidate = self.data.clone();
@@ -82,44 +96,23 @@ impl Nauterm {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> anyhow::Result<()> {
-        let config = host
-            .serial
-            .as_ref()
-            .context("Serial configuration is required.")?;
-        self.open_serial(
-            config,
-            None,
-            (workspace, Some((host.id, host.name)), overview),
-            false,
-            window,
-            cx,
-        )
-    }
-
-    fn open_serial(
-        &mut self,
-        config: &Config,
-        core: Option<Arc<Core>>,
-        target: (Id, Option<(Id, String)>, bool),
-        save_as_host: bool,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> anyhow::Result<()> {
-        let (workspace, host, overview) = target;
         anyhow::ensure!(
             self.data.workspaces.iter().any(|item| item.id == workspace),
             "The destination workspace is no longer available."
         );
-        let core = core
-            .or_else(|| self.core.clone())
-            .map(Ok)
-            .unwrap_or_else(Core::discover)?;
+        let config = host.serial.context("Serial configuration is required.")?;
         config.validate()?;
-        let host = if save_as_host {
-            Some(self.save_serial_host(config)?)
-        } else {
-            host
-        };
+        let core = self.core.clone().map(Ok).unwrap_or_else(Core::discover)?;
+        let id = self.push_serial_tab(workspace, host.name, Some(host.id));
+        self.core = Some(core.clone());
+        self.install_serial_connection(id, core, config, window, cx);
+        self.show_session(id, overview, window, cx);
+        self.notice = None;
+        cx.notify();
+        Ok(())
+    }
+
+    fn push_serial_tab(&mut self, workspace: Id, title: String, host: Option<Id>) -> u64 {
         let id = self.next_tab;
         self.next_tab += 1;
         self.terminals.push(TerminalTab {
@@ -131,12 +124,10 @@ impl Nauterm {
                 id,
                 SessionView {
                     id,
-                    title: host
-                        .as_ref()
-                        .map_or_else(|| config.path.clone(), |(_, name)| name.clone()),
+                    title,
                     content: TabContent::Preparing(None),
                     ssh: None,
-                    restore_target: host.map(|(id, _)| RestoreTarget::Host { id, port: None }),
+                    restore_target: host.map(|id| RestoreTarget::Host { id, port: None }),
                     restore_directory: None,
                     files: None,
                     tool_files: None,
@@ -148,14 +139,9 @@ impl Nauterm {
                 self.data.terminal.composer_enabled,
             ),
         });
-        self.core = Some(core.clone());
-        self.serial_connect = None;
-        self.install_serial_connection(id, core, config.clone(), window, cx);
-        self.show_session(id, overview, window, cx);
-        self.notice = None;
-        cx.notify();
-        Ok(())
+        id
     }
+
     pub(super) fn install_serial_connection(
         &mut self,
         id: u64,
@@ -188,20 +174,5 @@ impl Nauterm {
             )
         });
         self.watch_connection(id, connection, window, cx);
-    }
-    pub(super) fn serial_modal(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        let dialog = self.serial_connect.as_ref()?;
-        Some(
-            Modal::new("serial-connection-modal", "workspace.serial.dialog.title")
-                .initial_focus(&dialog.view.read(cx).focus_handle(cx))
-                .return_focus(&self.focus)
-                .on_dismiss(cx.listener(|this, _, window, cx| {
-                    this.serial_connect = None;
-                    this.focus.focus(window, cx);
-                    cx.notify();
-                }))
-                .content(dialog.view.clone())
-                .into_any_element(),
-        )
     }
 }

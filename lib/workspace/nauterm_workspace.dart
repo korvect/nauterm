@@ -97,7 +97,7 @@ part 'workspace_sessions.dart';
 part 'workspace_sftp_tasks.dart';
 part 'workspace_sftp.dart';
 part 'workspace_dialogs.dart';
-part 'workspace_serial_dialog.dart';
+part 'workspace_serial_connection.dart';
 part 'workspace_item_mapping.dart';
 part 'workspace_completion_isolates.dart';
 part 'workspace_helpers.dart';

@@ -445,7 +445,7 @@ typedef _CreateTelnetSessionConfiguredDart = int Function(
   Pointer<Utf8> environment,
 );
 
-typedef _CreateSerialSessionConfiguredNative = Uint64 Function(
+typedef _CreateSerialSessionWithEncodingNative = Uint64 Function(
   Uint32 columns,
   Uint32 rows,
   Uint32 emulatorBackend,
@@ -464,8 +464,9 @@ typedef _CreateSerialSessionConfiguredNative = Uint64 Function(
   Uint32 parity,
   Uint32 stopBits,
   Uint32 flowControl,
+  Pointer<Utf8> encoding,
 );
-typedef _CreateSerialSessionConfiguredDart = int Function(
+typedef _CreateSerialSessionWithEncodingDart = int Function(
   int columns,
   int rows,
   int emulatorBackend,
@@ -484,6 +485,7 @@ typedef _CreateSerialSessionConfiguredDart = int Function(
   int parity,
   int stopBits,
   int flowControl,
+  Pointer<Utf8> encoding,
 );
 
 typedef _CreateTerminalConfiguredNative = Pointer<Void> Function(

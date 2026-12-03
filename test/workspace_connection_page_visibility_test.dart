@@ -25,6 +25,17 @@ void main() {
     );
   });
 
+  test('a serial connection ready on its first frame can animate', () {
+    expect(
+      shouldBeginConnectionCompletionHold(
+        phase: TerminalConnectionPhase.connected,
+        previousPhase: null,
+        connectionPageWasShown: true,
+      ),
+      isTrue,
+    );
+  });
+
   test('terminal chrome remains active while reconnecting', () {
     expect(
       shouldUseTerminalChrome(

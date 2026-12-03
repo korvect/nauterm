@@ -1096,9 +1096,9 @@ fn validate_serial_host(host: &HostEntry) -> rusqlite::Result<()> {
             && options
                 .get("parity")
                 .is_none_or(|value| matches!(value.as_str(), Some("none" | "even" | "odd")))
-            && options.get("flow_control").is_none_or(|value| {
-                matches!(value.as_str(), Some("none" | "software" | "hardware"))
-            });
+            && options
+                .get("flow_control")
+                .is_none_or(|value| crate::serial::SerialFlowControl::deserialize(value).is_ok());
         if !valid {
             return Err(invalid("Invalid serial framing or flow control."));
         }

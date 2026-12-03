@@ -126,9 +126,13 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('serial dialog uses large selects with aligned arrows', (
+  testWidgets('serial connection page uses large selects with aligned arrows', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(1100, 860);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(NautermApp(onOpenSettings: () {}));
     await tester.pump();
 
@@ -137,33 +141,18 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
 
     expect(
-      tester
-          .getSize(find.byKey(const ValueKey('workspace-dialog-action:0')))
-          .height,
-      32,
+      find.byKey(const ValueKey('connection-page-header')),
+      findsOneWidget,
     );
     expect(
-      tester
-          .getSize(find.byKey(const ValueKey('workspace-dialog-action:1')))
-          .height,
-      32,
+      find.byKey(const ValueKey('connection-page-footer')),
+      findsOneWidget,
     );
-    final dialogHeader = tester.widget<Container>(
-      find.byKey(const ValueKey('workspace-dialog-header')),
-    );
-    expect(
-      (dialogHeader.decoration! as BoxDecoration).color,
-      const Color(0xfff6f9f9),
-    );
+    await tester.tap(find.byKey(const ValueKey('serial-connection-advanced')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 180));
 
-    for (final label in [
-      'Serial Port',
-      'Baud Rate',
-      'Data Bits',
-      'Stop Bits',
-      'Parity',
-      'Flow Control',
-    ]) {
+    for (final label in ['Serial Port', 'Baud Rate', 'Encoding']) {
       final decorator = find
           .ancestor(of: find.text(label), matching: find.byType(InputDecorator))
           .first;
@@ -203,6 +192,10 @@ void main() {
       tester.widget<TextField>(serialPortTextField).style?.fontWeight,
       FontWeight.w400,
     );
+
+    await tester.enterText(serialPortTextField, '/dev/nauterm-serial-test');
+    tester.widget<TextField>(serialPortTextField).focusNode!.unfocus();
+    await tester.pump();
 
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     addTearDown(mouse.removePointer);

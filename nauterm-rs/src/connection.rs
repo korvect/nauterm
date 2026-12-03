@@ -39,27 +39,33 @@ enum AuthMode {
 }
 enum Target {
     Choice(Box<choice::Choice>),
+    SerialSetup(Entity<crate::serial::form::Connection>),
     Ssh(Box<SshOptions>),
     Mosh(Box<SshOptions>, crate::mosh::Config),
     Serial(crate::serial::Config),
     Telnet(crate::telnet::Options),
 }
 impl Target {
+    fn is_setup(&self) -> bool {
+        matches!(self, Self::Choice(_) | Self::SerialSetup(_))
+    }
+
     fn ssh(&self) -> Option<&SshOptions> {
         match self {
             Self::Ssh(options) | Self::Mosh(options, _) => Some(options),
-            Self::Serial(_) | Self::Telnet(_) | Self::Choice(_) => None,
+            _ => None,
         }
     }
     fn ssh_mut(&mut self) -> Option<&mut SshOptions> {
         match self {
             Self::Ssh(options) | Self::Mosh(options, _) => Some(options),
-            Self::Serial(_) | Self::Telnet(_) | Self::Choice(_) => None,
+            _ => None,
         }
     }
     fn endpoint(&self) -> String {
         match self {
             Self::Choice(choice) => choice.address.clone(),
+            Self::SerialSetup(_) => String::new(),
             Self::Ssh(options) | Self::Mosh(options, _) => {
                 format!("{}:{}", options.host, options.port)
             }
@@ -75,6 +81,7 @@ impl Target {
     ) -> anyhow::Result<Session> {
         let mut session = match self {
             Self::Choice(_) => anyhow::bail!("Choose a protocol before connecting."),
+            Self::SerialSetup(_) => anyhow::bail!("Choose a serial port before connecting."),
             Self::Mosh(options, config) => {
                 return core.mosh_recorded(options, config, palette, recording);
             }
@@ -356,6 +363,33 @@ impl Connection {
             cx,
         )
     }
+    pub fn new_serial_setup(
+        core: Arc<Core>,
+        form: Entity<crate::serial::form::Connection>,
+        terminal: TerminalPresentation,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let changed = cx.observe(&form, |_, _, cx| cx.notify());
+        let mut view = Self::create_target(
+            core,
+            Target::SerialSetup(form),
+            terminal.title,
+            terminal.dark,
+            Presentation {
+                attached: None,
+                directory: None,
+                auto_focus: false,
+                terminal_palette: terminal.palette,
+                recording: None,
+            },
+            window,
+            cx,
+        );
+        view._inputs.push(changed);
+        view
+    }
+
     pub fn new_serial_unfocused(
         core: Arc<Core>,
         config: crate::serial::Config,
@@ -494,7 +528,7 @@ impl Connection {
             _reveal: None,
             _inputs: inputs,
         };
-        if matches!(this.target, Target::Choice(_)) {
+        if this.target.is_setup() {
             return this;
         }
         if this
@@ -783,6 +817,7 @@ impl Connection {
             IconName::Cloud
         } else {
             match self.target {
+                Target::SerialSetup(_) => IconName::Settings,
                 Target::Serial(_) => IconName::Usb,
                 Target::Telnet(_) => IconName::Network,
                 Target::Mosh(..) => IconName::Zap,
@@ -797,7 +832,7 @@ impl Connection {
         self.pipeline.render(
             &self.state,
             (protocol, destination),
-            matches!(self.target, Target::Choice(_)),
+            self.target.is_setup(),
             self.dark,
             window,
             cx,
@@ -1096,7 +1131,8 @@ impl Render for Connection {
                 self.focus.focus(window, cx);
             }
         }
-        let choosing = matches!(self.target, Target::Choice(_));
+        let choosing = self.target.is_setup();
+        let serial_setup = matches!(self.target, Target::SerialSetup(_));
         let page = PageState::new(self.state.phase, choosing, self.show_logs);
         if matches!(page.body, Body::Mode) {
             match self.state.phase {
@@ -1120,7 +1156,10 @@ impl Render for Connection {
             );
         });
         let body = match page.body {
-            Body::Protocol => self.protocol_body(window, cx),
+            Body::Protocol => match &self.target {
+                Target::SerialSetup(form) => form.clone().into_any_element(),
+                _ => self.protocol_body(window, cx),
+            },
             Body::Logs => self.log_panel(cx),
             Body::Failure => div()
                 .flex_1()
@@ -1212,16 +1251,17 @@ impl Render for Connection {
         let auth_header = (page.body == Body::Mode && self.state.phase == Phase::Authentication)
             .then(|| self.authentication_header(cx))
             .flatten();
-        let body = if page.scroll_body {
+        let body = if page.scroll_body || serial_setup {
             div()
                 .id("connection-intervention-scroll")
                 .min_h_0()
                 .overflow_y_scroll()
                 .child(
                     div()
-                        .when(self.state.phase == Phase::Authentication, |view| {
-                            view.pt(px(8.))
-                        })
+                        .when(
+                            serial_setup || self.state.phase == Phase::Authentication,
+                            |view| view.pt(px(8.)),
+                        )
                         .child(body),
                 )
                 .scrollbars()
@@ -1266,11 +1306,13 @@ impl Render for Connection {
                             .flex()
                             .items_center()
                             .gap(px(16.))
-                            .child(
+                            .child(if serial_setup {
+                                crate::avatar::host("").fallback(IconName::Usb, 0x383e51)
+                            } else {
                                 crate::avatar::host(&self.title)
                                     .platform(self.platform.clone())
-                                    .custom_icon(self.host_icon.as_deref()),
-                            )
+                                    .custom_icon(self.host_icon.as_deref())
+                            })
                             .child(
                                 div()
                                     .flex_1()
@@ -1285,44 +1327,46 @@ impl Render for Connection {
                                             .text_size(px(13.))
                                             .child(self.title.clone()),
                                     )
-                                    .child(
-                                        div()
-                                            .text_size(px(11.))
-                                            .font_weight(FontWeights::MEDIUM)
-                                            .text_color(p.muted)
-                                            .truncate()
-                                            .child(if choosing {
-                                                self.target.endpoint()
-                                            } else {
-                                                format!(
-                                                    "{} {}",
-                                                    crate::localization::text(
-                                                        cx,
-                                                        if self.sftp_directory.is_some() {
-                                                            "SFTP"
-                                                        } else if matches!(
-                                                            self.target,
-                                                            Target::Mosh(..)
-                                                        ) {
-                                                            "Mosh"
-                                                        } else if matches!(
-                                                            self.target,
-                                                            Target::Serial(_)
-                                                        ) {
-                                                            "common.label.serial"
-                                                        } else if matches!(
-                                                            self.target,
-                                                            Target::Telnet(_)
-                                                        ) {
-                                                            "Telnet"
-                                                        } else {
-                                                            "SSH"
-                                                        }
-                                                    ),
+                                    .when(!serial_setup, |view| {
+                                        view.child(
+                                            div()
+                                                .text_size(px(11.))
+                                                .font_weight(FontWeights::MEDIUM)
+                                                .text_color(p.muted)
+                                                .truncate()
+                                                .child(if choosing {
                                                     self.target.endpoint()
-                                                )
-                                            }),
-                                    ),
+                                                } else {
+                                                    format!(
+                                                        "{} {}",
+                                                        crate::localization::text(
+                                                            cx,
+                                                            if self.sftp_directory.is_some() {
+                                                                "SFTP"
+                                                            } else if matches!(
+                                                                self.target,
+                                                                Target::Mosh(..)
+                                                            ) {
+                                                                "Mosh"
+                                                            } else if matches!(
+                                                                self.target,
+                                                                Target::Serial(_)
+                                                            ) {
+                                                                "common.label.serial"
+                                                            } else if matches!(
+                                                                self.target,
+                                                                Target::Telnet(_)
+                                                            ) {
+                                                                "Telnet"
+                                                            } else {
+                                                                "SSH"
+                                                            }
+                                                        ),
+                                                        self.target.endpoint()
+                                                    )
+                                                }),
+                                        )
+                                    }),
                             )
                             .when(page.header != HeaderAction::None, |view| {
                                 view.child(
@@ -1335,7 +1379,7 @@ impl Render for Connection {
                                         |this, _, window, cx| {
                                             match PageState::new(
                                                 this.state.phase,
-                                                matches!(this.target, Target::Choice(_)),
+                                                this.target.is_setup(),
                                                 this.show_logs,
                                             )
                                             .header

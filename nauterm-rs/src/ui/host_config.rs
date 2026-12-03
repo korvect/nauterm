@@ -4,7 +4,7 @@ use gpui_kit::base::input::InputState;
 pub(super) struct Draft {
     pub automatic_name: Option<super::host_name::Draft>,
     pub kind: HostKind,
-    pub serial: Entity<crate::serial::dialog::Connection>,
+    pub serial: Entity<crate::serial::form::Connection>,
     icon: Entity<super::host_icons::Picker>,
     pub telnet: super::telnet_config::Draft,
     pub mosh: super::mosh_config::Draft,
@@ -252,7 +252,7 @@ impl Draft {
             kind,
             icon,
             serial: cx.new(|cx| {
-                crate::serial::dialog::Connection::embedded(
+                crate::serial::form::Connection::embedded(
                     host.and_then(|host| host.serial.as_ref()),
                     window,
                     cx,

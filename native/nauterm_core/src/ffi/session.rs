@@ -437,6 +437,51 @@ pub extern "C" fn nauterm_session_create_serial_configured(
     stop_bits: u32,
     flow_control: u32,
 ) -> SessionId {
+    nauterm_session_create_serial_with_encoding(
+        columns,
+        rows,
+        emulator_backend,
+        scrollback_lines,
+        terminal_type,
+        color_term,
+        osc52_mode,
+        cursor_shape,
+        cursor_blinking,
+        default_foreground,
+        default_background,
+        default_cursor,
+        serial_port,
+        baud_rate,
+        data_bits,
+        parity,
+        stop_bits,
+        flow_control,
+        ptr::null(),
+    )
+}
+
+#[no_mangle]
+pub extern "C" fn nauterm_session_create_serial_with_encoding(
+    columns: u32,
+    rows: u32,
+    emulator_backend: u32,
+    scrollback_lines: u32,
+    terminal_type: *const c_char,
+    color_term: u32,
+    osc52_mode: u32,
+    cursor_shape: u32,
+    cursor_blinking: bool,
+    default_foreground: u32,
+    default_background: u32,
+    default_cursor: u32,
+    serial_port: *const c_char,
+    baud_rate: u32,
+    data_bits: u32,
+    parity: u32,
+    stop_bits: u32,
+    flow_control: u32,
+    encoding: *const c_char,
+) -> SessionId {
     guard(0, || {
         let options = terminal_options_from_args(
             emulator_backend,
@@ -470,13 +515,14 @@ pub extern "C" fn nauterm_session_create_serial_configured(
                     });
                 }
             };
+        let encoding = string_from_ptr(encoding).unwrap_or_default();
         with_session_manager(0, |manager| {
             manager.create_serial(
                 columns as usize,
                 rows as usize,
                 options,
                 &serial_port,
-                config,
+                config.with_encoding(&encoding),
             )
         })
     })
@@ -987,8 +1033,8 @@ fn serial_config_from_args(
     };
     let flow_control = match flow_control {
         0 => SerialFlowControl::None,
-        1 => SerialFlowControl::Software,
-        2 => SerialFlowControl::Hardware,
+        1 => SerialFlowControl::XonXoff,
+        2 => SerialFlowControl::RtsCts,
         value => return Err(format!("unsupported serial flow control value {value}")),
     };
     let data_bits = u8::try_from(data_bits)

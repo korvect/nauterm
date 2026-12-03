@@ -60,11 +60,6 @@ class _TerminalBindings {
             _CreateTelnetSessionConfiguredNative,
             _CreateTelnetSessionConfiguredDart
           >('nauterm_session_create_telnet_configured'),
-      createSerialSessionConfigured = library
-          .lookupFunction<
-            _CreateSerialSessionConfiguredNative,
-            _CreateSerialSessionConfiguredDart
-          >('nauterm_session_create_serial_configured'),
       close = library.lookupFunction<_CloseSessionNative, _CloseSessionDart>(
         'nauterm_session_close',
       ),
@@ -453,7 +448,11 @@ class _TerminalBindings {
   final _ReconnectSshSessionDart reconnectSshSession;
   final _ReconnectMoshSessionDart reconnectMoshSession;
   final _CreateTelnetSessionConfiguredDart createTelnetSessionConfigured;
-  final _CreateSerialSessionConfiguredDart createSerialSessionConfigured;
+  late final createSerialSessionWithEncoding = library
+      .lookupFunction<
+        _CreateSerialSessionWithEncodingNative,
+        _CreateSerialSessionWithEncodingDart
+      >('nauterm_session_create_serial_with_encoding');
   final _CloseSessionDart close;
   final _RuntimeLifecycleDart initializeRuntime;
   final _RuntimeLifecycleDart prepareRuntimeShutdown;
@@ -982,8 +981,8 @@ int _serialParityToNative(SerialParity parity) {
 int _serialFlowControlToNative(SerialFlowControl flowControl) {
   return switch (flowControl) {
     SerialFlowControl.none => 0,
-    SerialFlowControl.software => 1,
-    SerialFlowControl.hardware => 2,
+    SerialFlowControl.xonXoff => 1,
+    SerialFlowControl.rtsCts => 2,
   };
 }
 

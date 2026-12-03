@@ -201,7 +201,7 @@ extension _NautermWorkspaceRendering on _NautermWorkspaceState {
         onIdentityContextActions: _handleIdentityContextActions,
         onOpenSettings: widget.onOpenSettings,
         onOpenLocalTerminal: _openLocalTerminalTab,
-        onOpenSerialTerminal: _openSerialTerminalDialog,
+        onOpenSerialTerminal: _openSerialConnectionPage,
         currentWorkspaceName: _activeSessionWorkspace.name,
         dataStore: _dataStore,
       ),
@@ -760,6 +760,14 @@ extension _NautermWorkspaceRendering on _NautermWorkspaceState {
   }) {
     final pendingConnection = view.activeTab.pendingConnection;
     if (pendingConnection != null) {
+      if (pendingConnection.host.type == NautermHostType.serial) {
+        return _SerialConnectionPage(
+          key: ValueKey('serial-connection-${tab.id}'),
+          allowSave: _dataStore != null,
+          onCloseRequested: () => _closeTerminalTab(tab.id),
+          onConnect: (draft) => _startPendingSerialConnection(tab.id, draft),
+        );
+      }
       return _PendingHostConnectionPage(
         key: ValueKey('pending-connection-${tab.id}'),
         pending: pendingConnection,
@@ -838,6 +846,7 @@ extension _NautermWorkspaceRendering on _NautermWorkspaceState {
                     ),
               onConnectionAuthSaved: tab.replay ? null : _saveTerminalAuth,
               onAddKeyRequested: tab.replay ? null : _createKey,
+              connectionPageVisible: connectionViewTab.connectionPageVisible,
               onConnectionPageVisibilityChanged: tab.replay
                   ? null
                   : (visible) {

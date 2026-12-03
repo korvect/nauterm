@@ -203,7 +203,7 @@ class _TerminalViewTabEntry {
     required this.theme,
     this.pendingConnection,
     this.sourceHostUuid,
-  }) : connectionPageVisible = false;
+  }) : connectionPageVisible = controller.serialProfile != null;
 
   final int id;
   final String title;

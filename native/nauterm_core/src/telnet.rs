@@ -17,7 +17,7 @@ mod codec;
 mod protocol;
 mod socket;
 
-use codec::{decode_network_output, encoding_from_label};
+use crate::terminal_encoding::{decode_output, encoding_from_label};
 use protocol::TelnetProtocol;
 use socket::{connect_tcp, is_transient_io, telnet_runtime_error};
 
@@ -261,7 +261,7 @@ fn run_telnet_session(
                     pending_input.extend_from_slice(&response.commands);
                 }
                 if !response.output.is_empty() {
-                    let decoded = decode_network_output(&mut decoder, &response.output);
+                    let decoded = decode_output(&mut decoder, &response.output);
                     if !decoded.is_empty() {
                         push_output(&output, &wakeup, &decoded);
                     }

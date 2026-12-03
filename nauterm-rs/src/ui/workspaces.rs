@@ -104,7 +104,6 @@ impl Nauterm {
         self.page == Page::Sessions
             && !self.overview
             && self.quick_connect.is_none()
-            && self.serial_connect.is_none()
             && self.rename_workspace.is_none()
             && self.close_pending.is_none()
             && self.recovery_pending.is_none()
@@ -218,7 +217,6 @@ impl Nauterm {
             },
         );
         self.rename_workspace = None;
-        self.serial_connect = None;
         self.quick_connect = Some(QuickDialog {
             view,
             pending: None,
@@ -363,15 +361,12 @@ impl Nauterm {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        let open = self.quick_connect.is_some()
-            || self.rename_workspace.is_some()
-            || self.serial_connect.is_some();
+        let open = self.quick_connect.is_some() || self.rename_workspace.is_some();
         if !open {
             return false;
         }
         self.quick_connect = None;
         self.rename_workspace = None;
-        self.serial_connect = None;
         self.focus.focus(window, cx);
         if self.page == Page::Sessions
             && let Some(tab) = self
@@ -411,7 +406,6 @@ impl Nauterm {
             },
         );
         self.quick_connect = None;
-        self.serial_connect = None;
         self.rename_workspace = Some(RenameWorkspace {
             id,
             input: input.clone(),

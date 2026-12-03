@@ -1567,6 +1567,7 @@ class _ConnectionPageHeader extends StatelessWidget {
     this.hostOs,
     this.hostDistro,
     this.hostCustomIcon,
+    this.leading,
   });
 
   final String title;
@@ -1576,19 +1577,21 @@ class _ConnectionPageHeader extends StatelessWidget {
   final String? hostOs;
   final String? hostDistro;
   final String? hostCustomIcon;
+  final Widget? leading;
 
   @override
   Widget build(BuildContext context) {
     return Row(
       children: [
-        _BrandIcon(
-          icon: Icons.dns_rounded,
-          color: const Color(0xffff552f),
-          name: title,
-          os: hostOs,
-          distro: hostDistro,
-          customIcon: hostCustomIcon,
-        ),
+        leading ??
+            _BrandIcon(
+              icon: Icons.dns_rounded,
+              color: const Color(0xffff552f),
+              name: title,
+              os: hostOs,
+              distro: hostDistro,
+              customIcon: hostCustomIcon,
+            ),
         SizedBox(width: 16),
         Expanded(
           child: Column(
@@ -1605,18 +1608,20 @@ class _ConnectionPageHeader extends StatelessWidget {
                   letterSpacing: 0,
                 ),
               ),
-              SizedBox(height: 2),
-              Text(
-                tr(subtitle),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: _mutedText,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w500,
-                  letterSpacing: 0,
+              if (subtitle.isNotEmpty) ...[
+                SizedBox(height: 2),
+                Text(
+                  tr(subtitle),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: _mutedText,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    letterSpacing: 0,
+                  ),
                 ),
-              ),
+              ],
             ],
           ),
         ),
@@ -1802,6 +1807,7 @@ class _ConnectionPagePanel extends StatelessWidget {
     this.hostOs,
     this.hostDistro,
     this.hostCustomIcon,
+    this.leading,
   });
 
   final String title;
@@ -1814,6 +1820,7 @@ class _ConnectionPagePanel extends StatelessWidget {
   final String? hostOs;
   final String? hostDistro;
   final String? hostCustomIcon;
+  final Widget? leading;
 
   @override
   Widget build(BuildContext context) {
@@ -1841,6 +1848,7 @@ class _ConnectionPagePanel extends StatelessWidget {
                   hostOs: hostOs,
                   hostDistro: hostDistro,
                   hostCustomIcon: hostCustomIcon,
+                  leading: leading,
                 ),
               ),
               SizedBox(height: short ? 12 : 22),
@@ -2873,11 +2881,13 @@ class _AuthenticationContinueMenuButton extends StatefulWidget {
     required this.enabled,
     required this.saveIsSelected,
     required this.onSelected,
+    this.saveLabel,
   });
 
   final bool enabled;
   final bool saveIsSelected;
   final ValueChanged<bool> onSelected;
+  final String? saveLabel;
 
   @override
   State<_AuthenticationContinueMenuButton> createState() =>
@@ -2905,7 +2915,11 @@ class _AuthenticationContinueMenuButtonState
         NautermContextMenuAction<bool>(
           value: save,
           label: save
-              ? tr('workspace.label.continueSave', fallback: 'Continue & Save')
+              ? widget.saveLabel ??
+                    tr(
+                      'workspace.label.continueSave',
+                      fallback: 'Continue & Save',
+                    )
               : tr('common.action.continue', fallback: 'Continue'),
           icon: save ? Icons.save_rounded : Icons.arrow_forward_rounded,
         ),

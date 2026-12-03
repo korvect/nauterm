@@ -102,7 +102,6 @@ impl Nauterm {
             || !self.forward_mutations.is_empty()
             || self.forward_delete_busy
             || self.quick_connect.is_some()
-            || self.serial_connect.is_some()
             || self
                 .keychain
                 .as_ref()

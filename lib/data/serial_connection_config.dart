@@ -1,6 +1,22 @@
 enum SerialParity { none, even, odd }
 
-enum SerialFlowControl { none, software, hardware }
+enum SerialFlowControl {
+  none('none', 'none'),
+  rtsCts('rts_cts', 'RTS/CTS'),
+  xonXoff('xon_xoff', 'XON/XOFF');
+
+  const SerialFlowControl(this.storageValue, this.label);
+
+  final String storageValue;
+  final String label;
+
+  static SerialFlowControl fromStorage(Object? value) => switch (value) {
+    null || 'none' => none,
+    'rts_cts' || 'hardware' => rtsCts,
+    'xon_xoff' || 'software' => xonXoff,
+    _ => throw const FormatException('Invalid serial flow control.'),
+  };
+}
 
 class SerialConnectionConfig {
   const SerialConnectionConfig({
@@ -10,6 +26,7 @@ class SerialConnectionConfig {
     this.parity = SerialParity.none,
     this.stopBits = 1,
     this.flowControl = SerialFlowControl.none,
+    this.encoding = 'UTF-8',
   });
 
   factory SerialConnectionConfig.fromHostConfig({
@@ -25,10 +42,10 @@ class SerialConnectionConfig {
     final dataBits = json['data_bits'] ?? 8;
     final stopBits = json['stop_bits'] ?? 1;
     final parity = json['parity'] ?? 'none';
-    final flowControl = json['flow_control'] ?? 'none';
     if (serialPort.trim().isEmpty ||
         baudRate <= 0 ||
         baudRate > 0xffffffff ||
+        serialPort.contains('\u0000') ||
         dataBits is! int ||
         dataBits < 5 ||
         dataBits > 8 ||
@@ -45,11 +62,10 @@ class SerialConnectionConfig {
         (value) => value.name == parity,
         orElse: () => throw const FormatException('Invalid serial parity.'),
       ),
-      flowControl: SerialFlowControl.values.firstWhere(
-        (value) => value.name == flowControl,
-        orElse: () =>
-            throw const FormatException('Invalid serial flow control.'),
-      ),
+      flowControl: SerialFlowControl.fromStorage(json['flow_control']),
+      encoding: json['encoding'] is String
+          ? json['encoding'] as String
+          : 'UTF-8',
     );
   }
 
@@ -61,7 +77,8 @@ class SerialConnectionConfig {
       'data_bits': dataBits,
       'parity': parity.name,
       'stop_bits': stopBits,
-      'flow_control': flowControl.name,
+      'flow_control': flowControl.storageValue,
+      'encoding': encoding,
     },
   };
 
@@ -71,6 +88,7 @@ class SerialConnectionConfig {
   final SerialParity parity;
   final int stopBits;
   final SerialFlowControl flowControl;
+  final String encoding;
 
   String get framingLabel {
     final parityLabel = switch (parity) {
@@ -81,11 +99,7 @@ class SerialConnectionConfig {
     return '$dataBits$parityLabel$stopBits';
   }
 
-  String get flowControlLabel => switch (flowControl) {
-    SerialFlowControl.none => 'none',
-    SerialFlowControl.software => 'software',
-    SerialFlowControl.hardware => 'hardware',
-  };
+  String get flowControlLabel => flowControl.label;
 
   String get summary => '$baudRate baud, $framingLabel, flow $flowControlLabel';
 }

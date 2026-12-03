@@ -35,6 +35,7 @@ class _TerminalSessionView extends StatefulWidget {
     this.onAddKeyRequested,
     this.onEditHostRequested,
     this.onReloadConnection,
+    required this.connectionPageVisible,
     this.onConnectionPageVisibilityChanged,
     this.onSplitRequested,
     this.onNewTabRequested,
@@ -63,6 +64,7 @@ class _TerminalSessionView extends StatefulWidget {
   final VoidCallback? onAddKeyRequested;
   final VoidCallback? onEditHostRequested;
   final _ReloadedTerminalConnection? Function()? onReloadConnection;
+  final bool connectionPageVisible;
   final ValueChanged<bool>? onConnectionPageVisibilityChanged;
   final ValueChanged<TerminalSplitDirection>? onSplitRequested;
   final VoidCallback? onNewTabRequested;
@@ -74,9 +76,8 @@ class _TerminalSessionView extends StatefulWidget {
 }
 
 class _TerminalSessionViewState extends State<_TerminalSessionView> {
-  DateTime? _connectionPageShownAt;
   Timer? _connectionPageTimer;
-  bool _holdingConnectedPage = false;
+  bool _connectionPageWasShown = false;
   TerminalConnectionPhase? _lastConnectionPhase;
   bool? _reportedConnectionPageVisibility;
   late int _lastBellCount;
@@ -134,8 +135,7 @@ class _TerminalSessionViewState extends State<_TerminalSessionView> {
     if (identical(oldWidget.controller, widget.controller)) return;
     _connectionPageTimer?.cancel();
     _connectionPageTimer = null;
-    _connectionPageShownAt = null;
-    _holdingConnectedPage = false;
+    _connectionPageWasShown = false;
     _lastConnectionPhase = null;
     _reportedConnectionPageVisibility = null;
     _lastBellCount = widget.controller.snapshot.bellCount;
@@ -158,13 +158,6 @@ class _TerminalSessionViewState extends State<_TerminalSessionView> {
     SerialConnectionProfile? serialProfile,
     TelnetConnectionProfile? telnetProfile,
   ) {
-    if (widget.controller.isLocalTerminal) {
-      _connectionPageShownAt = null;
-      _holdingConnectedPage = false;
-      _connectionPageTimer?.cancel();
-      _connectionPageTimer = null;
-      return false;
-    }
     final shouldShow = _shouldShowConnectionPage(
       widget.controller,
       status,
@@ -172,46 +165,29 @@ class _TerminalSessionViewState extends State<_TerminalSessionView> {
       serialProfile,
       telnetProfile,
     );
-    if (shouldShow) {
-      if (status.phase == TerminalConnectionPhase.connecting &&
-          (_lastConnectionPhase == TerminalConnectionPhase.hostKey ||
-              _lastConnectionPhase == TerminalConnectionPhase.authentication)) {
-        _connectionPageShownAt = DateTime.now();
-      } else {
-        _connectionPageShownAt ??= DateTime.now();
-      }
-      _lastConnectionPhase = status.phase;
-      _holdingConnectedPage = false;
-      _connectionPageTimer?.cancel();
-      return true;
-    }
-    if (shouldBeginConnectionCompletionHold(
+    final shouldHold = shouldBeginConnectionCompletionHold(
       phase: status.phase,
       previousPhase: _lastConnectionPhase,
-      connectionPageWasShown: _connectionPageShownAt != null,
-    )) {
-      _connectionPageShownAt = DateTime.now();
-    }
-    if (status.phase != TerminalConnectionPhase.connected ||
-        _connectionPageShownAt == null) {
-      _lastConnectionPhase = status.phase;
-      return false;
-    }
+      // The serial driver can already report success before the first frame.
+      connectionPageWasShown:
+          _connectionPageWasShown ||
+          (_lastConnectionPhase == null && widget.connectionPageVisible),
+    );
     _lastConnectionPhase = status.phase;
-    final elapsed = DateTime.now().difference(_connectionPageShownAt!);
-    final remaining = _connectionCompletionHoldDuration - elapsed;
-    if (remaining <= Duration.zero) {
-      return false;
-    }
-    if (!_holdingConnectedPage) {
-      _holdingConnectedPage = true;
+    _connectionPageWasShown = shouldShow;
+    if (status.phase != TerminalConnectionPhase.connected) {
       _connectionPageTimer?.cancel();
-      _connectionPageTimer = Timer(remaining, () {
+      _connectionPageTimer = null;
+      return shouldShow;
+    }
+    if (!shouldShow && shouldHold) {
+      _connectionPageTimer?.cancel();
+      _connectionPageTimer = Timer(_connectionCompletionHoldDuration, () {
         if (!mounted) return;
-        setState(() => _holdingConnectedPage = false);
+        setState(() => _connectionPageTimer = null);
       });
     }
-    return _holdingConnectedPage;
+    return shouldShow || _connectionPageTimer != null;
   }
 
   @override

@@ -673,7 +673,7 @@ class _Fido2KeyEditorContentState extends State<_Fido2KeyEditorContent>
             const SizedBox(height: 14),
             const _GenerateKeyFieldLabel('Key type'),
             const SizedBox(height: 8),
-            _GenerateKeySegmentedControl<String>(
+            _WorkspaceSegmentedControl<String>(
               value: _keyType,
               values: const ['ecdsa', 'ed25519'],
               labels: const {'ecdsa': 'ECDSA 256', 'ed25519': 'ED25519'},
@@ -769,7 +769,7 @@ class _Fido2KeyEditorContentState extends State<_Fido2KeyEditorContent>
               const SizedBox(height: 14),
               _GenerateKeyFieldLabel(tr('workspace.keys.fido2.cipher.label')),
               const SizedBox(height: 8),
-              _GenerateKeySegmentedControl<String>(
+              _WorkspaceSegmentedControl<String>(
                 value: _cipher,
                 values: const ['aes256-ctr', 'aes128-ctr'],
                 labels: const {

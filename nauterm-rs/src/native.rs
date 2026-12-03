@@ -235,7 +235,7 @@ impl Core {
         config: &crate::serial::Config,
         palette: TerminalPalette,
     ) -> Result<Session> {
-        use nauterm_core::serial::{SerialConfig, SerialFlowControl, SerialParity};
+        use nauterm_core::serial::{SerialConfig, SerialParity};
         config.validate()?;
         let native = SerialConfig::new(
             config.baud,
@@ -246,14 +246,16 @@ impl Core {
                 _ => SerialParity::None,
             },
             config.stop_bits as u8,
-            match config.flow as u32 {
-                1 => SerialFlowControl::Software,
-                2 => SerialFlowControl::Hardware,
-                _ => SerialFlowControl::None,
-            },
+            config.flow,
         )?;
         let id = sessions(|manager| {
-            manager.create_serial(100, 30, terminal_options(palette), &config.path, native)
+            manager.create_serial(
+                100,
+                30,
+                terminal_options(palette),
+                &config.path,
+                native.with_encoding(config.encoding.label()),
+            )
         })?;
         ensure!(id != 0, "Could not create serial session");
         self.attach(

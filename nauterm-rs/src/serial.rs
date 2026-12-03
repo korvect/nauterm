@@ -2,7 +2,11 @@
 use anyhow::{Context, Result, ensure};
 use serde::{Deserialize, Serialize};
 
-pub mod dialog;
+use crate::host_session::Encoding;
+
+pub use nauterm_core::serial::SerialFlowControl as Flow;
+
+pub mod form;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Config {
@@ -12,6 +16,8 @@ pub struct Config {
     pub parity: Parity,
     pub stop_bits: u32,
     pub flow: Flow,
+    #[serde(default)]
+    pub encoding: Encoding,
 }
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -21,15 +27,6 @@ pub enum Parity {
     None = 0,
     Even = 1,
     Odd = 2,
-}
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-#[repr(u32)]
-pub enum Flow {
-    #[default]
-    None = 0,
-    Software = 1,
-    Hardware = 2,
 }
 #[derive(Clone, Debug, serde::Deserialize)]
 pub struct Port {
@@ -61,6 +58,7 @@ struct StoredFraming {
     parity: Parity,
     stop_bits: Option<u32>,
     flow_control: Flow,
+    encoding: Encoding,
 }
 
 impl Config {
@@ -84,6 +82,7 @@ impl Config {
             parity: framing.parity,
             stop_bits: framing.stop_bits.unwrap_or(1),
             flow: framing.flow_control,
+            encoding: framing.encoding,
         };
         config.validate()?;
         Ok(Some(config))
@@ -103,6 +102,7 @@ impl Config {
         options["parity"] = serde_json::json!(self.parity);
         options["stop_bits"] = self.stop_bits.into();
         options["flow_control"] = serde_json::json!(self.flow);
+        options["encoding"] = serde_json::json!(self.encoding);
     }
 
     pub fn validate(&self) -> Result<()> {
@@ -125,11 +125,7 @@ impl Config {
             Parity::Even => 'E',
             Parity::Odd => 'O',
         };
-        let flow = match self.flow {
-            Flow::None => "none",
-            Flow::Software => "software",
-            Flow::Hardware => "hardware",
-        };
+        let flow = self.flow.label();
         format!(
             "{} baud, {}{parity}{}, flow {flow}",
             self.baud, self.data_bits, self.stop_bits
@@ -151,12 +147,18 @@ mod tests {
         })).unwrap();
         let mut serial = Config::from_host(&host).unwrap().unwrap();
         assert_eq!(serial.parity, Parity::Even);
-        assert_eq!(serial.flow, Flow::Hardware);
+        assert_eq!(serial.flow, Flow::RtsCts);
         serial.baud = 115200;
         serial.apply_to_host(&mut host);
+        assert_eq!(host.config["serial"]["flow_control"], "rts_cts");
         assert_eq!(Config::from_host(&host).unwrap(), Some(serial));
         assert_eq!(host.config["serial"]["extra"], true);
         assert_eq!(host.config["icon"], "cisco");
+        host.config.get_mut("serial").unwrap()["flow_control"] = serde_json::json!("software");
+        let serial = Config::from_host(&host).unwrap().unwrap();
+        assert_eq!(serial.flow, Flow::XonXoff);
+        serial.apply_to_host(&mut host);
+        assert_eq!(host.config["serial"]["flow_control"], "xon_xoff");
     }
     #[test]
     fn serial_parameters_allow_manual_paths_and_custom_positive_baud() {
@@ -167,6 +169,7 @@ mod tests {
             parity: Parity::None,
             stop_bits: 1,
             flow: Flow::None,
+            encoding: Encoding::Utf8,
         };
         config.validate().unwrap();
         assert_eq!(config.summary(), "12345 baud, 8N1, flow none");
@@ -183,8 +186,8 @@ mod tests {
         assert!(config.validate().is_err());
         config.stop_bits = 2;
         config.parity = Parity::Even;
-        config.flow = Flow::Hardware;
+        config.flow = Flow::RtsCts;
         config.validate().unwrap();
-        assert_eq!(config.summary(), "115200 baud, 7E2, flow hardware");
+        assert_eq!(config.summary(), "115200 baud, 7E2, flow RTS/CTS");
     }
 }

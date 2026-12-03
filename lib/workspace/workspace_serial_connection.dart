@@ -318,90 +318,382 @@ class _WorkspaceTextButton extends StatelessWidget {
   }
 }
 
-class _SerialConnectionDialog extends StatefulWidget {
-  const _SerialConnectionDialog({this.allowSave = false});
+class _SerialConnectionPage extends StatefulWidget {
+  const _SerialConnectionPage({
+    super.key,
+    required this.allowSave,
+    required this.onConnect,
+    required this.onCloseRequested,
+  });
 
   final bool allowSave;
+  final ValueChanged<_SerialConnectionDraft> onConnect;
+  final VoidCallback onCloseRequested;
 
   @override
-  State<_SerialConnectionDialog> createState() =>
-      _SerialConnectionDialogState();
+  State<_SerialConnectionPage> createState() => _SerialConnectionPageState();
 }
 
-class _SerialConnectionDialogState extends State<_SerialConnectionDialog> {
-  late final _SerialConnectionFormController _serialForm;
+class _SerialConnectionPageState extends State<_SerialConnectionPage> {
+  late final _SerialConnectionFormController _form;
+  bool _advanced = false;
 
   @override
   void initState() {
     super.initState();
-    _serialForm = _SerialConnectionFormController();
-    _serialForm.refreshPorts();
+    _form = _SerialConnectionFormController(requirePortSelection: true);
+    unawaited(_form.refreshPorts());
   }
 
   @override
   void dispose() {
-    _serialForm.dispose();
+    _form.dispose();
     super.dispose();
   }
 
-  void _submit({bool saveAsHost = false}) {
-    final config = _serialForm.readConfig();
-    if (config == null) return;
-    Navigator.of(context)
-        .pop(_SerialConnectionDraft(config: config, saveAsHost: saveAsHost));
+  void _connect({bool saveAsHost = false}) {
+    final config = _form.readConfig();
+    if (config != null) {
+      widget.onConnect(
+        _SerialConnectionDraft(config: config, saveAsHost: saveAsHost),
+      );
+    }
   }
 
   @override
-  Widget build(BuildContext context) => _WorkspaceDialogFrame(
-    width: 560,
-    title: Text(
-      context.tr(
-        'workspace.serial.dialog.title',
-        fallback: 'Serial connection',
+  Widget build(BuildContext context) {
+    final title = context.tr('common.label.serial', fallback: 'Serial');
+    return _ConnectionPageViewport(
+      child: ListenableBuilder(
+        listenable: _form,
+        builder: (context, _) {
+          const size = _WorkspaceControlSize.large;
+          return _ConnectionPagePanel(
+            title: title,
+            subtitle: '',
+            leading: _BrandIcon(
+              icon: LucideIcons.usb,
+              color: const Color(0xff383e51),
+              name: title,
+            ),
+            progress: const _ConnectionProgress(
+              icons: [LucideIcons.settings, LucideIcons.squareTerminal],
+              reachedStep: 0,
+            ),
+            body: SingleChildScrollView(
+              key: const ValueKey('serial-connection-scrollable'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _SerialPortField(controller: _form, size: size),
+                  if (_form.loadingPorts ||
+                      _form.portListError != null ||
+                      _form.ports.isEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      _form.portListError ??
+                          context.tr(
+                            _form.loadingPorts
+                                ? 'workspace.serial.scanning'
+                                : 'workspace.serial.empty.description',
+                          ),
+                      style: _connectionBodyStyle.copyWith(
+                        color: _form.portListError == null
+                            ? _mutedText
+                            : const Color(0xffef4444),
+                        fontSize: NautermFontSizes.labelMedium,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 20),
+                  _SerialBaudRateField(controller: _form, size: size),
+                  const SizedBox(height: 20),
+                  _SerialAdvancedFields(
+                    controller: _form,
+                    size: size,
+                    expanded: _advanced,
+                    onToggle: () => setState(() => _advanced = !_advanced),
+                  ),
+                  if (_form.error case final error?) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      error,
+                      style: _connectionBodyStyle.copyWith(
+                        color: const Color(0xffef4444),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            footer: Row(
+              children: [
+                _ConnectionButton(
+                  label: context.tr('common.action.close', fallback: 'Close'),
+                  onPressed: widget.onCloseRequested,
+                ),
+                const Spacer(),
+                _ConnectionButton(
+                  label: context.tr(
+                    'common.action.connect',
+                    fallback: 'Connect',
+                  ),
+                  primary: true,
+                  shape: widget.allowSave
+                      ? const RoundedRectangleBorder(
+                          borderRadius: BorderRadius.horizontal(
+                            left: Radius.circular(8),
+                          ),
+                        )
+                      : null,
+                  onPressed: _form.canConnect ? _connect : null,
+                ),
+                if (widget.allowSave) ...[
+                  const SizedBox(width: 2),
+                  _AuthenticationContinueMenuButton(
+                    enabled: _form.canConnect,
+                    saveIsSelected: false,
+                    saveLabel: context.tr(
+                      'workspace.label.connectSave',
+                      fallback: 'Connect & Save',
+                    ),
+                    onSelected: (save) => _connect(saveAsHost: save),
+                  ),
+                ],
+              ],
+            ),
+          );
+        },
       ),
-    ),
-    content: _SerialConnectionFields(controller: _serialForm),
-    actions: [
-      _WorkspaceButton(
-        label: tr('common.action.cancel', fallback: 'Cancel'),
-        variant: _WorkspaceButtonVariant.text,
-        onPressed: () => Navigator.of(context).pop(),
+    );
+  }
+}
+
+class _SerialAdvancedFields extends StatelessWidget {
+  const _SerialAdvancedFields({
+    required this.controller,
+    required this.size,
+    required this.expanded,
+    required this.onToggle,
+  });
+
+  final _SerialConnectionFormController controller;
+  final _WorkspaceControlSize size;
+  final bool expanded;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 180);
+
+    return Material(
+      color: _card,
+      borderRadius: BorderRadius.circular(10),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            button: true,
+            expanded: expanded,
+            child: InkWell(
+              key: const ValueKey('serial-connection-advanced'),
+              onTap: onToggle,
+              hoverColor: expanded ? Colors.transparent : null,
+              highlightColor: expanded ? Colors.transparent : null,
+              splashFactory: expanded ? NoSplash.splashFactory : null,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        context.tr(
+                          'workspace.label.advanced',
+                          fallback: 'Advanced',
+                        ),
+                        style: _connectionBodyStyle.copyWith(
+                          fontWeight: NautermFontWeights.medium,
+                        ),
+                      ),
+                    ),
+                    AnimatedRotation(
+                      turns: expanded ? 0.25 : 0,
+                      duration: duration,
+                      curve: Curves.easeOutCubic,
+                      child: Icon(
+                        LucideIcons.chevronRight,
+                        size: 15,
+                        color: _text,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          ClipRect(
+            child: AnimatedAlign(
+              key: const ValueKey('serial-connection-advanced-body'),
+              duration: duration,
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              heightFactor: expanded ? 1 : 0,
+              child: ExcludeFocus(
+                excluding: !expanded,
+                child: ExcludeSemantics(
+                  excluding: !expanded,
+                  child: IgnorePointer(
+                    ignoring: !expanded,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(10, 2, 10, 10),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _WorkspaceSelect<String>(
+                            label: context.tr(
+                              'common.label.encoding',
+                              fallback: 'Encoding',
+                            ),
+                            value: _normalizeHostEncoding(controller.encoding),
+                            size: size,
+                            items: [
+                              for (final encoding in _hostEncodingOptions)
+                                DropdownMenuItem(
+                                  value: encoding,
+                                  child: Text(encoding),
+                                ),
+                            ],
+                            onChanged: (value) =>
+                                controller.updateOptions(encoding: value),
+                          ),
+                          const SizedBox(height: 12),
+                          _SerialOptionSegments(controller: controller),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
-      if (widget.allowSave)
-        _WorkspaceButton(
-          label: tr('workspace.label.connectSave', fallback: 'Connect & Save'),
-          onPressed: () => _submit(saveAsHost: true),
+    );
+  }
+}
+
+class _SerialOptionSegments extends StatelessWidget {
+  const _SerialOptionSegments({required this.controller});
+
+  final _SerialConnectionFormController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget segment<T>(
+      String label,
+      T value,
+      List<T> values,
+      Map<T, String> labels,
+      ValueChanged<T> onChanged,
+    ) => Column(
+      key: ValueKey('serial-option:$label'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: _connectionBodyStyle.copyWith(
+            fontSize: NautermFontSizes.labelMedium,
+          ),
         ),
-      _WorkspaceButton(
-        label: tr('common.action.connect', fallback: 'Connect'),
-        type: _WorkspaceButtonType.primary,
-        variant: _WorkspaceButtonVariant.solid,
-        onPressed: _submit,
-      ),
-    ],
-  );
+        const SizedBox(height: 4),
+        _WorkspaceSegmentedControl<T>(
+          value: value,
+          values: values,
+          labels: labels,
+          onChanged: onChanged,
+        ),
+      ],
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        segment(
+          context.tr('workspace.label.dataBits', fallback: 'Data Bits'),
+          controller.dataBits,
+          const [8, 7, 6, 5],
+          const {},
+          (value) => controller.updateOptions(dataBits: value),
+        ),
+        const SizedBox(height: 12),
+        segment(
+          context.tr('workspace.label.stopBits', fallback: 'Stop Bits'),
+          controller.stopBits,
+          const [1, 2],
+          const {},
+          (value) => controller.updateOptions(stopBits: value),
+        ),
+        const SizedBox(height: 12),
+        segment(
+          context.tr('workspace.label.flowControl', fallback: 'Flow Control'),
+          controller.flowControl,
+          SerialFlowControl.values,
+          {
+            for (final mode in SerialFlowControl.values)
+              mode: mode == SerialFlowControl.none
+                  ? tr('common.label.none', fallback: 'None')
+                  : mode.label,
+          },
+          (value) => controller.updateOptions(flowControl: value),
+        ),
+        const SizedBox(height: 12),
+        segment(
+          context.tr('common.label.parity', fallback: 'Parity'),
+          controller.parity,
+          const [SerialParity.none, SerialParity.odd, SerialParity.even],
+          {
+            SerialParity.none: tr('common.label.none', fallback: 'None'),
+            SerialParity.odd: tr('common.label.odd', fallback: 'Odd'),
+            SerialParity.even: tr('common.label.even', fallback: 'Even'),
+          },
+          (value) => controller.updateOptions(parity: value),
+        ),
+      ],
+    );
+  }
 }
 
 class _SerialConnectionFormController extends ChangeNotifier {
-  _SerialConnectionFormController({SerialConnectionConfig? initialConfig})
-    : portController = TextEditingController(
-        text: initialConfig?.serialPort ?? _defaultSerialPort(),
-      ),
-      baudController = TextEditingController(
-        text: '${initialConfig?.baudRate ?? 115200}',
-      ),
-      dataBits = initialConfig?.dataBits ?? 8,
-      parity = initialConfig?.parity ?? SerialParity.none,
-      stopBits = initialConfig?.stopBits ?? 1,
-      flowControl = initialConfig?.flowControl ?? SerialFlowControl.none,
-      _hasSavedPort = initialConfig != null {
+  _SerialConnectionFormController({
+    SerialConnectionConfig? initialConfig,
+    bool requirePortSelection = false,
+  }) : portController = TextEditingController(
+         text:
+             initialConfig?.serialPort ??
+             (requirePortSelection ? '' : _defaultSerialPort()),
+       ),
+       baudController = TextEditingController(
+         text: '${initialConfig?.baudRate ?? 115200}',
+       ),
+       dataBits = initialConfig?.dataBits ?? 8,
+       parity = initialConfig?.parity ?? SerialParity.none,
+       stopBits = initialConfig?.stopBits ?? 1,
+       flowControl = initialConfig?.flowControl ?? SerialFlowControl.none,
+       encoding = initialConfig?.encoding ?? defaultHostEncoding,
+       _selectDiscoveredPort = initialConfig == null && !requirePortSelection {
     portController.addListener(notifyListeners);
     baudController.addListener(notifyListeners);
   }
 
   final TextEditingController portController;
   final TextEditingController baudController;
-  final bool _hasSavedPort;
+  final bool _selectDiscoveredPort;
   List<SerialPortInfo> ports = const [];
   bool loadingPorts = false;
   String? portListError;
@@ -410,18 +702,31 @@ class _SerialConnectionFormController extends ChangeNotifier {
   SerialParity parity;
   int stopBits;
   SerialFlowControl flowControl;
+  String encoding;
   bool _disposed = false;
+
+  bool get canConnect {
+    final port = portController.text.trim();
+    final baud = int.tryParse(baudController.text.trim());
+    return port.isNotEmpty &&
+        !port.contains('\u0000') &&
+        baud != null &&
+        baud > 0 &&
+        baud <= 0xffffffff;
+  }
 
   void updateOptions({
     int? dataBits,
     SerialParity? parity,
     int? stopBits,
     SerialFlowControl? flowControl,
+    String? encoding,
   }) {
     this.dataBits = dataBits ?? this.dataBits;
     this.parity = parity ?? this.parity;
     this.stopBits = stopBits ?? this.stopBits;
     this.flowControl = flowControl ?? this.flowControl;
+    this.encoding = encoding ?? this.encoding;
     notifyListeners();
   }
 
@@ -438,7 +743,7 @@ class _SerialConnectionFormController extends ChangeNotifier {
       ports = detected;
       loadingPorts = false;
       final currentPort = portController.text.trim();
-      if (!_hasSavedPort &&
+      if (_selectDiscoveredPort &&
           detected.isNotEmpty &&
           (currentPort.isEmpty || currentPort == _defaultSerialPort())) {
         portController.text = detected.first.path;
@@ -462,7 +767,8 @@ class _SerialConnectionFormController extends ChangeNotifier {
             'data_bits': dataBits,
             'stop_bits': stopBits,
             'parity': parity.name,
-            'flow_control': flowControl.name,
+            'flow_control': flowControl.storageValue,
+            'encoding': encoding,
           },
         },
       );
@@ -491,10 +797,13 @@ class _SerialConnectionFormController extends ChangeNotifier {
 }
 
 class _SerialPortField extends StatelessWidget {
-  const _SerialPortField({required this.controller});
+  const _SerialPortField({
+    required this.controller,
+    this.size = _WorkspaceControlSize.large,
+  });
 
   final _SerialConnectionFormController controller;
-  static const _size = _WorkspaceControlSize.large;
+  final _WorkspaceControlSize size;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -506,7 +815,7 @@ class _SerialPortField extends StatelessWidget {
           child: _WorkspaceSelect<String>(
             label: tr('workspace.label.serialPort', fallback: 'Serial Port'),
             value: controller.portController.text.trim(),
-            size: _size,
+            size: size,
             editable: true,
             clearable: true,
             inputController: controller.portController,
@@ -525,9 +834,9 @@ class _SerialPortField extends StatelessWidget {
         SizedBox(width: 8),
         _WorkspaceButton(
           icon: Icons.refresh_rounded,
-          size: _size,
-          height: _size.inputHeight,
-          minWidth: _size.inputHeight,
+          size: size,
+          height: size.inputHeight,
+          minWidth: size.inputHeight,
           tooltip: tr(
             'workspace.label.refreshSerialDevices',
             fallback: 'Refresh serial devices',
@@ -539,15 +848,34 @@ class _SerialPortField extends StatelessWidget {
   );
 }
 
-class _SerialConnectionFields extends StatelessWidget {
-  const _SerialConnectionFields({
-    required this.controller,
-    this.includePort = true,
-    this.fieldGap = 12,
-  });
+class _SerialBaudRateField extends StatelessWidget {
+  const _SerialBaudRateField({required this.controller, required this.size});
 
   final _SerialConnectionFormController controller;
-  final bool includePort;
+  final _WorkspaceControlSize size;
+
+  @override
+  Widget build(BuildContext context) => _WorkspaceSelect<int>(
+    label: tr('workspace.label.baudRate', fallback: 'Baud Rate'),
+    value: int.tryParse(controller.baudController.text.trim()) ?? 0,
+    size: size,
+    editable: true,
+    clearable: true,
+    inputController: controller.baudController,
+    items: [
+      for (final rate in _commonSerialBaudRates)
+        DropdownMenuItem<int>(value: rate, child: Text('$rate')),
+    ],
+    onChanged: (value) {
+      if (value != null) controller.baudController.text = '$value';
+    },
+  );
+}
+
+class _SerialConnectionFields extends StatelessWidget {
+  const _SerialConnectionFields({required this.controller, this.fieldGap = 12});
+
+  final _SerialConnectionFormController controller;
   final double fieldGap;
   static const _size = _WorkspaceControlSize.large;
 
@@ -555,60 +883,10 @@ class _SerialConnectionFields extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: controller,
     builder: (context, _) {
-      final dataBits = _WorkspaceSelect<int>(
-        label: tr('workspace.label.dataBits', fallback: 'Data Bits'),
-        value: controller.dataBits,
-        size: _size,
-        items: [
-          for (final bits in [5, 6, 7, 8])
-            DropdownMenuItem<int>(value: bits, child: Text('$bits')),
-        ],
-        onChanged: (value) => controller.updateOptions(dataBits: value),
-      );
-      final stopBits = _WorkspaceSelect<int>(
-        label: tr('workspace.label.stopBits', fallback: 'Stop Bits'),
-        value: controller.stopBits,
-        size: _size,
-        items: [
-          for (final bits in [1, 2])
-            DropdownMenuItem<int>(value: bits, child: Text('$bits')),
-        ],
-        onChanged: (value) => controller.updateOptions(stopBits: value),
-      );
-      final parity = _WorkspaceSelect<SerialParity>(
-        label: tr('common.label.parity', fallback: 'Parity'),
-        value: controller.parity,
-        size: _size,
-        items: [
-          for (final value in SerialParity.values)
-            DropdownMenuItem<SerialParity>(
-              value: value,
-              child: Text(tr(_serialParityLabel(value))),
-            ),
-        ],
-        onChanged: (value) => controller.updateOptions(parity: value),
-      );
-      final flowControl = _WorkspaceSelect<SerialFlowControl>(
-        label: tr('workspace.label.flowControl', fallback: 'Flow Control'),
-        value: controller.flowControl,
-        size: _size,
-        items: [
-          for (final value in SerialFlowControl.values)
-            DropdownMenuItem<SerialFlowControl>(
-              value: value,
-              child: Text(tr(_serialFlowControlLabel(value))),
-            ),
-        ],
-        onChanged: (value) => controller.updateOptions(flowControl: value),
-      );
       return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (includePort) ...[
-            _SerialPortField(controller: controller),
-            SizedBox(height: fieldGap),
-          ],
           if (controller.loadingPorts ||
               controller.portListError != null ||
               controller.ports.isEmpty) ...[
@@ -628,37 +906,9 @@ class _SerialConnectionFields extends StatelessWidget {
             ),
             SizedBox(height: fieldGap),
           ],
-          _WorkspaceSelect<int>(
-            label: tr('workspace.label.baudRate', fallback: 'Baud Rate'),
-            value: int.tryParse(controller.baudController.text.trim()) ?? 0,
-            size: _size,
-            editable: true,
-            clearable: true,
-            inputController: controller.baudController,
-            items: [
-              for (final rate in _commonSerialBaudRates)
-                DropdownMenuItem<int>(value: rate, child: Text('$rate')),
-            ],
-            onChanged: (value) {
-              if (value != null) controller.baudController.text = '$value';
-            },
-          ),
+          _SerialBaudRateField(controller: controller, size: _size),
           SizedBox(height: fieldGap),
-          Row(
-            children: [
-              Expanded(child: dataBits),
-              SizedBox(width: 10),
-              Expanded(child: parity),
-            ],
-          ),
-          SizedBox(height: fieldGap),
-          Row(
-            children: [
-              Expanded(child: stopBits),
-              SizedBox(width: 10),
-              Expanded(child: flowControl),
-            ],
-          ),
+          _SerialOptionSegments(controller: controller),
           if (controller.error != null) ...[
             SizedBox(height: fieldGap),
             Text(
@@ -688,22 +938,6 @@ const List<int> _commonSerialBaudRates = [
   115200,
   230400,
 ];
-
-String _serialParityLabel(SerialParity parity) {
-  return switch (parity) {
-    SerialParity.none => 'None',
-    SerialParity.even => 'Even',
-    SerialParity.odd => 'Odd',
-  };
-}
-
-String _serialFlowControlLabel(SerialFlowControl flowControl) {
-  return switch (flowControl) {
-    SerialFlowControl.none => 'None',
-    SerialFlowControl.software => 'Software',
-    SerialFlowControl.hardware => 'Hardware',
-  };
-}
 
 String _defaultSerialPort() {
   if (io.Platform.isWindows) {

@@ -20,12 +20,16 @@ use std::thread::JoinHandle;
 #[cfg(unix)]
 use std::time::Duration;
 
-use serde::Serialize;
+use encoding_rs::{Encoding, UTF_8};
+use serde::{Deserialize, Serialize};
 
 #[cfg(unix)]
 use crate::output_queue::append_output;
 use crate::output_queue::{clear_output, drain_output_chunk};
 use crate::pty::WakeupCallback;
+#[cfg(unix)]
+use crate::terminal_encoding::decode_output;
+use crate::terminal_encoding::{encode_input, encoding_from_label};
 
 #[cfg(unix)]
 const SERIAL_READ_BUFFER_SIZE: usize = 16 * 1024;
@@ -39,11 +43,25 @@ pub enum SerialParity {
     Odd,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum SerialFlowControl {
+    #[default]
     None,
-    Software,
-    Hardware,
+    #[serde(alias = "software")]
+    XonXoff,
+    #[serde(alias = "hardware")]
+    RtsCts,
+}
+
+impl SerialFlowControl {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::XonXoff => "XON/XOFF",
+            Self::RtsCts => "RTS/CTS",
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -53,6 +71,7 @@ pub struct SerialConfig {
     pub parity: SerialParity,
     pub stop_bits: u8,
     pub flow_control: SerialFlowControl,
+    encoding: &'static Encoding,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -89,7 +108,13 @@ impl SerialConfig {
             parity,
             stop_bits,
             flow_control,
+            encoding: UTF_8,
         })
+    }
+
+    pub fn with_encoding(mut self, label: &str) -> Self {
+        self.encoding = encoding_from_label(label);
+        self
     }
 
     pub fn summary(&self) -> String {
@@ -98,11 +123,7 @@ impl SerialConfig {
             SerialParity::Even => "E",
             SerialParity::Odd => "O",
         };
-        let flow = match self.flow_control {
-            SerialFlowControl::None => "none",
-            SerialFlowControl::Software => "software",
-            SerialFlowControl::Hardware => "hardware",
-        };
+        let flow = self.flow_control.label();
         format!(
             "{} baud, {}{}{}, flow {}",
             self.baud_rate, self.data_bits, parity, self.stop_bits, flow
@@ -151,6 +172,7 @@ impl SerialTransport {
             output.clone(),
             error.clone(),
             wakeup.clone(),
+            config.encoding,
         )?;
 
         Ok(Self {
@@ -183,7 +205,10 @@ impl SerialTransport {
 
     pub fn queue_input(&mut self, bytes: &[u8]) -> bool {
         self.sender
-            .send(SerialCommand::Input(bytes.to_vec()))
+            .send(SerialCommand::Input(encode_input(
+                bytes,
+                self.config.encoding,
+            )))
             .is_ok()
     }
 
@@ -233,10 +258,13 @@ fn spawn_serial_worker(
     output: Arc<Mutex<Vec<u8>>>,
     error: Arc<Mutex<Option<String>>>,
     wakeup: Arc<Mutex<Option<WakeupCallback>>>,
+    encoding: &'static Encoding,
 ) -> io::Result<JoinHandle<()>> {
     thread::Builder::new()
         .name("nauterm-serial".to_owned())
-        .spawn(move || run_serial_worker(&mut file, receiver, exited, output, error, wakeup))
+        .spawn(move || {
+            run_serial_worker(&mut file, receiver, exited, output, error, wakeup, encoding)
+        })
 }
 
 #[cfg(unix)]
@@ -247,9 +275,11 @@ fn run_serial_worker(
     output: Arc<Mutex<Vec<u8>>>,
     error: Arc<Mutex<Option<String>>>,
     wakeup: Arc<Mutex<Option<WakeupCallback>>>,
+    encoding: &'static Encoding,
 ) {
     let mut pending_input = Vec::new();
     let mut buffer = [0; SERIAL_READ_BUFFER_SIZE];
+    let mut decoder = (encoding != UTF_8).then(|| encoding.new_decoder_without_bom_handling());
 
     loop {
         if !drain_serial_commands(&receiver, &mut pending_input) {
@@ -263,7 +293,15 @@ fn run_serial_worker(
         match file.read(&mut buffer) {
             Ok(0) => {}
             Ok(read) => {
-                if append_output(&output, &buffer[..read]) {
+                let bytes = &buffer[..read];
+                let decoded;
+                let bytes = if let Some(decoder) = &mut decoder {
+                    decoded = decode_output(decoder, bytes);
+                    decoded.as_slice()
+                } else {
+                    bytes
+                };
+                if !bytes.is_empty() && append_output(&output, bytes) {
                     notify_wakeup(&wakeup);
                 }
             }
@@ -457,12 +495,12 @@ fn apply_flow_control(
             termios.c_iflag &= !(libc::IXON | libc::IXOFF | libc::IXANY);
             clear_hardware_flow_control(termios);
         }
-        SerialFlowControl::Software => {
+        SerialFlowControl::XonXoff => {
             termios.c_iflag |= libc::IXON | libc::IXOFF;
             termios.c_iflag &= !libc::IXANY;
             clear_hardware_flow_control(termios);
         }
-        SerialFlowControl::Hardware => {
+        SerialFlowControl::RtsCts => {
             termios.c_iflag &= !(libc::IXON | libc::IXOFF | libc::IXANY);
             set_hardware_flow_control(termios)?;
         }

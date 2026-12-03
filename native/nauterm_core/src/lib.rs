@@ -22,6 +22,7 @@ pub mod shell_integration;
 mod sync;
 mod telnet;
 pub mod terminal;
+mod terminal_encoding;
 mod theme;
 
 pub mod port_forward;

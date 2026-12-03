@@ -633,9 +633,10 @@ class NativeTerminalDriver
     final bindings = _TerminalBindings.open();
     final terminalType = config.emulation.type.term.toNativeUtf8();
     final nativeSerialPort = serialConfig.serialPort.toNativeUtf8();
+    final nativeEncoding = serialConfig.encoding.toNativeUtf8();
     final int sessionId;
     try {
-      sessionId = bindings.createSerialSessionConfigured(
+      sessionId = bindings.createSerialSessionWithEncoding(
         columns,
         rows,
         config.emulatorBackend.nativeValue,
@@ -654,10 +655,12 @@ class NativeTerminalDriver
         _serialParityToNative(serialConfig.parity),
         serialConfig.stopBits,
         _serialFlowControlToNative(serialConfig.flowControl),
+        nativeEncoding,
       );
     } finally {
       malloc.free(terminalType);
       malloc.free(nativeSerialPort);
+      malloc.free(nativeEncoding);
     }
     if (sessionId == 0) {
       throw const FfiTerminalLoadException('Unable to create serial session.');
