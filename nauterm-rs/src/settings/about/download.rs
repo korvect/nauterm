@@ -4,6 +4,27 @@ use crate::{
     cancel::Cancel,
 };
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum PackageAction {
+    Open,
+    Install,
+}
+impl PackageAction {
+    async fn apply(self, ready: Arc<Verified>) -> anyhow::Result<()> {
+        #[cfg(target_os = "linux")]
+        if self == Self::Install {
+            return smol::unblock(move || ready.install()).await;
+        }
+        let path = smol::unblock(move || ready.retain_for_handoff()).await?;
+        crate::external_application::open_editor(&path, None)?
+            .recv()
+            .await
+            .map_err(|_| {
+                anyhow::anyhow!("The system did not confirm opening the update package.")
+            })?
+    }
+}
+
 pub(super) struct Download {
     id: String,
     pub ready: Option<Arc<Verified>>,
@@ -20,13 +41,21 @@ impl Drop for Download {
     }
 }
 impl Panel {
+    pub(super) fn package_installed(&self) -> bool {
+        self.package_action == Some(PackageAction::Install)
+    }
+
     pub(super) fn download_running(&self) -> bool {
         self.download
             .as_ref()
             .is_some_and(|download| download.running)
     }
     pub(super) fn download_update(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.checking || self.download_running() || self.opening_package {
+        if self.checking
+            || self.download_running()
+            || self.opening_package
+            || self.package_installed()
+        {
             return;
         }
         let Some(release) = &self.release else {
@@ -121,8 +150,8 @@ impl Panel {
         self.download_notice = None;
         cx.notify();
     }
-    fn open_verified_package(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.download_running() || self.opening_package {
+    fn apply_verified_package(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.download_running() || self.opening_package || self.package_installed() {
             return;
         }
         let Some(ready) = self
@@ -132,35 +161,51 @@ impl Panel {
         else {
             return;
         };
+        let action = if ready.can_install() {
+            PackageAction::Install
+        } else {
+            PackageAction::Open
+        };
         self.opening_package = true;
         self.error = None;
+        if action == PackageAction::Install {
+            self.download_notice = Some("settings.update.status.installing".into());
+        }
         self.open_task = Some(cx.spawn_in(window, async move |this, cx| {
-            let result = smol::unblock(move || ready.retain_for_handoff()).await;
-            let launched = match result {
-                Ok(path) => crate::external_application::open_editor(&path, None),
-                Err(error) => Err(error),
-            };
-            let outcome = match launched {
-                Ok(receiver) => receiver.recv().await.unwrap_or_else(|_| {
-                    Err(anyhow::anyhow!(
-                        "The system did not confirm opening the update package."
-                    ))
-                }),
-                Err(error) => Err(error),
-            };
+            let outcome = action.apply(ready).await;
             let _ = this.update_in(cx, |this, _, cx| {
                 this.opening_package = false;
                 this.open_task = None;
                 match outcome {
                     Ok(()) => {
-                        this.restart_available = true;
-                        this.download_notice =
-                            Some("settings.update.status.installerLaunched".into());
+                        this.package_action = Some(action);
+                        this.download_notice = Some(
+                            match action {
+                                PackageAction::Install => {
+                                    // The package manager replaced the running binary.
+                                    // Relaunch through the installed launcher.
+                                    cx.set_restart_path(
+                                        std::path::Path::new("/usr/bin")
+                                            .join(env!("CARGO_PKG_NAME")),
+                                    );
+                                    this.download = None;
+                                    "settings.update.status.installed"
+                                }
+                                PackageAction::Open => "settings.update.status.installerLaunched",
+                            }
+                            .into(),
+                        );
                     }
                     Err(error) => {
-                        this.error = Some(format!(
-                            "Could not open the verified update package: {error}"
-                        ))
+                        this.download_notice = None;
+                        this.error = Some(match action {
+                            PackageAction::Install => {
+                                format!("Could not install the update: {error}")
+                            }
+                            PackageAction::Open => {
+                                format!("Could not open the verified update package: {error}")
+                            }
+                        });
                     }
                 }
                 cx.notify();
@@ -170,20 +215,15 @@ impl Panel {
     }
     pub(super) fn download_view(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let p = Palette::settings(self.dark);
-        let Some(download) = self.download.as_ref() else {
-            return self.download_notice.clone().map(|notice| {
-                div()
-                    .text_size(px(12.))
-                    .text_color(p.muted)
-                    .child(crate::localization::message(cx, &notice))
-                    .into_any_element()
-            });
-        };
+        let download = self.download.as_ref();
         let mut body = div().flex().flex_col().gap(px(10.));
-        if !download.running && download.ready.is_none() && self.download_notice.is_none() {
+        if download.is_none_or(|download| !download.running && download.ready.is_none())
+            && self.download_notice.is_none()
+            && self.package_action.is_none()
+        {
             return None;
         }
-        if download.running {
+        if let Some(download) = download.filter(|download| download.running) {
             body = body.child(
                 div()
                     .flex()
@@ -224,7 +264,13 @@ impl Panel {
                 ),
             );
         }
-        if let Some(ready) = &download.ready {
+        if let Some(ready) = download.and_then(|download| download.ready.as_ref()) {
+            let label = match (ready.can_install(), self.opening_package) {
+                (true, false) => "settings.update.action.install",
+                (true, true) => "settings.update.action.installing",
+                (false, false) => "settings.update.action.openVerifiedPackage",
+                (false, true) => "common.status.opening",
+            };
             body = body
                 .child(div().text_size(px(12.)).text_color(p.muted).child(format!(
                     "Nauterm RS {} · {}",
@@ -236,14 +282,10 @@ impl Panel {
                         Button::new("open-verified-update")
                             .outline()
                             .icon(IconName::PackageOpen)
-                            .label(if self.opening_package {
-                                "common.status.opening"
-                            } else {
-                                "settings.update.action.openVerifiedPackage"
-                            })
+                            .label(label)
                             .disabled(self.opening_package)
                             .on_click(cx.listener(|this, _, window, cx| {
-                                this.open_verified_package(window, cx)
+                                this.apply_verified_package(window, cx)
                             })),
                     ),
                 );
@@ -274,7 +316,7 @@ impl Panel {
                     .child(crate::localization::message(cx, notice)),
             );
         }
-        if self.restart_available {
+        if self.package_action.is_some() {
             body = body.child(
                 div().flex().justify_end().child(
                     Button::new("restart-nauterm-after-update")

@@ -437,7 +437,81 @@ pub struct Verified {
     digest: [u8; 32],
     pub version: String,
 }
+enum LinuxPackage {
+    Deb,
+    Rpm,
+}
 impl Verified {
+    fn linux_package(&self) -> Option<LinuxPackage> {
+        if !cfg!(target_os = "linux") {
+            return None;
+        }
+        match self.path.extension()?.to_str()? {
+            "deb" => Some(LinuxPackage::Deb),
+            "rpm" => Some(LinuxPackage::Rpm),
+            _ => None,
+        }
+    }
+
+    pub fn can_install(&self) -> bool {
+        self.linux_package().is_some()
+    }
+
+    #[cfg(target_os = "linux")]
+    pub fn install(&self) -> Result<()> {
+        use std::process::Command;
+
+        let package = self
+            .linux_package()
+            .context("This update package does not support direct installation.")?;
+        self.revalidate()?;
+        let (metadata, manager, operation) = match package {
+            LinuxPackage::Deb => (
+                Command::new("/usr/bin/dpkg-deb")
+                    .arg("--field")
+                    .arg(&self.path)
+                    .arg("Package")
+                    .output(),
+                "/usr/bin/dpkg",
+                "--install",
+            ),
+            LinuxPackage::Rpm => (
+                Command::new("/usr/bin/rpm")
+                    .args(["--query", "--queryformat", "%{NAME}", "--package"])
+                    .arg(&self.path)
+                    .output(),
+                "/usr/bin/rpm",
+                "--upgrade",
+            ),
+        };
+        let metadata = metadata.context("Could not read the update package metadata.")?;
+        ensure!(
+            metadata.status.success()
+                && String::from_utf8_lossy(&metadata.stdout).trim() == env!("CARGO_PKG_NAME"),
+            "The downloaded package is not a Nauterm RS package."
+        );
+        let result = Command::new("/usr/bin/pkexec")
+            .args([manager, operation])
+            .arg(&self.path)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .context("Could not start the system package installer (pkexec).")?;
+        if result.status.code() == Some(126) {
+            anyhow::bail!("Update installation was cancelled.");
+        }
+        ensure!(
+            result.status.success(),
+            "The package installer failed ({}). {}",
+            result.status,
+            String::from_utf8_lossy(&result.stderr)
+                .lines()
+                .rev()
+                .find(|line| !line.trim().is_empty())
+                .unwrap_or_default()
+        );
+        Ok(())
+    }
+
     pub fn retained(&self) -> bool {
         self.directory.lock().unwrap().is_none()
     }

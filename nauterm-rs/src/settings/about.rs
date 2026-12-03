@@ -30,7 +30,7 @@ pub(super) struct Panel {
     download: Option<download::Download>,
     download_notice: Option<String>,
     opening_package: bool,
-    restart_available: bool,
+    package_action: Option<download::PackageAction>,
     open_task: Option<Task<()>>,
     focus: FocusHandle,
     source_focus: FocusHandle,
@@ -85,7 +85,7 @@ impl Panel {
             download: None,
             download_notice: None,
             opening_package: false,
-            restart_available: false,
+            package_action: None,
             open_task: None,
             focus: cx.focus_handle(),
             source_focus: cx.focus_handle(),
@@ -108,7 +108,11 @@ impl Panel {
         }
     }
     fn check_updates(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.checking || self.download_running() || self.opening_package {
+        if self.checking
+            || self.download_running()
+            || self.opening_package
+            || self.package_installed()
+        {
             return;
         }
         if cfg!(target_os = "macos") {
@@ -316,6 +320,7 @@ impl Panel {
                         .on_click(move |_, _, cx| cx.open_url(&release_url)),
                 );
                 if release.newer
+                    && !self.package_installed()
                     && let Some(asset) = &release.asset
                 {
                     let url = asset.url.clone();
@@ -376,6 +381,7 @@ impl Panel {
                             self.checking
                                 || self.download_running()
                                 || self.opening_package
+                                || self.package_installed()
                                 || self.repository.is_err(),
                         )
                         .on_click(
