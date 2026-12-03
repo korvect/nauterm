@@ -268,13 +268,13 @@ fn link_ghostty_windows(lib_dir: &Path, cargo_out_dir: &Path) {
 }
 
 fn stage_windows_runtime_dll(dll: &Path, cargo_out_dir: &Path) {
-    // OUT_DIR is <cargo-target>/<profile>/build/<package-hash>/out. Cargo test
-    // executes binaries from <profile>/deps, while Flutter and the packaging
-    // scripts load nauterm_core from <profile>. Put the dependency in both
-    // locations so every build mode uses Windows' normal adjacent-DLL lookup.
+    // Cargo 1.100 introduced an extra package directory under build/. Find the
+    // profile by its build directory so the standalone binaries still have an
+    // adjacent DLL. Cargo adds OUT_DIR link-search paths to PATH for its child
+    // processes, including test executables in either build directory layout.
     let profile_dir = cargo_out_dir
-        .parent()
-        .and_then(Path::parent)
+        .ancestors()
+        .find(|path| path.ends_with("build"))
         .and_then(Path::parent)
         .unwrap_or_else(|| {
             panic!(
@@ -282,13 +282,7 @@ fn stage_windows_runtime_dll(dll: &Path, cargo_out_dir: &Path) {
                 cargo_out_dir.display()
             )
         });
-    for destination_dir in [profile_dir.to_path_buf(), profile_dir.join("deps")] {
-        std::fs::create_dir_all(&destination_dir).unwrap_or_else(|error| {
-            panic!(
-                "failed to create Ghostty runtime directory {}: {error}",
-                destination_dir.display()
-            )
-        });
+    for destination_dir in [cargo_out_dir, profile_dir] {
         let destination = destination_dir.join("ghostty-vt.dll");
         // Windows locks a loaded DLL against replacement. A running debug
         // client must not prevent `cargo test` or Clippy from staging the
@@ -308,6 +302,7 @@ fn stage_windows_runtime_dll(dll: &Path, cargo_out_dir: &Path) {
             )
         });
     }
+    println!("cargo:rustc-link-search=native={}", cargo_out_dir.display());
 }
 
 fn replace_windows_runtime(source: &Path, destination: &Path) -> std::io::Result<()> {
