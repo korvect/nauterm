@@ -86,6 +86,9 @@ impl Nauterm {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.storage_loading || self.local_data_key_unavailable {
+            return;
+        }
         self.refresh_theme_catalog(cx);
         if let Some(settings) = &self.settings_window
             && settings

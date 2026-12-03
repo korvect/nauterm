@@ -111,7 +111,15 @@ enum Request<'a> {
     DeleteIdentity { id: i64 },
 }
 
-type Work = Box<dyn FnOnce(&mut std::result::Result<Database, String>) + Send>;
+type Work = Box<dyn FnOnce(&mut Result<Database>) + Send>;
+
+fn database_open_error(error: &anyhow::Error) -> anyhow::Error {
+    if let Some(key_error) = nauterm_core::DatabaseKeyUnavailable::find(error.as_ref()) {
+        anyhow::Error::new(key_error.clone())
+    } else {
+        anyhow::anyhow!("{error:#}")
+    }
+}
 
 #[derive(Clone)]
 pub struct Vault {
@@ -174,8 +182,7 @@ impl Vault {
                         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))?;
                     }
                     Ok::<_, anyhow::Error>(database)
-                })()
-                .map_err(|error| error.to_string());
+                })();
                 while let Ok(work) = receiver.recv_blocking() {
                     work(&mut database);
                 }
@@ -202,7 +209,7 @@ impl Vault {
             .send(Box::new(move |database| {
                 let result = match database {
                     Ok(database) => work(database),
-                    Err(error) => Err(anyhow::anyhow!(error.clone())),
+                    Err(error) => Err(database_open_error(error)),
                 };
                 let _ = sender.try_send(result);
             }))
@@ -223,7 +230,7 @@ impl Vault {
             .send_blocking(Box::new(move |database| {
                 let result = match database {
                     Ok(database) => work(database),
-                    Err(error) => Err(anyhow::anyhow!(error.clone())),
+                    Err(error) => Err(database_open_error(error)),
                 };
                 let _ = sender.try_send(result);
             }))
@@ -536,7 +543,7 @@ mod tests {
         let finished = Arc::new(AtomicBool::new(false));
         let worker_finished = finished.clone();
         let thread = std::thread::spawn(move || {
-            let mut database = Err("No database needed for lifetime test".into());
+            let mut database = Err(anyhow::anyhow!("No database needed for lifetime test"));
             while let Ok(work) = receiver.recv_blocking() {
                 work(&mut database);
             }

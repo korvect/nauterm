@@ -303,6 +303,48 @@ Future<void> quitNautermApplication({int exitCode = 0}) async {
   io.exit(exitCode);
 }
 
+Future<void> scheduleNautermRelaunch() async {
+  final executable = io.Platform.isLinux
+      ? io.Platform.environment['APPIMAGE'] ?? io.Platform.resolvedExecutable
+      : io.Platform.resolvedExecutable;
+  if (!io.Platform.isWindows) {
+    await launchUnixExecutableAfterQuit(executable);
+    return;
+  }
+
+  final windowsDirectory =
+      io.Platform.environment['SystemRoot'] ?? r'C:\Windows';
+  await io.Process.start(
+    '$windowsDirectory\\System32\\WindowsPowerShell\\v1.0\\powershell.exe',
+    [
+      '-NoProfile',
+      '-NonInteractive',
+      '-WindowStyle',
+      'Hidden',
+      '-Command',
+      'Wait-Process -Id ${io.pid} -ErrorAction SilentlyContinue; '
+          r'Start-Process -FilePath $env:NAUTERM_RESTART_EXECUTABLE',
+    ],
+    environment: {'NAUTERM_RESTART_EXECUTABLE': executable},
+    mode: io.ProcessStartMode.detached,
+  );
+}
+
+Future<void> quitFromLocalDataKeyDialog() async {
+  if (io.Platform.isMacOS) {
+    try {
+      await _appMenuChannel.invokeMethod<void>('terminateApplication');
+      return;
+    } on MissingPluginException {
+      // Older macOS runners can still perform shutdown through the root.
+    }
+  }
+  if (await (_rootController?.requestQuit() ?? Future.value(true))) {
+    await quitNautermApplication();
+    io.exit(0);
+  }
+}
+
 Future<bool> restartNautermApplication({
   bool launchInstalledExecutable = true,
 }) async {
@@ -313,7 +355,7 @@ Future<bool> restartNautermApplication({
   }
   if (launchInstalledExecutable) {
     if (io.Platform.isLinux) {
-      await launchLinuxExecutableAfterQuit(io.Platform.resolvedExecutable);
+      await launchUnixExecutableAfterQuit(io.Platform.resolvedExecutable);
     } else {
       await io.Process.start(
         io.Platform.resolvedExecutable,

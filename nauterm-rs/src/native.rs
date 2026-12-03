@@ -137,7 +137,6 @@ impl Core {
             "Database path must be explicit and absolute"
         );
         let inner = nauterm_core::NautermDatabase::open(path)
-            .map_err(|error| anyhow::anyhow!(error.to_string()))
             .context("Cannot open the encrypted Nauterm RS database")?;
         Ok(Database { inner })
     }

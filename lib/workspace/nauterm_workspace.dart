@@ -160,6 +160,10 @@ class NautermWorkspaceController extends ChangeNotifier {
       ) ||
       _workspaceKeyExportsInProgress.isNotEmpty;
   Future<void> get initialDataReady => _initialDataReady.future;
+  bool get canOpenSettings =>
+      _state?._dataStore != null || _initialDataReady.isCompleted;
+  bool get isLocalDataKeyUnavailable =>
+      _state?._localDataKeyUnavailable ?? false;
   Set<String> get selectedWorkspaceItemIds =>
       _state?._selectedWorkspaceItemIds ?? const <String>{};
 
@@ -420,6 +424,7 @@ class NautermWorkspace extends ConsumerStatefulWidget {
 class _NautermWorkspaceState extends ConsumerState<NautermWorkspace>
     with WidgetsBindingObserver {
   final Completer<void> _workspaceDataReady = Completer<void>();
+  bool _localDataKeyUnavailable = false;
   late final Object _workspaceModelKey;
   late final _NautermWorkspaceModel _workspaceModel;
   late final AiConversationRepository _aiConversationRepository;
@@ -934,6 +939,7 @@ class _NautermWorkspaceState extends ConsumerState<NautermWorkspace>
   }
 
   bool _handleGlobalWorkspaceKeyEvent(KeyEvent event) {
+    if (_localDataKeyUnavailable) return false;
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return false;
     }
@@ -1025,6 +1031,22 @@ class _NautermWorkspaceState extends ConsumerState<NautermWorkspace>
     try {
       if (mounted) {
         await _loadWorkspaceData();
+        if (mounted && !_isClosing && _localDataKeyUnavailable) {
+          await _showWorkspaceDialog<void>(
+            barrierDismissible: false,
+            builder: (_) => _WorkspaceLocalDataKeyDialog(
+              onRetry: io.Platform.isMacOS
+                  ? () async {
+                      await _loadWorkspaceData(initializeRestoration: false);
+                      return !_localDataKeyUnavailable;
+                    }
+                  : null,
+            ),
+          );
+          if (mounted && !_isClosing && _dataStore != null) {
+            await _finishWorkspaceRestoreInitialization();
+          }
+        }
       }
     } finally {
       if (!_workspaceDataReady.isCompleted) {

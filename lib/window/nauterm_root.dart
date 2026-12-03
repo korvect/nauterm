@@ -138,7 +138,8 @@ class _NautermRootState extends State<NautermRoot>
 
   @override
   Future<void> closeMainWindow() async {
-    if (_isClosingMainWindow) {
+    if (_isClosingMainWindow ||
+        _workspaceController.isLocalDataKeyUnavailable) {
       return;
     }
 
@@ -209,6 +210,7 @@ class _NautermRootState extends State<NautermRoot>
 
   @override
   void showSettingsWindow() {
+    if (!_workspaceController.canOpenSettings) return;
     markSettingsWindowRequested(true);
 
     if (_isSettingsWindowMounted || _settingsWindowController != null) {
@@ -279,6 +281,7 @@ class _NautermRootState extends State<NautermRoot>
 
   @override
   Future<void> openQuickConnect() async {
+    if (_workspaceController.isLocalDataKeyUnavailable) return;
     showMainWindow();
     await WidgetsBinding.instance.endOfFrame;
     await _workspaceController.openQuickConnect();

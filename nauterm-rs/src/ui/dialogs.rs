@@ -33,6 +33,86 @@ impl Nauterm {
                     .into_any_element(),
             );
         }
+        if self.local_data_key_unavailable {
+            let title = "workspace.localDataKey.title";
+            let can_retry = cfg!(target_os = "macos");
+            let danger = if self.data.dark {
+                rgb(0xff8b8b)
+            } else {
+                rgb(0xb91c1c)
+            };
+            let header = div()
+                .flex()
+                .items_center()
+                .gap(px(8.))
+                .text_color(danger)
+                .font_weight(FontWeights::SEMIBOLD)
+                .child(
+                    crate::assets::icon(IconName::CircleAlert)
+                        .size(px(18.))
+                        .flex_shrink_0(),
+                )
+                .child(text(cx, title));
+            let description = if can_retry {
+                "workspace.localDataKey.keychainDescription"
+            } else {
+                "workspace.localDataKey.description"
+            };
+            return Some(
+                crate::components::Dialog::new("local-data-key-unavailable", title)
+                    .dismissible(false)
+                    .return_focus(&self.focus)
+                    .content(
+                        DialogFrame::with_header("local-data-key-unavailable-frame", header)
+                            .colors(DialogColors {
+                                header: crate::components::motion::mix(
+                                    colors.surface,
+                                    danger,
+                                    0.09,
+                                ),
+                                border: crate::components::motion::mix(
+                                    colors.surface,
+                                    danger,
+                                    0.24,
+                                ),
+                                ..colors
+                            })
+                            .content(text(cx, description))
+                            .action(
+                                Button::new("local-data-key-quit")
+                                    .label("common.action.quit")
+                                    .disabled(self.storage_loading)
+                                    .on_click(cx.listener(|this, _, window, cx| {
+                                        this.begin_exit(CloseTarget::Quit, window, cx);
+                                    })),
+                            )
+                            .action(
+                                Button::new("local-data-key-restart")
+                                    .when(!can_retry, Button::primary)
+                                    .label("common.action.restart")
+                                    .disabled(self.storage_loading)
+                                    .on_click(cx.listener(|this, _, window, cx| {
+                                        this.begin_exit(CloseTarget::Restart, window, cx);
+                                    })),
+                            )
+                            .when(can_retry, |frame| {
+                                frame.action(
+                                    Button::new("local-data-key-retry")
+                                        .primary()
+                                        .label("common.action.retry")
+                                        .loading(self.storage_loading)
+                                        .disabled(self.storage_loading)
+                                        .on_click(cx.listener(|this, _, window, cx| {
+                                            if !this.storage_loading && this.exiting.is_none() {
+                                                this.load_startup_data(window, cx);
+                                            }
+                                        })),
+                                )
+                            }),
+                    )
+                    .into_any_element(),
+            );
+        }
         if let Some(target) = self.close_pending {
             let title = self.close_title(target, cx);
             return Some(

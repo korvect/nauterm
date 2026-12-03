@@ -10,12 +10,7 @@ impl Nauterm {
         !self.storage_loading && self.storage_error.is_none()
     }
 
-    pub(super) fn load_initial_resources(
-        &mut self,
-        previous: Option<Checkpoint>,
-        window: &Window,
-        cx: &mut Context<Self>,
-    ) {
+    pub(super) fn load_initial_resources(&mut self, window: &Window, cx: &mut Context<Self>) {
         let owner = cx.weak_entity();
         window.on_next_frame(move |window, cx| {
             let _ = owner.update(cx, |this, cx| {
@@ -46,71 +41,77 @@ impl Nauterm {
                     })
                     .detach();
                 }
-                this.startup_task = Some(cx.spawn_in(window, async move |owner, cx| {
-                    cx.background_executor().timer(PRESENTATION_DELAY).await;
-                    let Ok(Some(store)) = owner.update(cx, |this, _| {
-                        this.exiting.is_none().then(|| this.store.clone())
-                    }) else {
-                        return;
-                    };
-                    let loaded = store.load().await;
-                    let _ = owner.update_in(cx, |this, window, cx| {
-                        if this.exiting.is_some() {
-                            return;
-                        }
-                        this.storage_loading = false;
-                        match loaded {
-                            Ok(mut data) => {
-                                let selected = this.data.selected_workspace;
-                                if data
-                                    .workspaces
-                                    .iter()
-                                    .any(|workspace| workspace.id == selected)
-                                {
-                                    data.selected_workspace = selected;
-                                }
-                                data.dark = data.app_theme().dark(window.appearance());
-                                crate::tags::materialize(&mut data);
-                                crate::native::configure_terminal_defaults(
-                                    &data.terminal,
-                                    &data.terminal_preferences,
-                                );
-                                cx.set_global(data.host_icons);
-                                this.data = data;
-                                this.storage_error = None;
-                                this.sync_app_theme(window, cx);
-                                if this.data.hosts.iter().any(|host| host.credential.is_some()) {
-                                    this.ensure_keychain(cx);
-                                }
-                                if this.data.hosts.iter().any(|host| host.proxy_id.is_some())
-                                    || this
-                                        .data
-                                        .groups
-                                        .iter()
-                                        .any(|group| group.proxy_id.is_some())
-                                {
-                                    this.ensure_proxies(cx);
-                                }
-                                if let Some(view) = &this.keychain {
-                                    view.update(cx, |view, cx| {
-                                        view.set_resources(this.data.clone(), cx)
-                                    });
-                                }
-                                this.initialize_recovery(previous, window, cx);
-                                this.flush_connection_links(window, cx);
-                                if this.page == Page::Snippets {
-                                    this.load_snippets(cx);
-                                }
-                                this.schedule_secure_preload(window, cx);
-                                crate::analytics::start(&this.store, cx);
-                            }
-                            Err(error) => this.storage_error = Some(error.to_string()),
-                        }
-                        cx.notify();
-                    });
-                }));
+                this.load_startup_data(window, cx);
             });
         });
+    }
+
+    pub(super) fn load_startup_data(&mut self, window: &Window, cx: &mut Context<Self>) {
+        self.storage_loading = true;
+        let store = self.store.clone();
+        self.startup_task = Some(cx.spawn_in(window, async move |owner, cx| {
+            cx.background_executor().timer(PRESENTATION_DELAY).await;
+            let loaded = store.load().await;
+            let _ = owner.update_in(cx, |this, window, cx| {
+                if this.exiting.is_some() {
+                    return;
+                }
+                this.storage_loading = false;
+                this.local_data_key_unavailable = false;
+                match loaded {
+                    Ok(mut data) => {
+                        let selected = this.data.selected_workspace;
+                        if data
+                            .workspaces
+                            .iter()
+                            .any(|workspace| workspace.id == selected)
+                        {
+                            data.selected_workspace = selected;
+                        }
+                        data.dark = data.app_theme().dark(window.appearance());
+                        crate::tags::materialize(&mut data);
+                        crate::native::configure_terminal_defaults(
+                            &data.terminal,
+                            &data.terminal_preferences,
+                        );
+                        cx.set_global(data.host_icons);
+                        this.data = data;
+                        this.storage_error = None;
+                        this.sync_app_theme(window, cx);
+                        if this.data.hosts.iter().any(|host| host.credential.is_some()) {
+                            this.ensure_keychain(cx);
+                        }
+                        if this.data.hosts.iter().any(|host| host.proxy_id.is_some())
+                            || this
+                                .data
+                                .groups
+                                .iter()
+                                .any(|group| group.proxy_id.is_some())
+                        {
+                            this.ensure_proxies(cx);
+                        }
+                        if let Some(view) = &this.keychain {
+                            view.update(cx, |view, cx| view.set_resources(this.data.clone(), cx));
+                        }
+                        let previous = this.startup_recovery.take();
+                        this.initialize_recovery(previous, window, cx);
+                        this.flush_connection_links(window, cx);
+                        if this.page == Page::Snippets {
+                            this.load_snippets(cx);
+                        }
+                        this.schedule_secure_preload(window, cx);
+                        crate::analytics::start(&this.store, cx);
+                    }
+                    Err(error) => {
+                        this.local_data_key_unavailable =
+                            nauterm_core::DatabaseKeyUnavailable::find(error.as_ref()).is_some();
+                        this.storage_error = Some(error.to_string());
+                    }
+                }
+                cx.notify();
+            });
+        }));
+        cx.notify();
     }
 }
 

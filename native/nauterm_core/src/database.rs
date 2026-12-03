@@ -1141,7 +1141,74 @@ enum DatabaseRequest {
 }
 
 fn crypto_sql_error(error: crate::crypto::CryptoError) -> rusqlite::Error {
+    if error.local_key_unavailable() {
+        return database_key_error(error);
+    }
     rusqlite::Error::ToSqlConversionFailure(Box::new(error))
+}
+
+#[derive(Clone, Debug)]
+pub struct DatabaseKeyUnavailable(String);
+
+impl DatabaseKeyUnavailable {
+    pub fn find<'a>(mut error: &'a (dyn std::error::Error + 'static)) -> Option<&'a Self> {
+        loop {
+            if let Some(error) = error.downcast_ref::<Self>() {
+                return Some(error);
+            }
+            error = error.source()?;
+        }
+    }
+}
+
+impl std::fmt::Display for DatabaseKeyUnavailable {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for DatabaseKeyUnavailable {}
+
+fn database_key_error(error: crate::crypto::CryptoError) -> rusqlite::Error {
+    rusqlite::Error::ToSqlConversionFailure(Box::new(DatabaseKeyUnavailable(error.to_string())))
+}
+
+fn may_create_database_key(path: &Path) -> std::io::Result<bool> {
+    fn has_contents(path: &Path) -> std::io::Result<bool> {
+        match fs::metadata(path) {
+            Ok(metadata) => Ok(metadata.len() > 0),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
+            Err(error) => Err(error),
+        }
+    }
+
+    let mut wal = path.as_os_str().to_owned();
+    wal.push("-wal");
+    if has_contents(path)? || has_contents(Path::new(&wal))? {
+        return Ok(false);
+    }
+    let captures = path
+        .parent()
+        .unwrap_or(Path::new(""))
+        .join(crate::paths::CAPTURES_DIRECTORY_NAME);
+    let entries = match fs::read_dir(captures) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(true),
+        Err(error) => return Err(error),
+    };
+    for entry in entries {
+        let entry = entry?;
+        if entry
+            .file_name()
+            .to_str()
+            .and_then(crate::recording_lease::recording_id_for_file)
+            .is_some()
+            && entry.file_type()?.is_file()
+        {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 fn default_sync_history_limit() -> usize {
@@ -1188,8 +1255,13 @@ impl NautermDatabase {
                 .map_err(|_| rusqlite::Error::InvalidPath(parent.to_path_buf()))?;
         }
 
+        // Recordings use the same key, even if the database itself is missing.
+        let allow_key_creation = may_create_database_key(path)
+            .map_err(|_| rusqlite::Error::InvalidPath(path.to_path_buf()))?;
+        let key =
+            crate::crypto::load_database_key(allow_key_creation).map_err(database_key_error)?;
         let mut connection = Connection::open(path)?;
-        Self::key_database(&connection)?;
+        Self::key_database(&connection, key.as_slice())?;
         Self::configure(&connection)?;
         Self::ensure_schema(&mut connection)?;
         #[cfg(not(windows))]
@@ -1210,8 +1282,7 @@ impl NautermDatabase {
         })
     }
 
-    fn key_database(connection: &Connection) -> rusqlite::Result<()> {
-        let key = crate::crypto::load_or_create_database_key().map_err(crypto_sql_error)?;
+    fn key_database(connection: &Connection, key: &[u8]) -> rusqlite::Result<()> {
         let mut hex = zeroize::Zeroizing::new(String::with_capacity(key.len() * 2));
         for byte in key.iter() {
             write!(&mut *hex, "{byte:02x}").map_err(|_| rusqlite::Error::InvalidQuery)?;
@@ -1239,8 +1310,9 @@ impl NautermDatabase {
     fn backup_connection_to(connection: &Connection, path: &Path) -> rusqlite::Result<()> {
         let staging_path = path.with_extension("sqlite.part");
         let result = (|| {
+            let key = crate::crypto::load_database_key(false).map_err(database_key_error)?;
             let mut destination = Connection::open(&staging_path)?;
-            Self::key_database(&destination)?;
+            Self::key_database(&destination, key.as_slice())?;
             {
                 let backup = rusqlite::backup::Backup::new(connection, &mut destination)?;
                 backup.run_to_completion(32, Duration::from_millis(10), None)?;
@@ -3088,6 +3160,34 @@ fn terminal_log_event_from_row(row: &Row<'_>) -> rusqlite::Result<TerminalLogEve
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn generates_database_keys_only_for_new_local_data() {
+        let directory = tempfile::tempdir().unwrap();
+        let database = directory.path().join("nauterm.sqlite");
+        assert!(may_create_database_key(&database).unwrap());
+        fs::write(&database, []).unwrap();
+        assert!(may_create_database_key(&database).unwrap());
+
+        let wal = directory.path().join("nauterm.sqlite-wal");
+        fs::write(&wal, [1]).unwrap();
+        assert!(!may_create_database_key(&database).unwrap());
+        fs::remove_file(wal).unwrap();
+        fs::write(&database, [1]).unwrap();
+        assert!(!may_create_database_key(&database).unwrap());
+        fs::remove_file(&database).unwrap();
+
+        let captures = directory.path().join(crate::paths::CAPTURES_DIRECTORY_NAME);
+        fs::create_dir(&captures).unwrap();
+        fs::write(captures.join("notes.txt"), [1]).unwrap();
+        assert!(may_create_database_key(&database).unwrap());
+        fs::write(
+            captures.join("01979f62-8548-7000-8000-000000000003.ntrcap"),
+            [1],
+        )
+        .unwrap();
+        assert!(!may_create_database_key(&database).unwrap());
+    }
 
     fn table_exists(connection: &Connection, table: &str) -> rusqlite::Result<bool> {
         connection.query_row(

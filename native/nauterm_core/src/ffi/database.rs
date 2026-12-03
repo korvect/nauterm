@@ -53,13 +53,34 @@ pub extern "C" fn nauterm_database_open_default() -> *mut NautermDatabase {
 /// released with `nauterm_database_destroy`.
 #[no_mangle]
 pub unsafe extern "C" fn nauterm_database_open_path(path: *const c_char) -> *mut NautermDatabase {
+    unsafe { nauterm_database_open_path_with_key_status(path, ptr::null_mut()) }
+}
+
+/// # Safety
+///
+/// `path` must be a valid UTF-8 C string. `key_unavailable` must be null or
+/// writable for one bool. Release the handle with `nauterm_database_destroy`.
+#[no_mangle]
+pub unsafe extern "C" fn nauterm_database_open_path_with_key_status(
+    path: *const c_char,
+    key_unavailable: *mut bool,
+) -> *mut NautermDatabase {
     guard(ptr::null_mut(), || {
+        let mut key_unavailable = unsafe { key_unavailable.as_mut() };
+        if let Some(status) = key_unavailable.as_deref_mut() {
+            *status = false;
+        }
         let Ok(path) = (unsafe { cstr_to_str(path) }) else {
             return ptr::null_mut();
         };
         match NautermDatabase::open(path) {
             Ok(database) => Box::into_raw(Box::new(database)),
-            Err(_) => ptr::null_mut(),
+            Err(error) => {
+                if let Some(status) = key_unavailable {
+                    *status = crate::DatabaseKeyUnavailable::find(&error).is_some();
+                }
+                ptr::null_mut()
+            }
         }
     })
 }
@@ -123,6 +144,13 @@ pub unsafe extern "C" fn nauterm_database_call_with_sync_key_progress(
             }
         }) {
             Ok(data) => response_ok(data),
+            Err(error) if crate::DatabaseKeyUnavailable::find(error.as_ref()).is_some() => {
+                response_json(json!({
+                    "ok": false,
+                    "error": error.to_string(),
+                    "error_code": "local_data_key_unavailable",
+                }))
+            }
             Err(error) => response_error(error),
         }
     })

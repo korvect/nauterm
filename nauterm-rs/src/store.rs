@@ -112,12 +112,16 @@ impl Store {
 
     fn vault(&self) -> Result<&Vault> {
         if self.vault.get().is_none() {
-            let vault = Vault::open(Core::discover()?, self.database_path())?;
+            let vault = self.open_vault()?;
             let _ = self.vault.set(vault);
         }
         self.vault
             .get()
             .context("The Nauterm RS database is unavailable")
+    }
+
+    fn open_vault(&self) -> Result<Vault> {
+        Vault::open(Core::discover()?, self.database_path())
     }
 
     pub(crate) fn loaded_vault(&self) -> Option<&Vault> {
@@ -151,12 +155,18 @@ impl Store {
 
     pub async fn load(&self) -> Result<AppState> {
         let mut state = self.initial_state()?;
-        let catalog = self
-            .vault()?
+        let vault = self
+            .vault
+            .get()
+            .cloned()
+            .map_or_else(|| self.open_vault(), Ok)?;
+        let catalog = vault
             .dispatch(|database| database.inner.atomic(|database| Catalog::load(database)))
             .await?;
         catalog.apply(&mut state);
         state.validate()?;
+        // A failed startup worker must not be reused by a retry.
+        let _ = self.vault.set(vault);
         *self
             .baseline
             .lock()

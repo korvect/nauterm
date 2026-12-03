@@ -72,17 +72,23 @@ pub const META_FIELD_ENCRYPTION_VERSION: &str = "field_encryption_version";
 #[derive(Debug)]
 pub struct CryptoError {
     message: String,
+    local_key_unavailable: bool,
 }
 
 impl CryptoError {
     pub fn new(message: impl Into<String>) -> Self {
         Self {
             message: message.into(),
+            local_key_unavailable: false,
         }
     }
 
     pub fn message(&self) -> &str {
         &self.message
+    }
+
+    pub fn local_key_unavailable(&self) -> bool {
+        self.local_key_unavailable
     }
 }
 
@@ -272,6 +278,7 @@ fn keyring_entry(account: &str) -> Result<keyring::Entry, CryptoError> {
 fn load_or_create_keyring_key(
     account: &str,
     description: &str,
+    allow_create: bool,
 ) -> Result<Zeroizing<[u8; AES_KEY_LENGTH]>, CryptoError> {
     let entry = keyring_entry(account)?;
     match entry.get_password() {
@@ -290,7 +297,7 @@ fn load_or_create_keyring_key(
             key.copy_from_slice(&decoded);
             Ok(key)
         }
-        Err(keyring::Error::NoEntry) => {
+        Err(keyring::Error::NoEntry) if allow_create => {
             let mut key = Zeroizing::new([0u8; AES_KEY_LENGTH]);
             fill_random(key.as_mut_slice());
             let encoded = Zeroizing::new(STANDARD.encode(key.as_slice()));
@@ -307,6 +314,7 @@ fn load_or_create_keyring_key(
 fn load_or_create_keyring_key(
     account: &str,
     _description: &str,
+    _allow_create: bool,
 ) -> Result<Zeroizing<[u8; AES_KEY_LENGTH]>, CryptoError> {
     let byte = match account {
         KEYRING_DEVICE_KEY_ACCOUNT => 0x44,
@@ -316,17 +324,25 @@ fn load_or_create_keyring_key(
     Ok(Zeroizing::new([byte; AES_KEY_LENGTH]))
 }
 
-pub fn load_or_create_device_key() -> Result<Zeroizing<[u8; AES_KEY_LENGTH]>, CryptoError> {
-    load_or_create_cached_key(&DEVICE_KEY_CACHE, KEYRING_DEVICE_KEY_ACCOUNT, "device key")
+fn load_device_key(allow_create: bool) -> Result<Zeroizing<[u8; AES_KEY_LENGTH]>, CryptoError> {
+    load_or_create_cached_key(
+        &DEVICE_KEY_CACHE,
+        KEYRING_DEVICE_KEY_ACCOUNT,
+        "device key",
+        allow_create,
+    )
 }
 
 /// Returns the per-device SQLCipher key. This key never leaves the operating system's
 /// credential store and is independent from the cross-device Sync DEK.
-pub fn load_or_create_database_key() -> Result<Zeroizing<[u8; AES_KEY_LENGTH]>, CryptoError> {
+pub fn load_database_key(
+    allow_create: bool,
+) -> Result<Zeroizing<[u8; AES_KEY_LENGTH]>, CryptoError> {
     load_or_create_cached_key(
         &DATABASE_KEY_CACHE,
         KEYRING_DATABASE_KEY_ACCOUNT,
         "database key",
+        allow_create,
     )
 }
 
@@ -334,6 +350,7 @@ fn load_or_create_cached_key(
     cache: &'static OnceLock<Mutex<Option<Zeroizing<[u8; AES_KEY_LENGTH]>>>>,
     account: &str,
     description: &str,
+    allow_create: bool,
 ) -> Result<Zeroizing<[u8; AES_KEY_LENGTH]>, CryptoError> {
     // Lock the identity even when a cached/test key avoids the OS keyring.
     let _client = crate::application::current();
@@ -346,7 +363,11 @@ fn load_or_create_cached_key(
         copy.copy_from_slice(key.as_slice());
         return Ok(copy);
     }
-    let key = load_or_create_keyring_key(account, description)?;
+    let key =
+        load_or_create_keyring_key(account, description, allow_create).map_err(|mut error| {
+            error.local_key_unavailable = true;
+            error
+        })?;
     let mut copy = Zeroizing::new([0u8; AES_KEY_LENGTH]);
     copy.copy_from_slice(key.as_slice());
     *cached = Some(copy);
@@ -449,7 +470,7 @@ pub fn initialise_encryption(connection: &Connection) -> Result<Dek, CryptoError
     }
     let cfg = EncryptionConfig::new_default();
     let dek = new_dek();
-    let device_key = load_or_create_device_key()?;
+    let device_key = load_device_key(true)?;
     let sealed_device = seal_dek_with_key(&dek, &device_key)?;
     let transaction = connection.unchecked_transaction()?;
     save_encryption_config(&transaction, &cfg)?;
@@ -523,7 +544,7 @@ pub fn encrypt_unprotected_sensitive_fields(
 pub fn unlock_with_device_key(connection: &Connection) -> Result<Dek, CryptoError> {
     let sealed = metadata_get(connection, META_DEK_DEVICE_SEALED)?
         .ok_or_else(|| CryptoError::new("This vault is only unlockable with a Master Key."))?;
-    let device_key = load_or_create_device_key()?;
+    let device_key = load_device_key(false)?;
     open_dek_with_key(&sealed, &device_key)
 }
 
@@ -711,9 +732,9 @@ mod tests {
     #[cfg(feature = "test-credential-store")]
     #[test]
     fn test_credential_store_returns_stable_distinct_keys() {
-        let database_key = load_or_create_database_key().unwrap();
-        let repeated_database_key = load_or_create_database_key().unwrap();
-        let device_key = load_or_create_device_key().unwrap();
+        let database_key = load_database_key(true).unwrap();
+        let repeated_database_key = load_database_key(false).unwrap();
+        let device_key = load_device_key(true).unwrap();
 
         assert_eq!(database_key.as_slice(), repeated_database_key.as_slice());
         assert_ne!(database_key.as_slice(), device_key.as_slice());

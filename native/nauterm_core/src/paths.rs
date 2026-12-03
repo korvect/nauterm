@@ -2,6 +2,7 @@
 use std::{env, path::PathBuf};
 
 pub const DATABASE_FILE_NAME: &str = "nauterm.sqlite";
+pub(crate) const CAPTURES_DIRECTORY_NAME: &str = "terminal-logs";
 
 #[derive(Clone, Copy)]
 pub enum Platform {
@@ -151,7 +152,7 @@ impl ApplicationPaths {
     }
 
     pub fn captures(&self) -> PathBuf {
-        self.data_directory.join("terminal-logs")
+        self.data_directory.join(CAPTURES_DIRECTORY_NAME)
     }
 
     pub fn shell_history(&self) -> PathBuf {

@@ -26,6 +26,7 @@ class _WorkspaceDialogFrame extends StatelessWidget {
     required this.content,
     required this.actions,
     this.width = 420,
+    this.headerAccent,
   });
 
   static const double _contentMinHeight = 56;
@@ -34,13 +35,19 @@ class _WorkspaceDialogFrame extends StatelessWidget {
   final Widget content;
   final List<Widget> actions;
   final double width;
+  final Color? headerAccent;
 
   @override
   Widget build(BuildContext context) {
     final terminalColors = _WorkspaceDialogThemeScope.maybeOf(context);
     final surface = terminalColors?.background ?? _surface;
-    final header = terminalColors?.inputBackground ?? _sidebar;
-    final border = terminalColors?.border ?? _sidebarDivider;
+    final headerAccent = this.headerAccent;
+    final header = headerAccent == null
+        ? terminalColors?.inputBackground ?? _sidebar
+        : Color.alphaBlend(headerAccent.withValues(alpha: 0.09), surface);
+    final border = headerAccent == null
+        ? terminalColors?.border ?? _sidebarDivider
+        : Color.alphaBlend(headerAccent.withValues(alpha: 0.24), surface);
     final foreground = terminalColors?.foreground ?? _text;
     final dark = terminalColors == null
         ? _workspaceDark
@@ -79,7 +86,7 @@ class _WorkspaceDialogFrame extends StatelessWidget {
                   ),
                   child: DefaultTextStyle(
                     style: TextStyle(
-                      color: foreground,
+                      color: headerAccent ?? foreground,
                       fontSize: NautermFontSizes.titleSmall,
                       fontWeight: NautermFontWeights.semibold,
                       letterSpacing: 0,
@@ -222,6 +229,124 @@ class _WorkspaceExitProgress extends StatelessWidget {
     ),
     actions: const [],
   );
+}
+
+class _WorkspaceLocalDataKeyDialog extends StatefulWidget {
+  const _WorkspaceLocalDataKeyDialog({required this.onRetry});
+
+  final Future<bool> Function()? onRetry;
+
+  @override
+  State<_WorkspaceLocalDataKeyDialog> createState() =>
+      _WorkspaceLocalDataKeyDialogState();
+}
+
+class _WorkspaceLocalDataKeyDialogState
+    extends State<_WorkspaceLocalDataKeyDialog> {
+  bool _busy = false;
+  bool _relaunchFailed = false;
+
+  Future<void> _retry() async {
+    setState(() => _busy = true);
+    final ready = await widget.onRetry!();
+    if (!mounted) return;
+    if (ready) {
+      Navigator.of(context).pop();
+    } else {
+      setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _quit() async {
+    setState(() => _busy = true);
+    await quitFromLocalDataKeyDialog();
+  }
+
+  Future<void> _restart() async {
+    setState(() {
+      _busy = true;
+      _relaunchFailed = false;
+    });
+    try {
+      await scheduleNautermRelaunch();
+    } on io.ProcessException catch (error, stackTrace) {
+      NautermLog.error(
+        'application',
+        'Unable to launch the application restart helper.',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _relaunchFailed = true;
+        });
+      }
+      return;
+    }
+    await quitFromLocalDataKeyDialog();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final canRetry = widget.onRetry != null;
+    final danger = _workspaceDark
+        ? const Color(0xffff8b8b)
+        : const Color(0xffb91c1c);
+    return _WorkspaceDialogFrame(
+      headerAccent: danger,
+      title: Row(
+        children: [
+          Icon(LucideIcons.circleAlert, color: danger, size: 18),
+          const SizedBox(width: 8),
+          Flexible(child: Text(context.tr('workspace.localDataKey.title'))),
+        ],
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            context.tr(
+              canRetry
+                  ? 'workspace.localDataKey.keychainDescription'
+                  : 'workspace.localDataKey.description',
+            ),
+          ),
+          if (_busy) ...[
+            const SizedBox(height: 12),
+            const SizedBox.square(
+              dimension: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          ],
+          if (_relaunchFailed) ...[
+            const SizedBox(height: 8),
+            Text(context.tr('workspace.localDataKey.relaunchFailed')),
+          ],
+        ],
+      ),
+      actions: [
+        _WorkspaceButton(
+          label: context.tr('common.action.quit'),
+          onPressed: _busy ? null : _quit,
+        ),
+        _WorkspaceButton(
+          label: context.tr('common.action.restart'),
+          type: canRetry
+              ? _WorkspaceButtonType.defaultType
+              : _WorkspaceButtonType.primary,
+          onPressed: _busy ? null : _restart,
+        ),
+        if (canRetry)
+          _WorkspaceButton(
+            label: context.tr('common.action.retry'),
+            type: _WorkspaceButtonType.primary,
+            onPressed: _busy ? null : _retry,
+          ),
+      ],
+    );
+  }
 }
 
 class _WorkspaceRecoveryDialog extends StatefulWidget {

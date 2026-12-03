@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nauterm/ai/ai_config.dart';
@@ -341,6 +342,70 @@ void main() {
     expect(retry, findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets(
+    'local data key failure blocks the workspace and can retry on macOS',
+    (tester) async {
+      final directory = Directory.systemTemp.createTempSync(
+        'nauterm-key-dialog-',
+      );
+      addTearDown(() => directory.deleteSync(recursive: true));
+      final paths = NautermPaths(
+        configDirectory: directory,
+        dataDirectory: directory,
+      );
+      File(nautermLinuxDefaultConfigAsset).copySync(paths.configFile.path);
+      final requests = <Completer<NautermWorkspaceData>>[];
+      final controller = NautermWorkspaceController(
+        dataPaths: paths,
+        dataLoader: (_, _) {
+          final request = Completer<NautermWorkspaceData>();
+          requests.add(request);
+          return request.future;
+        },
+      );
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        controller.dispose();
+      });
+      var ready = false;
+      unawaited(controller.initialDataReady.then((_) => ready = true));
+
+      await tester.pumpWidget(
+        NautermApp(onOpenSettings: () {}, workspaceController: controller),
+      );
+      await tester.pump(const Duration(milliseconds: 150));
+      await _pumpUntil(tester, () => requests.length == 1);
+      requests.single.completeError(const NautermLocalDataKeyUnavailable());
+      final dialog = find.text('Unable to unlock local data');
+      await _pumpUntil(tester, () => dialog.evaluate().isNotEmpty);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.tapAt(const Offset(12, 100));
+      await tester.pump();
+      expect(dialog, findsOneWidget);
+      expect(find.text('Quit'), findsOneWidget);
+      expect(find.text('Restart'), findsOneWidget);
+      expect(ready, isFalse);
+
+      final retry = find.text('Retry');
+      if (Platform.isMacOS) {
+        await tester.tap(retry);
+        await _pumpUntil(tester, () => requests.length == 2);
+        requests.last.completeError(const NautermLocalDataKeyUnavailable());
+        await tester.pump();
+        expect(dialog, findsOneWidget);
+        expect(ready, isFalse);
+
+        await tester.tap(retry);
+        await _pumpUntil(tester, () => requests.length == 3);
+        requests.last.complete(const NautermWorkspaceData());
+        await _pumpUntil(tester, () => ready);
+        expect(dialog, findsNothing);
+      } else {
+        expect(retry, findsNothing);
+      }
+    },
+  );
 
   testWidgets('loaded empty logs keep the table header and empty body', (
     tester,

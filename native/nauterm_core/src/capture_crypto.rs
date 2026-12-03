@@ -16,7 +16,7 @@ mod tail;
 pub use tail::write_capture_tail;
 
 #[cfg(not(test))]
-use crate::crypto::load_or_create_database_key;
+use crate::crypto::load_database_key;
 use crate::crypto::AES_KEY_LENGTH;
 
 const MAGIC: &[u8; 7] = b"NTRCAP1";
@@ -659,7 +659,7 @@ fn digest_hex(bytes: &[u8]) -> String {
 
 fn derive_file_key(salt: &[u8; 16]) -> io::Result<Zeroizing<[u8; AES_KEY_LENGTH]>> {
     #[cfg(not(test))]
-    let database_key = load_or_create_database_key()
+    let database_key = load_database_key(false)
         .map_err(|error| io::Error::new(ErrorKind::PermissionDenied, error.to_string()))?;
     #[cfg(test)]
     let database_key = Zeroizing::new([0x5au8; AES_KEY_LENGTH]);

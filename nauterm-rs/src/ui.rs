@@ -365,6 +365,8 @@ pub struct Nauterm {
     pending_links: Vec<crate::quick_connect::Target>,
     startup_task: Option<Task<()>>,
     storage_error: Option<String>,
+    local_data_key_unavailable: bool,
+    startup_recovery: Option<Checkpoint>,
     page: Page,
     group: Option<Id>,
     searches: HashMap<Page, Entity<InputState>>,
@@ -577,7 +579,9 @@ impl Nauterm {
         };
         crate::components::message::watch(window, cx, |view: &Self| {
             view.storage_error
-                .clone()
+                .as_ref()
+                .filter(|_| !view.local_data_key_unavailable)
+                .cloned()
                 .map(crate::components::message::Message::error)
         });
         crate::components::message::watch(window, cx, |view: &Self| {
@@ -649,6 +653,8 @@ impl Nauterm {
             pending_links: vec![],
             startup_task: None,
             storage_error,
+            local_data_key_unavailable: false,
+            startup_recovery: previous,
             page: Page::Hosts,
             group: None,
             searches,
@@ -758,7 +764,7 @@ impl Nauterm {
                     this.sync_app_theme(window, cx);
                 }
             }));
-        this.load_initial_resources(previous, window, cx);
+        this.load_initial_resources(window, cx);
         this
     }
 
@@ -766,6 +772,9 @@ impl Nauterm {
         self.terminals.selected(self.data.selected_workspace)
     }
     pub(crate) fn open_local(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.storage_loading || self.local_data_key_unavailable {
+            return;
+        }
         self.open_local_in(None, self.data.selected_workspace, false, window, cx);
     }
     fn open_local_in(
@@ -1450,6 +1459,9 @@ impl Nauterm {
     }
 
     fn navigate(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
+        if self.storage_loading || self.local_data_key_unavailable {
+            return;
+        }
         let page = if page == Page::Sessions && !self.data.general.workspace_enabled {
             self.overview = false;
             if self.active_terminal().is_some() {

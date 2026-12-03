@@ -241,7 +241,8 @@ impl NautermDatabase {
             &path,
             rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
         )?;
-        Self::key_database(&source)?;
+        let key = crate::crypto::load_database_key(false).map_err(database_key_error)?;
+        Self::key_database(&source, key.as_slice())?;
         let version: i32 = source.query_row("PRAGMA user_version", [], |row| row.get(0))?;
         if !(1..=SCHEMA_VERSION).contains(&version) {
             return Err(Box::<dyn Error>::from(format!(

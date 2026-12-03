@@ -1812,6 +1812,11 @@ class NautermDataException implements Exception {
   String toString() => message;
 }
 
+class NautermLocalDataKeyUnavailable extends NautermDataException {
+  const NautermLocalDataKeyUnavailable()
+    : super('Unable to obtain the local encryption key.');
+}
+
 class NautermDataStore {
   NautermDataStore._(this._bindings, this._handle);
 
@@ -1836,14 +1841,19 @@ class NautermDataStore {
     try {
       final bindings = _NautermDataBindings.open();
       final pathPointer = path.toNativeUtf8();
+      final keyUnavailable = calloc<Bool>();
       try {
-        final handle = bindings.openPath(pathPointer);
+        final handle = bindings.openPath(pathPointer, keyUnavailable);
         if (handle == nullptr) {
+          if (keyUnavailable.value) {
+            throw const NautermLocalDataKeyUnavailable();
+          }
           throw NautermDataException('Unable to open database: $path');
         }
         operation.succeed();
         return NautermDataStore._(bindings, handle);
       } finally {
+        calloc.free(keyUnavailable);
         malloc.free(pathPointer);
       }
     } on Object catch (error, stackTrace) {
@@ -2777,6 +2787,9 @@ class NautermDataStore {
       final response = jsonDecode(responsePointer.toDartString());
       final responseMap = _jsonMap(response);
       if (responseMap['ok'] != true) {
+        if (responseMap['error_code'] == 'local_data_key_unavailable') {
+          throw const NautermLocalDataKeyUnavailable();
+        }
         throw NautermDataException(
           _stringOrNull(responseMap['error']) ?? 'Database call failed.',
         );
@@ -2821,8 +2834,14 @@ class NautermDataStore {
 typedef _OpenDefaultNative = Pointer<Void> Function();
 typedef _OpenDefaultDart = Pointer<Void> Function();
 
-typedef _OpenPathNative = Pointer<Void> Function(Pointer<Utf8> path);
-typedef _OpenPathDart = Pointer<Void> Function(Pointer<Utf8> path);
+typedef _OpenPathNative = Pointer<Void> Function(
+  Pointer<Utf8> path,
+  Pointer<Bool> keyUnavailable,
+);
+typedef _OpenPathDart = Pointer<Void> Function(
+  Pointer<Utf8> path,
+  Pointer<Bool> keyUnavailable,
+);
 
 typedef _DestroyNative = Void Function(Pointer<Void> handle);
 typedef _DestroyDart = void Function(Pointer<Void> handle);
@@ -2871,7 +2890,7 @@ class _NautermDataBindings {
             'nauterm_database_open_default',
           ),
       openPath = library.lookupFunction<_OpenPathNative, _OpenPathDart>(
-        'nauterm_database_open_path',
+        'nauterm_database_open_path_with_key_status',
       ),
       destroy = library.lookupFunction<_DestroyNative, _DestroyDart>(
         'nauterm_database_destroy',

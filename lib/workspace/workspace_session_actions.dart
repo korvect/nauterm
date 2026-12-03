@@ -8,7 +8,7 @@ extension _NautermWorkspaceSessionActions on _NautermWorkspaceState {
     return id == null ? null : _emptyToNull(_dataStore?.getSnippet(id)?.script);
   }
 
-  Future<void> _loadWorkspaceData() async {
+  Future<void> _loadWorkspaceData({bool initializeRestoration = true}) async {
     NautermDataStore? pendingDataStore;
     try {
       final paths = widget.controller?._dataPaths ?? NautermPaths.resolve();
@@ -17,7 +17,7 @@ extension _NautermWorkspaceSessionActions on _NautermWorkspaceState {
       final settings = await configStore.loadRuntimeSettings();
       final loader = widget.controller?._dataLoader ?? loadNautermWorkspaceData;
       final data = await loader(paths, settings.recording);
-      if (!mounted) return;
+      if (!mounted || _isClosing) return;
 
       final providerStore = AiProviderStore(paths)
         ..cacheProviders(data.aiProviders);
@@ -94,9 +94,12 @@ extension _NautermWorkspaceSessionActions on _NautermWorkspaceState {
         _terminalLogsLoadError = null;
         _shellHistory = data.shellHistory;
         _loadingData = false;
+        _localDataKeyUnavailable = false;
       });
       pendingDataStore = null;
-      if (!_workspaceStateReady && _workspaceStateStore != null) {
+      if (initializeRestoration &&
+          !_workspaceStateReady &&
+          _workspaceStateStore != null) {
         await _finishWorkspaceRestoreInitialization();
       }
     } catch (error, stackTrace) {
@@ -107,13 +110,17 @@ extension _NautermWorkspaceSessionActions on _NautermWorkspaceState {
         error: error,
         stackTrace: stackTrace,
       );
-      if (!mounted) {
+      if (!mounted || _isClosing) {
         return;
       }
+      final keyUnavailable =
+          _dataStore == null && error is NautermLocalDataKeyUnavailable;
       _setWorkspaceState(() {
         _loadingData = false;
+        _localDataKeyUnavailable = keyUnavailable;
         if (_dataStore == null) _terminalLogsLoadError = error.toString();
       });
+      if (keyUnavailable) return;
       _showWorkspaceMessage(
         _workspaceDataLoadNotification(error),
         type: _WorkspaceNotificationType.error,

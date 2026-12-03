@@ -185,6 +185,9 @@ impl Nauterm {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.storage_loading || self.local_data_key_unavailable {
+            return;
+        }
         let destination = (!new_workspace).then_some(self.data.selected_workspace);
         let overview = self.workspace_overview_visible();
         let view = cx.new(|cx| QuickConnect::new(self.data.clone(), window, cx));

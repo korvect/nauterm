@@ -40,7 +40,7 @@ typedef DesktopUpdateProcessRunner = Future<ProcessResult> Function(
   List<String> arguments,
 );
 
-Future<void> launchLinuxExecutableAfterQuit(String executable) async {
+Future<void> launchUnixExecutableAfterQuit(String executable) async {
   await Process.start('sh', [
     '-c',
     r'''
@@ -588,7 +588,7 @@ rmdir "\$helper_dir"
           ], mode: ProcessStartMode.detached);
           return DesktopUpdateInstallDisposition.relaunchOnQuit;
         }
-        await launchLinuxExecutableAfterQuit(appImage.path);
+        await launchUnixExecutableAfterQuit(appImage.path);
         return DesktopUpdateInstallDisposition.relaunchOnQuit;
     }
   }

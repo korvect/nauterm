@@ -116,6 +116,11 @@ class AppDelegate: FlutterAppDelegate {
         binaryMessenger: engine.binaryMessenger
       )
       appMenuChannel?.setMethodCallHandler { [weak self] call, result in
+        if call.method == "terminateApplication" {
+          result(nil)
+          DispatchQueue.main.async { NSApp.terminate(nil) }
+          return
+        }
         guard call.method == "setMenuShortcuts",
               let shortcuts = call.arguments as? [String: String] else {
           result(FlutterMethodNotImplemented)
