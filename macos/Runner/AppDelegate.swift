@@ -4,6 +4,7 @@ import Darwin
 import FlutterMacOS
 import ObjectiveC.runtime
 import Sparkle
+import UniformTypeIdentifiers
 
 private typealias NautermRuntimePrepareShutdown = @convention(c) () -> Void
 
@@ -566,14 +567,14 @@ class AppDelegate: FlutterAppDelegate {
     var defaultBundleIdentifiers = Set<String>()
 
     for pathExtension in fileExtensions {
-      guard let unmanagedType = UTTypeCreatePreferredIdentifierForTag(
-        kUTTagClassFilenameExtension,
-        pathExtension as CFString,
-        nil
+      guard let fileType = UTType(
+        tag: pathExtension,
+        tagClass: .filenameExtension,
+        conformingTo: nil
       ) else {
         continue
       }
-      let contentType = unmanagedType.takeRetainedValue()
+      let contentType = fileType.identifier as CFString
       appendHandlers(for: contentType, to: &bundleIdentifiers)
       if let defaultHandler = LSCopyDefaultRoleHandlerForContentType(
         contentType,
@@ -637,7 +638,7 @@ class AppDelegate: FlutterAppDelegate {
     panel.canChooseFiles = true
     panel.canChooseDirectories = false
     panel.allowsMultipleSelection = false
-    panel.allowedFileTypes = ["app"]
+    panel.allowedContentTypes = [.applicationBundle]
 
     let handleResponse: (NSApplication.ModalResponse) -> Void = { response in
       guard response == .OK,
