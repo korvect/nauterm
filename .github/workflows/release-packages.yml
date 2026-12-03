@@ -82,16 +82,9 @@ jobs:
             exit 1
           fi
 
-  quality-gates:
-    needs: release-plan
-    uses: ./.github/workflows/quality-gates.yml
-    with:
-      client: ${{ needs.release-plan.outputs.client }}
-      integration: false
-
   select-builds:
     name: Select builds
-    needs: quality-gates
+    needs: release-plan
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -585,7 +578,6 @@ jobs:
       contents: write
     needs:
       - release-plan
-      - quality-gates
       - macos
       - linux
       - windows

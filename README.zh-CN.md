@@ -266,9 +266,9 @@ cargo test \
   --locked --features test-credential-store
 ```
 
-也可以从 GitHub Actions 手动启动 **Quality Gates** 工作流。标准运行会在 Linux 上检查 Flutter、Rust、发布元数据、生成资源、许可证和 Mosh ABI；另在 Linux、macOS、Windows 上编译 GPUI 客户端并执行模型／隔离文件检查，macOS 还会构建 app bundle，均不启动应用做 UI 验证。界面仍手动检查。启用可选集成检查后，还会在 Linux、macOS 和 Windows 上运行桌面集成测试。
+**Quality Gates** 会在 PR 指向 `main` 或代码推送到 `main` 时运行。它在 Linux 上检查 Flutter、Rust、发布元数据、生成资源、许可证和 Mosh ABI，也会在 Linux、macOS 和 Windows 上编译并测试 GPUI 客户端，在 macOS 上构建 app bundle。也可以手动运行并选择客户端、启用桌面集成测试。界面验证由人工完成。
 
-普通推送到 `main` 不会自动消耗 CI 分钟数。发布工作流根据标签选择客户端，运行质量检查、构建软件包并上传校验和。
+Quality Gates 通过后再为对应提交打标签。**Release Packages** 会校验标签，在打包矩阵中运行集成测试，并构建和发布对应客户端的软件包及校验和。
 
 - `v0.4.2` 同时发布两个客户端，标题为 **Nauterm 0.4.2**，要求两端版本一致。
 - `flutter-v0.4.2` 只发布 Flutter，标题为 **Nauterm 0.4.2 (Flutter)**，使用 `pubspec.yaml` 的版本。

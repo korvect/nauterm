@@ -335,16 +335,16 @@ cargo test \
   --locked --features test-credential-store
 ```
 
-The **Quality Gates** workflow can also be started manually from GitHub
-Actions. Its standard run checks Flutter, Rust, release metadata, generated
-assets, licenses, and the Mosh ABI on Linux. GPUI compilation and model/file
-checks run separately on Linux, macOS and Windows; the macOS job also assembles
-the app bundle without launching it. UI verification remains manual. The optional integration run adds
-desktop integration tests on Linux, macOS, and Windows.
+**Quality Gates** runs for pull requests targeting `main` and pushes to `main`.
+It checks Flutter, Rust, release metadata, generated assets, licenses, and the
+Mosh ABI on Linux. The GPUI jobs compile and test the Rust client on Linux, macOS,
+and Windows, and assemble the macOS app bundle. You can also run the workflow
+manually to choose a client and enable desktop integration tests. UI verification
+is manual.
 
-Normal pushes to `main` do not automatically consume CI minutes. The release
-workflow runs quality checks, builds packages, and publishes checksums for the
-client selected by the tag.
+Tag a commit after Quality Gates passes. **Release Packages** validates the tag,
+runs integration tests in its packaging matrix, and builds and publishes packages
+with checksums for the selected client.
 
 - `v0.4.2` publishes both clients as **Nauterm 0.4.2**. Their versions must match.
 - `flutter-v0.4.2` publishes only Flutter as **Nauterm 0.4.2 (Flutter)**, using `pubspec.yaml`.

@@ -1,17 +1,10 @@
 name: Quality Gates
 
 on:
-  workflow_call:
-    inputs:
-      client:
-        description: Client to check
-        type: string
-        default: all
-      integration:
-        description: Run desktop integration tests on all supported operating systems
-        required: false
-        type: boolean
-        default: false
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       client:
@@ -57,7 +50,7 @@ jobs:
 
       - name: Verify release metadata and generated assets
         env:
-          RELEASE_CLIENT: ${{ inputs.client }}
+          RELEASE_CLIENT: ${{ inputs.client || 'all' }}
         run: |
           bash scripts/ci/verify_versions.sh --client "$RELEASE_CLIENT"
           python3 -B -m unittest scripts.tests.test_release_metadata scripts.tests.test_publish_update_feeds
