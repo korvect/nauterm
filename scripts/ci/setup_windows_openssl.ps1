@@ -6,6 +6,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+$opensslVersionPattern = "4.1.*"
 $manifestUrl = "https://raw.githubusercontent.com/slproweb/opensslhashes/master/win32_openssl_hashes.json"
 $manifest = Invoke-RestMethod -Uri $manifestUrl -MaximumRetryCount 3 -RetryIntervalSec 5
 $packageArchitecture = if ($Arch -eq "arm64") { "ARM" } else { "INTEL" }
@@ -29,12 +30,12 @@ $package = $manifest.files.PSObject.Properties |
     $_.Bits -eq 64 -and
     -not $_.Light -and
     $_.Installer -eq "exe" -and
-    $_.Version -like "4.0.*"
+    $_.Version -like $opensslVersionPattern
   } |
   Sort-Object { [version]$_.Version } -Descending |
   Select-Object -First 1
 if ($null -eq $package) {
-  throw "No $Arch OpenSSL 4.0 installer found in $manifestUrl"
+  throw "No $Arch OpenSSL $opensslVersionPattern installer found in $manifestUrl"
 }
 
 $installer = Join-Path $env:TEMP $package.Name
