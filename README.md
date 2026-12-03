@@ -120,7 +120,6 @@ not supported.
 
 ## Roadmap
 
-- [ ] Rust edition of Nauterm
 - [ ] Unified Capability Registry exposed via MCP to external agents and the built-in AI assistant
 
 ## Installation
