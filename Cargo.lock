@@ -5182,7 +5182,7 @@ dependencies = [
 
 [[package]]
 name = "nauterm-rs"
-version = "0.4.3"
+version = "0.4.4"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -5232,7 +5232,7 @@ dependencies = [
 
 [[package]]
 name = "nauterm_cmd_integration"
-version = "0.4.3"
+version = "0.4.4"
 dependencies = [
  "base64 0.23.1",
  "cc",
@@ -5241,7 +5241,7 @@ dependencies = [
 
 [[package]]
 name = "nauterm_core"
-version = "0.4.3"
+version = "0.4.4"
 dependencies = [
  "aes-gcm",
  "alacritty_terminal",
