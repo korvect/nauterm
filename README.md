@@ -344,7 +344,8 @@ is manual.
 
 Tag a commit after Quality Gates passes. **Release Packages** validates the tag,
 runs integration tests in its packaging matrix, and builds and publishes packages
-with checksums for the selected client.
+with checksums for the selected client. Each client, operating system, and
+architecture combination has its own build job.
 
 - `v0.4.2` publishes both clients as **Nauterm 0.4.2**. Their versions must match.
 - `flutter-v0.4.2` publishes only Flutter as **Nauterm 0.4.2 (Flutter)**, using `pubspec.yaml`.

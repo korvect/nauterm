@@ -110,94 +110,49 @@ jobs:
 
       - id: select
         env:
+          RELEASE_CLIENT: ${{ needs.release-plan.outputs.client }}
           REQUESTED_PLATFORM: ${{ github.event_name == 'workflow_dispatch' && inputs.platform || 'all' }}
           REQUESTED_ARCH: ${{ github.event_name == 'workflow_dispatch' && inputs.arch || 'all' }}
         run: |
-          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import os
 
-          macos_include=()
-          linux_include=()
-          windows_include=()
-
-          wants_platform() {
-            [ "$REQUESTED_PLATFORM" = "all" ] || [ "$REQUESTED_PLATFORM" = "$1" ]
+          runners = {
+              "macos": {"x86_64": "macos-26-intel", "arm64": "xcode-27"},
+              "linux": {"x86_64": "ubuntu-24.04", "arm64": "ubuntu-24.04-arm"},
+              "windows": {"x86_64": "windows-2025", "arm64": "windows-11-arm"},
           }
+          release_client = os.environ["RELEASE_CLIENT"]
+          requested_platform = os.environ["REQUESTED_PLATFORM"]
+          requested_arch = os.environ["REQUESTED_ARCH"]
+          clients = ("flutter", "rust") if release_client == "all" else (release_client,)
+          matrices = {}
+          for platform, platform_runners in runners.items():
+              matrices[platform] = [
+                  {"client": client, "arch": arch, "runner": runner}
+                  for arch, runner in platform_runners.items()
+                  if requested_platform in ("all", platform) and requested_arch in ("all", arch)
+                  for client in clients
+              ]
 
-          wants_arch() {
-            [ "$REQUESTED_ARCH" = "all" ] || [ "$REQUESTED_ARCH" = "$1" ]
-          }
+          if not any(matrices.values()):
+              raise SystemExit(f"No builds match platform={requested_platform} arch={requested_arch}")
 
-          if wants_platform macos; then
-            if wants_arch x86_64; then
-              macos_include+=('{"arch":"x86_64","runner":"macos-26-intel"}')
-            fi
-            if wants_arch arm64; then
-              macos_include+=('{"arch":"arm64","runner":"xcode-27"}')
-            fi
-          fi
-
-          if wants_platform linux && wants_arch x86_64; then
-            linux_include+=('{"arch":"x86_64","runner":"ubuntu-24.04","deb_arch":"amd64","rpm_arch":"x86_64","appimage_arch":"x86_64"}')
-          fi
-
-          if wants_platform linux && wants_arch arm64; then
-            linux_include+=('{"arch":"arm64","runner":"ubuntu-24.04-arm","deb_arch":"arm64","rpm_arch":"aarch64","appimage_arch":"aarch64"}')
-          fi
-
-          if wants_platform windows && wants_arch x86_64; then
-            windows_include+=('{"arch":"x86_64","runner":"windows-2025"}')
-          fi
-
-          if wants_platform windows && wants_arch arm64; then
-            windows_include+=('{"arch":"arm64","runner":"windows-11-arm"}')
-          fi
-
-          join_json_array() {
-            local joined=""
-            local item
-            for item in "$@"; do
-              if [ -n "$joined" ]; then
-                joined="$joined,$item"
-              else
-                joined="$item"
-              fi
-            done
-            printf '{"include":[%s]}' "$joined"
-          }
-
-          macos_matrix="$(join_json_array "${macos_include[@]}")"
-          linux_matrix="$(join_json_array "${linux_include[@]}")"
-          windows_matrix="$(join_json_array "${windows_include[@]}")"
-
-          macos_enabled=false
-          linux_enabled=false
-          windows_enabled=false
-          [ "${#macos_include[@]}" -gt 0 ] && macos_enabled=true
-          [ "${#linux_include[@]}" -gt 0 ] && linux_enabled=true
-          [ "${#windows_include[@]}" -gt 0 ] && windows_enabled=true
-
-          if [ "$macos_enabled" != true ] && [ "$linux_enabled" != true ] && [ "$windows_enabled" != true ]; then
-            echo "No builds match platform=$REQUESTED_PLATFORM arch=$REQUESTED_ARCH" >&2
-            exit 1
-          fi
-
-          {
-            echo "macos_enabled=$macos_enabled"
-            echo "macos_matrix=$macos_matrix"
-            echo "linux_enabled=$linux_enabled"
-            echo "linux_matrix=$linux_matrix"
-            echo "windows_enabled=$windows_enabled"
-            echo "windows_matrix=$windows_matrix"
-          } >> "$GITHUB_OUTPUT"
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              for platform, entries in matrices.items():
+                  output.write(f"{platform}_enabled={json.dumps(bool(entries))}\n")
+                  output.write(f"{platform}_matrix={json.dumps({'include': entries})}\n")
+          PY
 
   macos:
-    name: macOS ${{ matrix.arch }}
+    name: macOS ${{ matrix.arch }} (${{ matrix.client }})
     needs: [release-plan, select-builds]
     if: needs.select-builds.outputs.macos_enabled == 'true'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     env:
-      RELEASE_CLIENT: ${{ needs.release-plan.outputs.client }}
+      RELEASE_CLIENT: ${{ matrix.client }}
     strategy:
       fail-fast: true
       matrix: ${{ fromJSON(needs.select-builds.outputs.macos_matrix) }}
@@ -227,7 +182,7 @@ jobs:
         run: brew install fish tmux
 
       - name: Run native integration tests
-        if: matrix.arch == 'arm64'
+        if: matrix.arch == 'arm64' && (matrix.client == 'rust' || needs.release-plan.outputs.client == 'flutter')
         run: cargo test --manifest-path native/nauterm_core/Cargo.toml --locked --features integration-tests,test-credential-store -- --test-threads=1
 
       - name: Build the native test library
@@ -277,10 +232,9 @@ jobs:
         env:
           SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
         run: |
-          if [ "$RELEASE_CLIENT" != rust ]; then
+          if [ "$RELEASE_CLIENT" = flutter ]; then
             make flutter-appcast ARCH=${{ matrix.arch }}
-          fi
-          if [ "$RELEASE_CLIENT" != flutter ]; then
+          else
             make rs-appcast ARCH=${{ matrix.arch }}
           fi
 
@@ -311,13 +265,13 @@ jobs:
           retention-days: ${{ github.event_name == 'push' && 1 || 7 }}
 
   linux:
-    name: Linux ${{ matrix.arch }}
+    name: Linux ${{ matrix.arch }} (${{ matrix.client }})
     needs: [release-plan, select-builds]
     if: needs.select-builds.outputs.linux_enabled == 'true'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     env:
-      RELEASE_CLIENT: ${{ needs.release-plan.outputs.client }}
+      RELEASE_CLIENT: ${{ matrix.client }}
     strategy:
       fail-fast: true
       matrix: ${{ fromJSON(needs.select-builds.outputs.linux_matrix) }}
@@ -390,6 +344,7 @@ jobs:
         run: flutter pub get
 
       - name: Run native integration tests
+        if: matrix.client == 'rust' || needs.release-plan.outputs.client == 'flutter'
         run: cargo test --manifest-path native/nauterm_core/Cargo.toml --locked --features integration-tests,test-credential-store -- --test-threads=1
 
       - name: Build the native test library
@@ -412,7 +367,6 @@ jobs:
       - name: Build Linux RS packages
         if: env.RELEASE_CLIENT != 'flutter'
         env:
-          CLEAN_DIST: "0"
           NAUTERM_GOOGLE_CLIENT_SECRET: ${{ secrets.NAUTERM_GOOGLE_CLIENT_SECRET }}
           NAUTERM_POSTHOG_API_KEY: ${{ vars.NAUTERM_POSTHOG_API_KEY }}
           NAUTERM_POSTHOG_HOST: ${{ vars.NAUTERM_POSTHOG_HOST }}
@@ -446,13 +400,13 @@ jobs:
           retention-days: ${{ github.event_name == 'push' && 1 || 7 }}
 
   windows:
-    name: Windows ${{ matrix.arch }}
+    name: Windows ${{ matrix.arch }} (${{ matrix.client }})
     needs: [release-plan, select-builds]
     if: needs.select-builds.outputs.windows_enabled == 'true'
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     env:
-      RELEASE_CLIENT: ${{ needs.release-plan.outputs.client }}
+      RELEASE_CLIENT: ${{ matrix.client }}
     strategy:
       fail-fast: true
       matrix: ${{ fromJSON(needs.select-builds.outputs.windows_matrix) }}
@@ -504,6 +458,7 @@ jobs:
         run: flutter pub get
 
       - name: Run native integration tests
+        if: matrix.client == 'rust' || needs.release-plan.outputs.client == 'flutter'
         run: cargo test --manifest-path native/nauterm_core/Cargo.toml --locked --features integration-tests,test-credential-store -- --test-threads=1
 
       - name: Build the native test library
@@ -532,7 +487,6 @@ jobs:
         if: env.RELEASE_CLIENT != 'flutter'
         shell: pwsh
         env:
-          CLEAN_DIST: "0"
           NAUTERM_GOOGLE_CLIENT_SECRET: ${{ secrets.NAUTERM_GOOGLE_CLIENT_SECRET }}
           NAUTERM_POSTHOG_API_KEY: ${{ vars.NAUTERM_POSTHOG_API_KEY }}
           NAUTERM_POSTHOG_HOST: ${{ vars.NAUTERM_POSTHOG_HOST }}
