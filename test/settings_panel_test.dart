@@ -2349,7 +2349,11 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.textContaining('Retry with this same pair'), findsOneWidget);
+    final retryHint = NautermLocalizations
+        .current
+        .messages['settings.sync.keyRotation.retryWithSameKeys'];
+    expect(retryHint, isNotNull);
+    expect(find.text(retryHint!), findsOneWidget);
     expect(tester.widget<EditableText>(confirmKey).readOnly, isTrue);
     await tester.ensureVisible(submit);
     await tester.pumpAndSettle();
