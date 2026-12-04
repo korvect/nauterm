@@ -247,7 +247,16 @@ impl Settings {
                                 .max_w_full()
                                 .content_start()
                                 .icon(IconName::Folder)
-                                .label(self.recording_directory.to_string_lossy().into_owned())
+                                .child(
+                                    SettingsText::Body
+                                        .apply(div())
+                                        .min_w_0()
+                                        .whitespace_nowrap()
+                                        .text_ellipsis()
+                                        .child(
+                                            self.recording_directory.to_string_lossy().into_owned(),
+                                        ),
+                                )
                                 .accessibility_label(crate::localization::format(
                                     cx,
                                     "settings.terminal.recording.location.accessibility",
