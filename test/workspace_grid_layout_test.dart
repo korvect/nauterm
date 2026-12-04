@@ -256,28 +256,113 @@ void main() {
     const sharedSectionItemCount = 3;
 
     final groupsColumns = workspaceGridColumnCount(
-      width: 680,
+      width: 730,
       itemCount: 1,
       layoutItemCount: sharedSectionItemCount,
     );
     final hostsColumns = workspaceGridColumnCount(
-      width: 680,
+      width: 730,
       itemCount: 3,
       layoutItemCount: sharedSectionItemCount,
     );
 
-    expect(groupsColumns, 2);
+    expect(groupsColumns, 3);
     expect(hostsColumns, groupsColumns);
   });
 
   test('workspace grid adds columns as the available width grows', () {
-    expect(workspaceGridColumnCount(width: 680, itemCount: 3), 2);
-    expect(workspaceGridColumnCount(width: 437, itemCount: 3), 1);
-    expect(workspaceGridColumnCount(width: 900, itemCount: 4), 3);
-    expect(workspaceGridColumnCount(width: 876, itemCount: 4), 3);
-    expect(workspaceGridColumnCount(width: 1769.9, itemCount: 7), 5);
+    expect(workspaceGridColumnCount(width: 477.9, itemCount: 3), 1);
+    expect(workspaceGridColumnCount(width: 478, itemCount: 3), 2);
+    expect(workspaceGridColumnCount(width: 725.9, itemCount: 4), 2);
+    expect(workspaceGridColumnCount(width: 726, itemCount: 4), 3);
+    expect(workspaceGridColumnCount(width: 1093.9, itemCount: 5), 3);
+    expect(workspaceGridColumnCount(width: 1094, itemCount: 5), 4);
+    expect(workspaceGridColumnCount(width: 1471.9, itemCount: 7), 4);
+    expect(workspaceGridColumnCount(width: 1472, itemCount: 7), 5);
     expect(workspaceGridColumnCount(width: 1770, itemCount: 7), 6);
+    expect(workspaceGridColumnCount(width: 2068, itemCount: 8), 7);
     expect(workspaceGridColumnCount(width: 4000, itemCount: 20), 13);
+  });
+
+  testWidgets('cards fill the row while more columns can be added', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1920, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    Future<void> resize(double width, {int itemCount = 3}) => tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: width,
+            child: buildWorkspaceCardEditGridForTesting(
+              itemCount: itemCount,
+              onEdit: (_) {},
+              onActivate: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    Rect card(int id) =>
+        tester.getRect(find.byKey(ValueKey('workspace-item-card:host:$id')));
+
+    await resize(300, itemCount: 1);
+    expect(card(1).width, 300);
+    await resize(900, itemCount: 1);
+    expect(card(1).width, 320);
+
+    await resize(477.5);
+    expect(card(1).width, 477.5);
+    expect(card(2).top, greaterThan(card(1).top));
+
+    await resize(478);
+    expect(card(1).width, 230);
+    expect(card(2).top, card(1).top);
+    expect(card(2).right - card(1).left, 478);
+
+    await resize(725.5);
+    expect(card(1).width, 353.75);
+    expect(card(2).top, card(1).top);
+    expect(card(2).right - card(1).left, 725.5);
+    expect(card(3).top, greaterThan(card(1).top));
+
+    await resize(726);
+    expect(card(1).width, 230);
+    expect(card(3).top, card(1).top);
+    expect(card(3).right - card(1).left, 726);
+
+    await resize(900, itemCount: 2);
+    expect(card(1).width, 320);
+    expect(card(2).right - card(1).left, 658);
+
+    await resize(1020);
+    expect(card(1).width, 320);
+    expect(card(3).right - card(1).left, 996);
+
+    await resize(1093.5, itemCount: 4);
+    expect(card(3).right - card(1).left, closeTo(1093.5, 0.001));
+    expect(card(4).top, greaterThan(card(1).top));
+    await resize(1094, itemCount: 4);
+    expect(card(1).width, 260);
+    expect(card(4).top, card(1).top);
+    expect(card(4).right - card(1).left, 1094);
+
+    await resize(1471.5, itemCount: 5);
+    expect(card(4).right - card(1).left, 1471.5);
+    expect(card(5).top, greaterThan(card(1).top));
+    await resize(1472, itemCount: 5);
+    expect(card(1).width, 280);
+    expect(card(5).top, card(1).top);
+
+    await resize(1920 - 190 - 52, itemCount: 8);
+    expect(card(5).top, card(1).top);
+    expect(card(6).top, greaterThan(card(1).top));
+    await resize(1920 - 56 - 52, itemCount: 8);
+    expect(card(6).top, card(1).top);
+    expect(card(7).top, greaterThan(card(1).top));
   });
 
   test('empty workspace grid keeps a safe layout column', () {

@@ -96,9 +96,10 @@ class _WorkspaceSelectionTestSurfaceState
 Widget buildWorkspaceCardEditGridForTesting({
   required ValueChanged<String> onEdit,
   required VoidCallback onActivate,
+  int itemCount = 2,
 }) => _WorkspaceItemGrid<_HostItem>(
   items: [
-    for (var id = 1; id <= 2; id++)
+    for (var id = 1; id <= itemCount; id++)
       _HostItem(
         id: id,
         name: 'Host $id',
@@ -146,9 +147,12 @@ ValueChanged<A> workspaceContextActionSnapshot<T, A>({
   };
 }
 
-const double _workspaceGridMinColumnWidth = 280;
-const double _workspaceGridMinCardWidth = 210;
+const double _workspaceGridMinColumnWidth = 230;
+const double _workspaceGridFourColumnMinWidth = 260;
+const double _workspaceGridWideMinColumnWidth = 280;
+const int _workspaceGridCompactColumnLimit = 3;
 const double _workspaceGridColumnSpacing = 18;
+const double _workspaceGridMaxCardWidth = 320;
 
 class _WorkspaceItemScrollView extends StatelessWidget {
   const _WorkspaceItemScrollView({required this.padding, required this.child});
@@ -174,13 +178,26 @@ int workspaceGridColumnCount({
 }) {
   final effectiveItemCount = math.max(itemCount, layoutItemCount ?? 0).toInt();
   if (effectiveItemCount <= 0) return 1;
-  final widthBoundColumns =
-      ((width + _workspaceGridColumnSpacing) /
+  final widthWithSpacing = width + _workspaceGridColumnSpacing;
+  final compactColumns =
+      (widthWithSpacing /
               (_workspaceGridMinColumnWidth + _workspaceGridColumnSpacing))
           .floor()
-          .clamp(1, effectiveItemCount)
+          .clamp(1, _workspaceGridCompactColumnLimit)
           .toInt();
-  return widthBoundColumns;
+  final fourColumnThreshold =
+      4 * (_workspaceGridFourColumnMinWidth + _workspaceGridColumnSpacing);
+  final compactOrFourColumns = widthWithSpacing >= fourColumnThreshold
+      ? 4
+      : compactColumns;
+  final wideColumns =
+      (widthWithSpacing /
+              (_workspaceGridWideMinColumnWidth + _workspaceGridColumnSpacing))
+          .floor();
+  return math.min(
+    math.max(compactOrFourColumns, wideColumns),
+    effectiveItemCount,
+  );
 }
 
 bool _workspaceItemSupportsContextAction(
@@ -941,14 +958,20 @@ class _WorkspaceItemGridState<T extends _WorkspaceItemData>
       child: LayoutBuilder(
         builder: (context, constraints) {
           final width = constraints.maxWidth;
+          final columnLimit = math.max(
+            widget.items.length,
+            widget.layoutItemCount ?? 0,
+          );
           final columns = workspaceGridColumnCount(
             width: width,
-            itemCount: widget.items.length,
-            layoutItemCount: widget.layoutItemCount,
+            itemCount: columnLimit,
           );
           _columns = columns;
           final totalSpacing = _workspaceGridColumnSpacing * (columns - 1);
-          final cardWidth = (width - totalSpacing) / columns;
+          final stretchedWidth = (width - totalSpacing) / columns;
+          final cardWidth = columns < columnLimit
+              ? stretchedWidth
+              : math.min(stretchedWidth, _workspaceGridMaxCardWidth);
 
           return Wrap(
             spacing: _workspaceGridColumnSpacing,
@@ -959,9 +982,7 @@ class _WorkspaceItemGridState<T extends _WorkspaceItemData>
                   key: ValueKey(
                     'workspace-item-card:${_workspaceItemIdentity(widget.items[index])}',
                   ),
-                  width: math
-                      .max(cardWidth, _workspaceGridMinCardWidth)
-                      .toDouble(),
+                  width: cardWidth,
                   item: widget.items[index],
                   selected:
                       _isSelected(index) ||

@@ -3,7 +3,11 @@ pub const SIDEBAR_WIDTH: f32 = 190.;
 pub const COLLAPSED_SIDEBAR_WIDTH: f32 = 56.;
 pub const DRAWER_WIDTH: f32 = 360.;
 pub const CARD_GAP: f32 = 18.;
-pub const CARD_MIN_WIDTH: f32 = 280.;
+pub const CARD_MIN_WIDTH: f32 = 230.;
+const CARD_FOUR_COLUMN_MIN_WIDTH: f32 = 260.;
+const CARD_WIDE_MIN_WIDTH: f32 = 280.;
+const COMPACT_GRID_COLUMN_LIMIT: usize = 3;
+const CARD_MAX_WIDTH: f32 = 320.;
 
 /// A connection can occupy a full tab, a drawer, or a short overview tile.
 /// Bound the body from the actual container, keeping the footer out of its
@@ -76,21 +80,35 @@ pub fn sidebar_width(available: f32) -> f32 {
 #[derive(Clone, Copy)]
 pub struct CardGrid {
     pub columns: u16,
+    pub max_width: Option<f32>,
 }
 
 impl CardGrid {
     pub fn new(content_width: f32, item_count: usize, list: bool) -> Self {
         if list {
-            return Self { columns: 1 };
+            return Self {
+                columns: 1,
+                max_width: None,
+            };
         }
-        let columns = (((content_width.max(1.) + CARD_GAP) / (CARD_MIN_WIDTH + CARD_GAP)).floor()
-            as usize)
-            .max(1)
-            .min(item_count.max(1))
-            .min(u16::MAX as usize);
-        Self {
-            columns: columns as u16,
-        }
+        let column_limit = item_count.clamp(1, u16::MAX as usize);
+        let width_with_gap = content_width.max(1.) + CARD_GAP;
+        let compact_columns = ((width_with_gap / (CARD_MIN_WIDTH + CARD_GAP)).floor() as usize)
+            .min(COMPACT_GRID_COLUMN_LIMIT);
+        let compact_or_four_columns =
+            if width_with_gap >= 4. * (CARD_FOUR_COLUMN_MIN_WIDTH + CARD_GAP) {
+                4
+            } else {
+                compact_columns
+            };
+        let wide_columns = (width_with_gap / (CARD_WIDE_MIN_WIDTH + CARD_GAP)).floor() as usize;
+        let columns = compact_or_four_columns
+            .max(wide_columns)
+            .clamp(1, column_limit) as u16;
+        let gaps = f32::from(columns - 1) * CARD_GAP;
+        let max_width = (usize::from(columns) == column_limit)
+            .then_some(f32::from(columns) * CARD_MAX_WIDTH + gaps);
+        Self { columns, max_width }
     }
 }
 
@@ -160,27 +178,56 @@ mod tests {
         use super::CardGrid;
         let wide = CardGrid::new(1000., 8, false);
         assert_eq!(wide.columns, 3);
-        assert_eq!(CardGrid::new(578., 8, false).columns, 2);
+        assert_eq!(CardGrid::new(478., 8, false).columns, 2);
         assert_eq!(CardGrid::new(200., 8, false).columns, 1);
-        assert_eq!(CardGrid::new(578., 8, true).columns, 1);
-        assert_eq!(CardGrid::new(1600., 20, false).columns, 5);
+        assert_eq!(CardGrid::new(478., 8, true).columns, 1);
+        assert_eq!(CardGrid::new(1094., 8, false).columns, 4);
+        assert_eq!(CardGrid::new(1472., 8, false).columns, 5);
+        assert_eq!(CardGrid::new(1770., 20, false).columns, 6);
+        assert_eq!(CardGrid::new(2068., 20, false).columns, 7);
         assert_eq!(CardGrid::new(4000., 20, false).columns, 13);
         assert_eq!(CardGrid::new(1600., 2, false).columns, 2);
         // Fractional window sizes must not let Flex wrap the third card onto
         // a new row: tracks, not a rounded per-card width, own placement.
-        for step in 0..2980 {
-            let width = 876. + step as f32 / 10.;
+        for step in 0..3680 {
+            let width = 726. + step as f32 / 10.;
             assert_eq!(CardGrid::new(width, 8, false).columns, 3);
         }
         for width in [
-            280., 577.9, 578., 875.9, 876., 1173.9, 1174., 1471.9, 1472., 4000.,
+            230., 477.9, 478., 725.9, 726., 1093.9, 1094., 1471.9, 1472., 1769.9, 1770., 4000.,
         ] {
             let grid = CardGrid::new(width, 30, false);
+            let used = width.min(grid.max_width.unwrap_or(width));
             let card_width =
-                (width - super::CARD_GAP * f32::from(grid.columns - 1)) / f32::from(grid.columns);
-            assert!(card_width >= super::CARD_MIN_WIDTH);
+                (used - super::CARD_GAP * f32::from(grid.columns - 1)) / f32::from(grid.columns);
+            let min_width = match grid.columns {
+                1..=3 => super::CARD_MIN_WIDTH,
+                4 => super::CARD_FOUR_COLUMN_MIN_WIDTH,
+                _ => super::CARD_WIDE_MIN_WIDTH,
+            };
+            assert!(card_width >= min_width);
         }
         assert_eq!(super::sidebar_width(759.), 56.);
         assert_eq!(super::sidebar_width(760.), 190.);
+        let expanded = 1920. - super::SIDEBAR_WIDTH - 52.;
+        let collapsed = 1920. - super::COLLAPSED_SIDEBAR_WIDTH - 52.;
+        assert_eq!(CardGrid::new(expanded, 8, false).columns, 5);
+        assert_eq!(CardGrid::new(collapsed, 8, false).columns, 6);
+    }
+
+    #[test]
+    fn cards_stretch_until_all_items_fit_on_a_single_row() {
+        use super::CardGrid;
+        assert_eq!(CardGrid::new(1000., 1, false).max_width, Some(320.));
+        assert_eq!(CardGrid::new(1000., 2, false).max_width, Some(658.));
+        assert_eq!(CardGrid::new(1000., 3, false).max_width, Some(996.));
+        assert_eq!(CardGrid::new(1000., 1, true).max_width, None);
+
+        for (width, columns) in [(477.5, 1), (478., 2), (725.5, 2), (726., 3)] {
+            let grid = CardGrid::new(width, 4, false);
+            assert_eq!(grid.columns, columns);
+            assert_eq!(grid.max_width, None);
+        }
+        assert_eq!(CardGrid::new(726., 3, false).max_width, Some(996.));
     }
 }

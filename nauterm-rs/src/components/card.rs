@@ -60,6 +60,7 @@ pub fn card_grid(layout: layout::CardGrid) -> Div {
         .items_start()
         .gap_x(px(layout::CARD_GAP))
         .gap_y(px(12.))
+        .when_some(layout.max_width, |grid, width| grid.max_w(px(width)))
 }
 
 pub fn item_card(id: impl Into<ElementId>, dark: bool, selected: bool, list: bool) -> Button {
