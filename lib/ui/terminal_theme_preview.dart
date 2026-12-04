@@ -100,7 +100,7 @@ class TerminalThemePreviewCard extends StatelessWidget {
                       fontSize: compact
                           ? NautermFontSizes.labelLarge
                           : NautermFontSizes.labelMedium,
-                      fontWeight: NautermFontWeights.semibold,
+                      fontWeight: NautermFontWeights.regular,
                       letterSpacing: 0,
                       height: 1.08,
                     ),

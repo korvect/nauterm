@@ -1808,7 +1808,11 @@ void main() {
     expect(overviewBorder.left.color, isNot(Colors.transparent));
     expect(overviewBorder.top.style, BorderStyle.none);
 
-    await tester.tap(find.text('New workspace'));
+    final newWorkspace = find.text('New workspace');
+    final newWorkspaceLabel = tester.widget<Text>(newWorkspace);
+    expect(newWorkspaceLabel.style?.fontSize, 13);
+    expect(newWorkspaceLabel.style?.fontWeight, FontWeight.w400);
+    await tester.tap(newWorkspace);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
     final shellButtons = find.descendant(
@@ -2432,6 +2436,11 @@ void main() {
       matching: find.byType(Tooltip),
     );
     expect(shellButtons, findsWidgets);
+    final shellLabel = tester.widget<Text>(
+      find.descendant(of: shellButtons.first, matching: find.byType(Text)),
+    );
+    expect(shellLabel.style?.fontSize, 13);
+    expect(shellLabel.style?.fontWeight, FontWeight.w400);
     await tester.tap(shellButtons.first);
     await tester.pump(const Duration(milliseconds: 200));
 

@@ -28,7 +28,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('host search input uses medium control height', (tester) async {
+  testWidgets('host search uses the medium control typography', (tester) async {
     await tester.pumpWidget(NautermApp(onOpenSettings: () {}));
     await tester.pump();
 
@@ -39,7 +39,9 @@ void main() {
       of: searchInput,
       matching: find.byType(TextField),
     );
-    expect(tester.widget<TextField>(searchField).style?.fontSize, 14);
+    final style = tester.widget<TextField>(searchField).style;
+    expect(style?.fontSize, 13);
+    expect(style?.fontWeight, FontWeight.w400);
     expect(
       tester.widget<TextField>(searchField).decoration?.hintText,
       contains('tag:'),

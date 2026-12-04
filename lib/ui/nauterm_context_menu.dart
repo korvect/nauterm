@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import '../app/nauterm_theme.dart';
 import '../app/nauterm_localizations.dart';
 import 'nauterm_overlay.dart';
+import 'nauterm_typography.dart';
 
 const double nautermContextMenuRowHeight = 32;
 const double nautermContextMenuDividerHeight = 9;
@@ -1272,8 +1273,8 @@ class NautermDropdownItemContent extends StatelessWidget {
               color:
                   foreground ??
                   (selected ? accent : style?.foreground ?? palette.text),
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
+              fontSize: NautermFontSizes.body,
+              fontWeight: NautermFontWeights.regular,
               height: 1,
               letterSpacing: 0,
               decoration: TextDecoration.none,

@@ -560,7 +560,6 @@ class _QuickConnectShellGrid extends StatelessWidget {
           label: shell.label,
           tooltip: shell.label,
           variant: _WorkspaceButtonVariant.outlined,
-          size: _WorkspaceControlSize.small,
           fullWidth: true,
           onPressed: () => onSelected(shell),
         );
@@ -583,22 +582,20 @@ int _quickConnectShellColumnCount(
       (maxWidth - _quickConnectShellGridSpacing * (candidateColumnCount - 1)) /
       candidateColumnCount;
   final labelWidth =
-      buttonWidth - _WorkspaceControlSize.small.horizontalPadding * 2;
-  final textStyle = TextStyle(
-    fontSize: _WorkspaceControlSize.small.inputFontSize,
-    fontWeight: NautermFontWeights.semibold,
-    letterSpacing: 0,
-  );
+      buttonWidth - _WorkspaceControlSize.medium.horizontalPadding * 2;
+  final textStyle = DefaultTextStyle.of(context).style
+      .merge(NautermTextStyles.body)
+      .copyWith(letterSpacing: 0);
   final textScaler = MediaQuery.textScalerOf(context);
   final textDirection = Directionality.of(context);
   for (final shell in shells) {
-    final painter = TextPainter(
+    final width = TextPainter.computeWidth(
       text: TextSpan(text: tr(shell.label), style: textStyle),
       maxLines: 1,
       textDirection: textDirection,
       textScaler: textScaler,
-    )..layout();
-    if (painter.width > labelWidth) {
+    );
+    if (width > labelWidth) {
       return 3;
     }
   }

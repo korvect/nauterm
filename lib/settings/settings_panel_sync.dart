@@ -5175,10 +5175,7 @@ class _SettingsOutlineButton extends StatelessWidget {
           side: BorderSide(color: _softOutline),
           padding: const EdgeInsets.symmetric(horizontal: 11),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
-          textStyle: TextStyle(
-            fontSize: 12,
-            fontWeight: NautermFontWeights.medium,
-          ),
+          textStyle: NautermTextStyles.body,
         ),
         child: leading == null
             ? Text(tr(label))

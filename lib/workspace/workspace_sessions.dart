@@ -66,7 +66,6 @@ class _WorkspaceSessionsScaffoldState
                   icon: Icons.add_rounded,
                   onPressed: widget.onCreateWorkspace,
                   variant: _WorkspaceButtonVariant.filled,
-                  size: _WorkspaceControlSize.tiny,
                   fullWidth: true,
                   height: 32,
                 ),

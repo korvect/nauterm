@@ -221,10 +221,10 @@ class _SettingsNavItem extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: selected ? _primary : _mutedText,
-                        fontSize: 13,
+                        fontSize: NautermFontSizes.body,
                         fontWeight: selected
-                            ? NautermFontWeights.semibold
-                            : NautermFontWeights.medium,
+                            ? NautermFontWeights.medium
+                            : NautermFontWeights.regular,
                         letterSpacing: 0,
                       ),
                     ),
@@ -746,9 +746,9 @@ class _SettingsRow extends StatelessWidget {
           labelKey == null ? tr(title) : tr(labelKey, fallback: title),
           style: TextStyle(
             color: _text,
-            fontSize: 14,
+            fontSize: NautermFontSizes.bodyLarge,
             height: 1.4,
-            fontWeight: NautermFontWeights.medium,
+            fontWeight: NautermFontWeights.regular,
             letterSpacing: 0,
           ),
         ),

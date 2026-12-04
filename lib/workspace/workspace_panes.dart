@@ -448,6 +448,7 @@ class _KnownHostsToolbar extends StatelessWidget {
         _WorkspaceButton(
           label: context.tr('common.action.import', fallback: 'Import'),
           size: _WorkspaceControlSize.tiny,
+          fontSize: NautermFontSizes.body,
           variant: _WorkspaceButtonVariant.filled,
           height: _workspaceToolbarControlExtent,
           horizontalPadding: 12,

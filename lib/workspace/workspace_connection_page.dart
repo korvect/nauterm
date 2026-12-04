@@ -2855,7 +2855,7 @@ class _ConnectionButton extends StatelessWidget {
       label: compact && icon != null ? null : label,
       icon: icon,
       onPressed: onPressed,
-      size: small ? _WorkspaceControlSize.tiny : _WorkspaceControlSize.small,
+      size: small ? _WorkspaceControlSize.tiny : _WorkspaceControlSize.large,
       height: height,
       minWidth: compact ? height : null,
       horizontalPadding: compact

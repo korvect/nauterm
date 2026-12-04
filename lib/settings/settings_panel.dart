@@ -115,7 +115,7 @@ Color get _softOutline =>
 Color get _settingsFieldHover =>
     _settingsDark ? const Color(0xff3a3a3a) : const Color(0xfff8fafc);
 const double _settingsSelectHeight = 34;
-const double _settingsFieldFontSize = 14;
+const double _settingsFieldFontSize = NautermFontSizes.body;
 const double _settingsFieldTextHeight = 18;
 const int _settingsSelectMaximumVisibleRows = 6;
 const double _settingsCompactSidebarBreakpoint = 720;
@@ -1427,7 +1427,7 @@ class _SettingsPanelState extends State<SettingsPanel> {
           final compactSidebar =
               constraints.maxWidth < _settingsCompactSidebarBreakpoint;
           return DefaultTextStyle.merge(
-            style: TextStyle(color: palette.text),
+            style: NautermTextStyles.body.copyWith(color: palette.text),
             child: IconTheme.merge(
               data: IconThemeData(color: palette.text),
               child: DecoratedBox(

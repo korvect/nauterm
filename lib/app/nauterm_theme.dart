@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../ui/nauterm_typography.dart';
+
 @immutable
 class NautermPalette extends ThemeExtension<NautermPalette> {
   const NautermPalette({
@@ -134,6 +136,10 @@ ThemeData nautermTheme([Brightness brightness = Brightness.light]) {
   return ThemeData(
     brightness: brightness,
     colorScheme: colorScheme,
+    textTheme: const TextTheme(
+      bodyMedium: NautermTextStyles.body,
+      labelLarge: NautermTextStyles.body,
+    ),
     scaffoldBackgroundColor: palette.background,
     canvasColor: palette.surface,
     cardColor: palette.surface,

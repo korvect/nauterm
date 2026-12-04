@@ -6,7 +6,6 @@ const double _workspaceFieldAffixWidth = 16;
 const double _workspaceInputAffixGap = 4;
 const double _workspaceSelectAffixGap = 4;
 const double _workspaceTextareaScrollbarThickness = 6;
-const double _workspaceBaseControlFontSize = 14;
 
 enum _WorkspaceControlSize {
   tiny(24, 8),
@@ -27,8 +26,10 @@ enum _WorkspaceControlSize {
   };
 
   double get inputFontSize => switch (this) {
-    tiny => 12,
-    small || medium || large => _workspaceBaseControlFontSize,
+    tiny => NautermFontSizes.labelSmall,
+    small => NautermFontSizes.labelMedium,
+    medium => NautermFontSizes.body,
+    large => NautermFontSizes.bodyLarge,
   };
 
   double get inputLineHeight => 1.5;
@@ -95,6 +96,7 @@ class _WorkspaceButton extends StatelessWidget {
     this.fullWidth = false,
     this.iconGap = 6,
     this.horizontalPadding,
+    this.fontSize,
     this.height,
     this.width,
     this.minWidth,
@@ -113,6 +115,7 @@ class _WorkspaceButton extends StatelessWidget {
   final bool fullWidth;
   final double iconGap;
   final double? horizontalPadding;
+  final double? fontSize;
   final double? height;
   final double? width;
   final double? minWidth;
@@ -156,8 +159,10 @@ class _WorkspaceButton extends StatelessWidget {
 
     final buttonTextStyle = TextStyle(
       color: palette.foreground,
-      fontSize: size.inputFontSize,
-      fontWeight: NautermFontWeights.semibold,
+      fontSize: fontSize ?? size.inputFontSize,
+      fontWeight: type == _WorkspaceButtonType.primary
+          ? NautermFontWeights.medium
+          : NautermFontWeights.regular,
       letterSpacing: 0,
       decoration: variant == _WorkspaceButtonVariant.link
           ? TextDecoration.underline
@@ -2060,7 +2065,7 @@ class _WorkspaceFieldFrame extends StatelessWidget {
           labelStyle: TextStyle(
             color: hasError ? errorColor : muted,
             fontSize: size.inputFontSize,
-            fontWeight: NautermFontWeights.medium,
+            fontWeight: NautermFontWeights.regular,
             height: size.inputLineHeight,
             letterSpacing: 0,
           ),
@@ -2073,7 +2078,7 @@ class _WorkspaceFieldFrame extends StatelessWidget {
           hintStyle: TextStyle(
             color: muted,
             fontSize: size.inputFontSize,
-            fontWeight: NautermFontWeights.medium,
+            fontWeight: NautermFontWeights.regular,
             height: size.inputLineHeight,
             letterSpacing: 0,
           ),

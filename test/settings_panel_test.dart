@@ -1046,6 +1046,8 @@ void main() {
     final fontInput = tester.widget<TextField>(
       find.byKey(const ValueKey('settings-select-input')),
     );
+    expect(fontInput.style?.fontSize, 13);
+    expect(fontInput.style?.fontWeight, FontWeight.w400);
     expect(fontInput.cursorHeight, isNull);
     for (final x in [fontSelectRect.right - 19, fontSelectRect.right - 3]) {
       await tester.tapAt(Offset(x, fontInputRect.center.dy));

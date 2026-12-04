@@ -637,7 +637,7 @@ class _HostSearchBar extends StatelessWidget {
                         hintStyle: TextStyle(
                           color: _text.withValues(alpha: 0.66),
                           fontSize: _WorkspaceControlSize.medium.inputFontSize,
-                          fontWeight: NautermFontWeights.medium,
+                          fontWeight: NautermFontWeights.regular,
                           letterSpacing: 0,
                         ),
                       ),

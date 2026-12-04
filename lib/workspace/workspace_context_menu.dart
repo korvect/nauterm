@@ -301,10 +301,8 @@ class _ContextMenuRow extends StatelessWidget {
                       row.localizedLabel(context),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
+                      style: NautermTextStyles.body.copyWith(
                         color: color,
-                        fontSize: NautermFontSizes.labelLarge,
-                        fontWeight: NautermFontWeights.semibold,
                         letterSpacing: 0,
                       ),
                     ),
@@ -516,7 +514,7 @@ class _ShortcutBadge extends StatelessWidget {
         style: TextStyle(
           color: color,
           fontSize: NautermFontSizes.labelMedium,
-          fontWeight: NautermFontWeights.semibold,
+          fontWeight: NautermFontWeights.regular,
           letterSpacing: 0,
         ),
       ),

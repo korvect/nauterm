@@ -499,8 +499,10 @@ class _SidebarItemButton extends StatelessWidget {
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     color: _text,
-                                    fontSize: NautermFontSizes.labelLarge,
-                                    fontWeight: NautermFontWeights.medium,
+                                    fontSize: NautermFontSizes.body,
+                                    fontWeight: selected
+                                        ? NautermFontWeights.medium
+                                        : NautermFontWeights.regular,
                                     letterSpacing: 0,
                                   ),
                                 ),

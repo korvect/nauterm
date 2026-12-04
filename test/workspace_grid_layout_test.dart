@@ -196,6 +196,9 @@ void main() {
       await tester.tap(find.text('Host 2'), buttons: kSecondaryMouseButton);
       await tester.pumpAndSettle();
       expect(selected, {'host:2'});
+      final editMenuText = tester.widget<Text>(find.text('Edit Host'));
+      expect(editMenuText.style?.fontSize, 13);
+      expect(editMenuText.style?.fontWeight, FontWeight.w400);
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
