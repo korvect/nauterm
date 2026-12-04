@@ -196,6 +196,12 @@ void main() {
         .first;
     await tester.scrollUntilVisible(light, 200, scrollable: scrollable);
     expect(tester.getTopLeft(light).dy, tester.getTopLeft(dark).dy);
+    final search = find.byWidgetPredicate(
+      (widget) =>
+          widget is TextField &&
+          widget.decoration?.hintText == 'Search themes...',
+    );
+    expect(tester.getTopLeft(light).dy, tester.getRect(search).bottom + 10);
     await tester.tap(dark);
     await tester.pump();
     await tester.ensureVisible(

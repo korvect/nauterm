@@ -1,7 +1,12 @@
 use super::*;
+use crate::components::ControlMetrics;
 use crate::terminal_appearance::Palette as TerminalPalette;
 use crate::theme_preview::ThemePreview;
-use gpui_kit::component::Selectable;
+use gpui_kit::component::{Selectable, Size as ControlSize};
+
+const GALLERY_PADDING: Pixels = px(10.);
+const GALLERY_GAP: Pixels = px(10.);
+const GALLERY_MIN_HEIGHT: Pixels = px(620.);
 
 // Keep the palette's color names in English, matching the Flutter settings.
 const COLOR_NAMES: [&str; 23] = [
@@ -275,6 +280,7 @@ impl Settings {
     pub(super) fn theme_section(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let p = Palette::settings(self.values.dark);
         let compact = window.viewport_size().width < px(720.);
+        let search_height = px(ControlMetrics::settings_input(ControlSize::default()).height);
         let usable = (f32::from(window.viewport_size().width) - 252.).min(1000.);
         let gallery_width = if compact {
             usable - 20.
@@ -293,37 +299,80 @@ impl Settings {
         } else {
             0
         };
-        div().w_full().flex().flex_col().gap(px(14.))
-            .child(self.row("settings.terminal.followTheme.title", "settings.terminal.followTheme.description",
-                Switch::new("follow-terminal-appearance", "settings.terminal.followTheme.title", self.values.terminal.follow_app_theme)
-                    .on_change(cx.listener(|this, value, window, cx| {
-                        this.values.terminal.follow_app_theme = *value;
-                        this.changed(window, cx);
-                    }))))
-            .child(div().w_full().flex().items_start().gap(px(24.)).when(compact, |view| view.flex_col())
-            .child(div().min_w_0()
+        let previews = div()
+            .min_w_0()
+            .when(compact, |view| view.w_full())
+            .when(!compact, |view| view.flex_1())
+            .flex()
+            .flex_col()
+            .gap(px(14.))
+            .child(
+                div()
+                    .flex()
+                    .gap(px(8.))
+                    .children([false, true].into_iter().map(|dark| {
+                        let (theme, custom) = self.values.terminal.theme_for_mode(dark);
+                        let title = if custom.is_some() {
+                            "Custom".into()
+                        } else {
+                            theme.label()
+                        };
+                        let label = if dark {
+                            "settings.terminal.darkTheme"
+                        } else {
+                            "settings.terminal.lightTheme"
+                        };
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .flex()
+                            .flex_col()
+                            .gap(if compact { px(4.) } else { GALLERY_GAP })
+                            .child(
+                                div()
+                                    .when(!compact, |view| {
+                                        view.mt(GALLERY_PADDING + px(1.))
+                                            .h(search_height)
+                                            .flex()
+                                            .items_center()
+                                    })
+                                    .child(crate::localization::text(cx, label)),
+                            )
+                            .child(
+                                Button::new(if dark {
+                                    "edit-dark-terminal-theme"
+                                } else {
+                                    "edit-light-terminal-theme"
+                                })
+                                .ghost()
+                                .p_0()
+                                .h(px(ThemePreview::COMPACT_HEIGHT))
+                                .child(
+                                    ThemePreview::new(
+                                        title,
+                                        self.values.terminal.palette_for_mode(dark),
+                                    )
+                                    .compact()
+                                    .selected(self.edit_dark_terminal_theme == dark),
+                                )
+                                .on_click(cx.listener(
+                                    move |this, _, window, cx| {
+                                        this.edit_dark_terminal_theme = dark;
+                                        this.refresh_theme_colors(window, cx);
+                                    },
+                                )),
+                            )
+                    })),
+            )
+            .child(self.inspector(cx));
+
+        // The inspector establishes the desktop row height. Keep the
+        // virtualized list inside the gallery's resulting viewport.
+        let gallery = div().relative().min_w_0().min_h(GALLERY_MIN_HEIGHT)
                 .when(compact, |view| view.w_full())
                 .when(!compact, |view| view.flex_1())
-                .flex().flex_col().gap(px(14.))
-                .child(div().flex().gap(px(8.)).children([false, true].into_iter().map(|dark| {
-                    let (theme, custom) = self.values.terminal.theme_for_mode(dark);
-                    let title = if custom.is_some() { "Custom".into() } else { theme.label() };
-                    div().flex_1().min_w_0().flex().flex_col().gap(px(4.))
-                        .child(crate::localization::text(cx, if dark { "settings.terminal.darkTheme" } else { "settings.terminal.lightTheme" }))
-                        .child(Button::new(if dark { "edit-dark-terminal-theme" } else { "edit-light-terminal-theme" })
-                            .ghost().p_0().h(px(ThemePreview::COMPACT_HEIGHT))
-                            .child(ThemePreview::new(title, self.values.terminal.palette_for_mode(dark))
-                                .compact().selected(self.edit_dark_terminal_theme == dark))
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                this.edit_dark_terminal_theme = dark;
-                                this.refresh_theme_colors(window, cx);
-                            })))
-                })))
-                .child(self.inspector(cx)))
-            .child(div().min_w_0().h(px(620.))
-                .when(compact, |view| view.w_full())
-                .when(!compact, |view| view.flex_1())
-                .rounded(px(10.)).border_1().border_color(p.border).bg(p.sidebar).p(px(10.)).flex().flex_col().gap(px(10.))
+            .child(div().absolute().inset_0()
+                .rounded(px(10.)).border_1().border_color(p.border).bg(p.sidebar).p(GALLERY_PADDING).flex().flex_col().gap(GALLERY_GAP)
                 .child(Input::new(&self.theme_search).aria_label(crate::localization::text(cx, "common.label.searchThemes")).cleanable(true).prefix(Icon::new(IconName::Search).with_size(px(14.))))
                 .child(div().flex_1().min_h_0().overflow_hidden()
                     .when(!ready, |view| view.flex().items_center().justify_center().child(crate::components::Spinner::new()))
@@ -343,7 +392,38 @@ impl Settings {
                                     }))
                                     .children((end - start..columns).map(|_| div().flex_1().min_w_0()))
                             }).collect()
-                        })).track_scroll(&self.theme_scroll).size_full(), &self.theme_scroll))))))
+                        })).track_scroll(&self.theme_scroll).size_full(), &self.theme_scroll)))));
+
+        div()
+            .w_full()
+            .flex()
+            .flex_col()
+            .gap(px(14.))
+            .child(
+                self.row(
+                    "settings.terminal.followTheme.title",
+                    "settings.terminal.followTheme.description",
+                    Switch::new(
+                        "follow-terminal-appearance",
+                        "settings.terminal.followTheme.title",
+                        self.values.terminal.follow_app_theme,
+                    )
+                    .on_change(cx.listener(|this, value, window, cx| {
+                        this.values.terminal.follow_app_theme = *value;
+                        this.changed(window, cx);
+                    })),
+                ),
+            )
+            .child(
+                div()
+                    .w_full()
+                    .flex()
+                    .gap(px(24.))
+                    .when(compact, |view| view.flex_col().items_start())
+                    .when(!compact, |view| view.items_stretch())
+                    .child(previews)
+                    .child(gallery),
+            )
             .into_any_element()
     }
 }

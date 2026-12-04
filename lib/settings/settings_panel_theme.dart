@@ -1,5 +1,9 @@
 part of 'settings_panel.dart';
 
+const _settingsThemeGalleryInset = 10.0;
+const _settingsThemeGalleryBorderWidth = 1.0;
+const _settingsThemeCardsGap = 10.0;
+
 Widget _buildSettingsThemeSection(_SettingsPanelState state) {
   return Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -30,6 +34,11 @@ Widget _buildSettingsThemeSection(_SettingsPanelState state) {
 
 Widget _buildSettingsThemeEditor(_SettingsPanelState state) {
   final theme = state._effectiveTheme;
+  final headingHeight = math.max(
+    31.0,
+    MediaQuery.textScalerOf(state.context).scale(NautermFontSizes.body) * 1.25 +
+        14,
+  );
   final allThemes = state._allThemes;
   final filtered = state._themeSearchQuery.isEmpty
       ? allThemes
@@ -39,7 +48,7 @@ Widget _buildSettingsThemeEditor(_SettingsPanelState state) {
               t.theme.name.toLowerCase().contains(q);
         }).toList();
   return SizedBox(
-    height: 660,
+    height: 690,
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -48,7 +57,7 @@ Widget _buildSettingsThemeEditor(_SettingsPanelState state) {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildSettingsThemePreviews(state),
+              _buildSettingsThemePreviews(state, headingHeight: headingHeight),
               SizedBox(height: 14),
               Expanded(
                 child: Container(
@@ -175,19 +184,19 @@ Widget _buildSettingsThemeEditor(_SettingsPanelState state) {
             decoration: BoxDecoration(
               color: _surfaceContainer,
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: _softOutline),
+              border: Border.all(
+                color: _softOutline,
+                width: _settingsThemeGalleryBorderWidth,
+              ),
             ),
-            padding: const EdgeInsets.all(10),
+            padding: const EdgeInsets.all(_settingsThemeGalleryInset),
             child: Column(
               mainAxisSize: MainAxisSize.max,
               children: [
                 TextField(
-                  style: TextStyle(
-                    color: _mutedText,
-                    fontSize: 12,
-                    fontWeight: NautermFontWeights.regular,
-                  ),
+                  style: NautermTextStyles.body.copyWith(color: _mutedText),
                   decoration: InputDecoration(
+                    constraints: BoxConstraints.tightFor(height: headingHeight),
                     hintText: tr(
                       'settings.search.themes.hint',
                       fallback: 'Search themes...',
@@ -214,7 +223,7 @@ Widget _buildSettingsThemeEditor(_SettingsPanelState state) {
                   onChanged: (value) =>
                       state._mutate(() => state._themeSearchQuery = value),
                 ),
-                SizedBox(height: 10),
+                const SizedBox(height: _settingsThemeCardsGap),
                 if (filtered == null)
                   Expanded(
                     child: Center(
@@ -1293,7 +1302,10 @@ class _TerminalPaddingControlState extends State<_TerminalPaddingControl> {
   }
 }
 
-Widget _buildSettingsThemePreviews(_SettingsPanelState state) => Row(
+Widget _buildSettingsThemePreviews(
+  _SettingsPanelState state, {
+  required double headingHeight,
+}) => Row(
   children: [
     for (final dark in [false, true]) ...[
       if (dark) const SizedBox(width: 14),
@@ -1301,19 +1313,29 @@ Widget _buildSettingsThemePreviews(_SettingsPanelState state) => Row(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              tr(
-                dark
-                    ? 'settings.terminal.darkTheme'
-                    : 'settings.terminal.lightTheme',
-                fallback: dark ? 'Dark theme' : 'Light theme',
+            Padding(
+              padding: const EdgeInsets.only(
+                top:
+                    _settingsThemeGalleryInset +
+                    _settingsThemeGalleryBorderWidth,
+                bottom: _settingsThemeCardsGap,
               ),
-              style: TextStyle(
-                color: _text,
-                fontWeight: NautermFontWeights.medium,
+              child: SizedBox(
+                height: headingHeight,
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    tr(
+                      dark
+                          ? 'settings.terminal.darkTheme'
+                          : 'settings.terminal.lightTheme',
+                      fallback: dark ? 'Dark theme' : 'Light theme',
+                    ),
+                    style: NautermTextStyles.body.copyWith(color: _text),
+                  ),
+                ),
               ),
             ),
-            const SizedBox(height: 8),
             Material(
               color: Colors.transparent,
               child: InkWell(
