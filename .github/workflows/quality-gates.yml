@@ -69,6 +69,8 @@ jobs:
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component rustfmt,clippy
           rustup default "$RUST_TOOLCHAIN"
 
+      - uses: ./.github/actions/cache-cargo-downloads
+
       - name: Resolve Flutter dependencies
         if: inputs.client != 'rust'
         run: flutter pub get
@@ -83,7 +85,10 @@ jobs:
         run: flutter analyze --no-pub
 
       - name: Build libghostty-vt from release sources
-        run: bash scripts/ci/build_ghostty_linux.sh
+        uses: ./.github/actions/build-ghostty-linux
+        with:
+          arch: x86_64
+          zig-version: ${{ env.ZIG_VERSION }}
 
       - name: Build native library for Flutter tests
         if: inputs.client != 'rust'
@@ -136,16 +141,16 @@ jobs:
 
       - name: Build libghostty-vt from release sources
         if: runner.os == 'Linux'
-        run: bash scripts/ci/build_ghostty_linux.sh ${{ matrix.arch }}
+        uses: ./.github/actions/build-ghostty-linux
+        with:
+          arch: ${{ matrix.arch }}
+          zig-version: ${{ env.ZIG_VERSION }}
 
       - name: Install prebuilt libghostty-vt
-        if: runner.os == 'macOS'
-        run: bash scripts/ci/install_ghostty_macos.sh
-
-      - name: Install prebuilt libghostty-vt
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: ./scripts/ci/install_ghostty_windows.ps1 -Arch '${{ matrix.arch }}'
+        if: runner.os == 'macOS' || runner.os == 'Windows'
+        uses: ./.github/actions/install-ghostty-prebuilt
+        with:
+          arch: ${{ matrix.arch }}
 
       - uses: ilammy/msvc-dev-cmd@7defe9254715b088f12dddd9942945a3d75cdad5 # v1.9.0
         if: runner.os == 'Windows'
@@ -165,8 +170,9 @@ jobs:
 
       - name: Install and configure Windows OpenSSL
         if: runner.os == 'Windows'
-        shell: pwsh
-        run: ./scripts/ci/setup_windows_openssl.ps1 -Arch "${{ matrix.arch }}"
+        uses: ./.github/actions/setup-windows-openssl
+        with:
+          arch: ${{ matrix.arch }}
 
       - name: Verify Windows runtime architecture selection
         if: runner.os == 'Windows'
@@ -179,6 +185,10 @@ jobs:
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component clippy
           rustup default "$RUST_TOOLCHAIN"
           rustup target add "$CARGO_BUILD_TARGET"
+
+      - uses: ./.github/actions/cache-cargo-downloads
+        with:
+          scope: gpui
 
       - name: Check the GPUI client and shared Rust core
         run: cargo clippy -p nauterm-rs -p nauterm_cmd_integration --all-targets --locked -- -D warnings
@@ -207,9 +217,43 @@ jobs:
         if: runner.os == 'Windows'
         run: python scripts/tests/check_windows_shell_protocol.py --build-cmd --all-powershell
 
+      - name: Restore Sparkle download cache
+        if: runner.os == 'macOS'
+        uses: ./.github/actions/cache-macos-swiftpm
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          restore-only: 'true'
+
       - name: Assemble the macOS GPUI bundle
         if: runner.os == 'macOS'
         run: bash nauterm-rs/scripts/bundle-macos.sh debug
+
+  flutter-swiftpm-cache:
+    name: Flutter macOS dependencies
+    # Release tags can restore caches saved on the default branch.
+    if: github.event_name == 'push'
+    runs-on: xcode-27
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - id: swiftpm
+        uses: ./.github/actions/cache-macos-swiftpm
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        if: steps.swiftpm.outputs.cache-hit != 'true'
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Resolve Flutter macOS dependencies
+        if: steps.swiftpm.outputs.cache-hit != 'true'
+        timeout-minutes: 15
+        run: |
+          flutter pub get
+          flutter build macos --config-only --release --no-pub
 
   integration:
     name: Integration (${{ matrix.os }})
@@ -231,8 +275,10 @@ jobs:
           use-cache: ${{ runner.os != 'Linux' }}
 
       - name: Install prebuilt libghostty-vt
-        if: runner.os == 'macOS'
-        run: bash scripts/ci/install_ghostty_macos.sh
+        if: runner.os == 'macOS' || runner.os == 'Windows'
+        uses: ./.github/actions/install-ghostty-prebuilt
+        with:
+          arch: x86_64
 
       - uses: ilammy/msvc-dev-cmd@7defe9254715b088f12dddd9942945a3d75cdad5 # v1.9.0
         if: runner.os == 'Windows'
@@ -250,6 +296,8 @@ jobs:
           rustup toolchain install ${{ env.RUST_TOOLCHAIN }} --profile minimal
           rustup default ${{ env.RUST_TOOLCHAIN }}
 
+      - uses: ./.github/actions/cache-cargo-downloads
+
       - name: Install Linux integration dependencies
         if: runner.os == 'Linux'
         run: |
@@ -262,8 +310,9 @@ jobs:
 
       - name: Install and configure Windows OpenSSL
         if: runner.os == 'Windows'
-        shell: pwsh
-        run: ./scripts/ci/setup_windows_openssl.ps1
+        uses: ./.github/actions/setup-windows-openssl
+        with:
+          arch: x86_64
 
       - name: Resolve Flutter dependencies
         if: inputs.client != 'rust'
@@ -271,7 +320,10 @@ jobs:
 
       - name: Build libghostty-vt from release sources
         if: runner.os == 'Linux'
-        run: bash scripts/ci/build_ghostty_linux.sh
+        uses: ./.github/actions/build-ghostty-linux
+        with:
+          arch: x86_64
+          zig-version: ${{ env.ZIG_VERSION }}
 
       - name: Run native integration tests
         run: cargo test --manifest-path native/nauterm_core/Cargo.toml --locked --features integration-tests,test-credential-store -- --test-threads=1

@@ -1,0 +1,23 @@
+name: Build Linux libghostty-vt
+description: Reuse the static library built from the pinned Ghostty release sources.
+inputs:
+  arch:
+    description: Linux target architecture, either x86_64 or arm64.
+    required: true
+  zig-version:
+    description: Installed Zig version used to compile the library.
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        path: ${{ runner.temp }}/nauterm-ghostty-vt/${{ inputs.arch }}/libghostty-vt.a
+        key: ghostty-vt-linux-v1-${{ inputs.arch }}-${{ inputs.zig-version }}-${{ hashFiles('scripts/ci/build_ghostty_linux.sh') }}
+
+    - name: Prepare libghostty-vt
+      shell: bash
+      env:
+        GHOSTTY_BUILD_ARCH: ${{ inputs.arch }}
+        NAUTERM_GHOSTTY_VT_CACHE_DIR: ${{ runner.temp }}/nauterm-ghostty-vt/${{ inputs.arch }}
+      run: bash scripts/ci/build_ghostty_linux.sh "$GHOSTTY_BUILD_ARCH"

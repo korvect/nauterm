@@ -1,50 +1,85 @@
 #requires -Version 7.0
 param(
   [ValidateSet("x86_64", "arm64")]
-  [string]$Arch = "x86_64"
+  [string]$Arch = "x86_64",
+  [ValidateSet("Resolve", "Download", "Install")]
+  [string]$Step = "Install",
+  [string]$SelectedPackage
 )
 
 $ErrorActionPreference = "Stop"
 
 $opensslVersionPattern = "4.1.*"
 $manifestUrl = "https://raw.githubusercontent.com/slproweb/opensslhashes/master/win32_openssl_hashes.json"
-$manifest = Invoke-RestMethod -Uri $manifestUrl -MaximumRetryCount 3 -RetryIntervalSec 5
 $packageArchitecture = if ($Arch -eq "arm64") { "ARM" } else { "INTEL" }
 $packagePrefix = if ($Arch -eq "arm64") { "Win64ARMOpenSSL-" } else { "Win64OpenSSL-" }
-$package = $manifest.files.PSObject.Properties |
-  ForEach-Object {
-    [PSCustomObject]@{
-      Name = $_.Name
-      Version = $_.Value.basever
-      Architecture = $_.Value.arch
-      Bits = $_.Value.bits
-      Light = $_.Value.light
-      Installer = $_.Value.installer
-      Url = $_.Value.url
-      Sha256 = $_.Value.sha256
+if ($SelectedPackage) {
+  $package = ConvertFrom-Json -InputObject $SelectedPackage
+} else {
+  $manifest = Invoke-RestMethod -Uri $manifestUrl -MaximumRetryCount 3 -RetryIntervalSec 5
+  $package = $manifest.files.PSObject.Properties |
+    Where-Object {
+      $_.Name.StartsWith($packagePrefix) -and
+      $_.Value.arch -eq $packageArchitecture -and
+      $_.Value.bits -eq 64 -and
+      -not $_.Value.light -and
+      $_.Value.installer -eq "exe" -and
+      $_.Value.basever -like $opensslVersionPattern
+    } |
+    Sort-Object { [version]$_.Value.basever } -Descending |
+    Select-Object -First 1 |
+    ForEach-Object {
+      [PSCustomObject]@{
+        Name = $_.Name
+        Version = $_.Value.basever
+        Architecture = $_.Value.arch
+        Url = $_.Value.url
+        Sha256 = $_.Value.sha256
+      }
     }
-  } |
-  Where-Object {
-    $_.Name.StartsWith($packagePrefix) -and
-    $_.Architecture -eq $packageArchitecture -and
-    $_.Bits -eq 64 -and
-    -not $_.Light -and
-    $_.Installer -eq "exe" -and
-    $_.Version -like $opensslVersionPattern
-  } |
-  Sort-Object { [version]$_.Version } -Descending |
-  Select-Object -First 1
+}
 if ($null -eq $package) {
   throw "No $Arch OpenSSL $opensslVersionPattern installer found in $manifestUrl"
 }
-
-$installer = Join-Path $env:TEMP $package.Name
-Write-Host "Downloading $($package.Url)"
-Invoke-WebRequest -Uri $package.Url -OutFile $installer -UseBasicParsing -MaximumRetryCount 3 -RetryIntervalSec 5
-$actualSha256 = (Get-FileHash -Path $installer -Algorithm SHA256).Hash.ToLowerInvariant()
-if ($actualSha256 -ne $package.Sha256.ToLowerInvariant()) {
-  throw "SHA-256 mismatch for $($package.Name): expected $($package.Sha256), got $actualSha256"
+if ($package.Architecture -ne $packageArchitecture -or $package.Sha256 -notmatch '^[0-9a-f]{64}$') {
+  throw "Invalid OpenSSL installer metadata for $Arch"
 }
+
+$expectedSha256 = $package.Sha256.ToLowerInvariant()
+$tempRoot = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { [IO.Path]::GetTempPath() }
+$installerDir = Join-Path $tempRoot "nauterm-openssl"
+$installer = Join-Path $installerDir "$Arch-$expectedSha256.exe"
+if ($Step -eq "Resolve") {
+  if (-not $env:GITHUB_OUTPUT) { throw "Resolve requires GITHUB_OUTPUT." }
+  Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value @(
+    "package=$($package | ConvertTo-Json -Compress)"
+    "installer=$installer"
+    "sha256=$expectedSha256"
+  )
+  return
+}
+
+$cachedSha256 = if (Test-Path -LiteralPath $installer -PathType Leaf) {
+  (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToLowerInvariant()
+}
+if ($cachedSha256 -eq $expectedSha256) {
+  Write-Host "Using verified OpenSSL installer $($package.Name)"
+} else {
+  New-Item -ItemType Directory -Path $installerDir -Force | Out-Null
+  $download = "$installer.$PID.download"
+  try {
+    Write-Host "Downloading $($package.Url)"
+    Invoke-WebRequest -Uri $package.Url -OutFile $download -UseBasicParsing -MaximumRetryCount 3 -RetryIntervalSec 5
+    $actualSha256 = (Get-FileHash -LiteralPath $download -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($actualSha256 -ne $expectedSha256) {
+      throw "SHA-256 mismatch for $($package.Name): expected $expectedSha256, got $actualSha256"
+    }
+    Move-Item -LiteralPath $download -Destination $installer -Force
+  } finally {
+    Remove-Item -LiteralPath $download -Force -ErrorAction SilentlyContinue
+  }
+}
+if ($Step -eq "Download") { return }
 
 $opensslDir = if ($Arch -eq "arm64") { "C:\OpenSSL-Win-arm64" } else { "C:\OpenSSL-Win64" }
 Write-Host "Installing $Arch OpenSSL $($package.Version) to $opensslDir"

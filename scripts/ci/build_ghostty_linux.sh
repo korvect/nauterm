@@ -7,6 +7,14 @@ case "${1:-$(uname -m)}" in
   *) echo "Unsupported Linux architecture: ${1:-$(uname -m)}" >&2; exit 1 ;;
 esac
 
+cache_dir="${NAUTERM_GHOSTTY_VT_CACHE_DIR:-}"
+if [ -n "$cache_dir" ] && [ -s "$cache_dir/libghostty-vt.a" ] &&
+    ar t "$cache_dir/libghostty-vt.a" >/dev/null 2>&1; then
+  printf 'Using cached libghostty-vt for %s\n' "$target"
+  printf 'NAUTERM_GHOSTTY_VT_LIB_DIR=%s\n' "$cache_dir" >> "${GITHUB_ENV:?}"
+  exit 0
+fi
+
 # Keep the release version in sync with GHOSTTY_LIB_VERSION in build.rs.
 version=1.0.2
 release="libghostty-vt-$version"
@@ -40,5 +48,13 @@ lib_dir="$work_dir/install/lib"
 if [ ! -s "$lib_dir/libghostty-vt.a" ]; then
   echo "libghostty-vt static library missing for $target" >&2
   exit 1
+fi
+if [ -n "$cache_dir" ]; then
+  mkdir -p "$cache_dir"
+  cached_archive="$(mktemp "$cache_dir/libghostty-vt.XXXXXX")"
+  trap 'rm -f "$cached_archive"' EXIT
+  cp "$lib_dir/libghostty-vt.a" "$cached_archive"
+  mv -f "$cached_archive" "$cache_dir/libghostty-vt.a"
+  lib_dir="$cache_dir"
 fi
 printf 'NAUTERM_GHOSTTY_VT_LIB_DIR=%s\n' "$lib_dir" >> "${GITHUB_ENV:?}"

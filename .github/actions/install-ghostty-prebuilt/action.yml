@@ -1,0 +1,26 @@
+name: Install prebuilt libghostty-vt
+description: Verify and install the official macOS or Windows libghostty-vt archive.
+inputs:
+  arch:
+    description: Windows target architecture.
+    required: false
+runs:
+  using: composite
+  steps:
+    - name: Cache the libghostty-vt archive
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        path: ${{ runner.temp }}/nauterm-ghostty-vt-archives
+        key: ghostty-vt-prebuilt-v1-${{ runner.os }}-${{ runner.os == 'Windows' && inputs.arch || 'universal' }}-${{ hashFiles('scripts/ci/install_ghostty_macos.sh', 'scripts/ci/install_ghostty_windows.ps1') }}
+
+    - name: Install the macOS universal archive
+      if: runner.os == 'macOS'
+      shell: bash
+      run: bash scripts/ci/install_ghostty_macos.sh
+
+    - name: Install the Windows archive
+      if: runner.os == 'Windows'
+      shell: pwsh
+      env:
+        GHOSTTY_ARCH: ${{ inputs.arch }}
+      run: ./scripts/ci/install_ghostty_windows.ps1 -Arch $env:GHOSTTY_ARCH

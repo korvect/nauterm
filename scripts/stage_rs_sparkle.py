@@ -6,8 +6,10 @@ import hashlib
 import os
 from pathlib import Path
 import plistlib
+import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import urllib.request
 
@@ -38,11 +40,22 @@ def sdk(project: Path) -> Path:
     with tempfile.TemporaryDirectory(prefix="sparkle-download-", dir=cache.parent) as temporary:
         work = Path(temporary)
         archive = work / "sdk.zip"
-        request = urllib.request.Request(URL, headers={"User-Agent": "Nauterm-RS-build"})
-        with urllib.request.urlopen(request, timeout=120) as response, archive.open("wb") as output:
-            shutil.copyfileobj(response, output)
-        if hashlib.sha256(archive.read_bytes()).hexdigest() != SHA256:
-            raise RuntimeError("Sparkle SDK checksum mismatch")
+        # SwiftPM uses the download URL as an identifier for its cached ZIP.
+        cache_name = re.sub(r"[^A-Za-z0-9_]", "_", URL)
+        swiftpm_archive = Path.home() / "Library/Caches/org.swift.swiftpm/artifacts" / cache_name
+        try:
+            cached_bytes = swiftpm_archive.read_bytes()
+        except OSError:
+            cached_bytes = b""
+        if hashlib.sha256(cached_bytes).hexdigest() == SHA256:
+            archive.write_bytes(cached_bytes)
+            print(f"Using Sparkle {VERSION} from the SwiftPM download cache.", file=sys.stderr)
+        else:
+            request = urllib.request.Request(URL, headers={"User-Agent": "Nauterm-RS-build"})
+            with urllib.request.urlopen(request, timeout=120) as response, archive.open("wb") as output:
+                shutil.copyfileobj(response, output)
+            if hashlib.sha256(archive.read_bytes()).hexdigest() != SHA256:
+                raise RuntimeError("Sparkle SDK checksum mismatch")
         unpacked = work / "sdk"
         subprocess.run(["ditto", "-x", "-k", str(archive), str(unpacked)], check=True)
         if not (unpacked / RELATIVE).is_dir():

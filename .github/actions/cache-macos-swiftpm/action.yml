@@ -1,0 +1,33 @@
+name: Cache macOS SwiftPM dependencies
+description: Reuse SwiftPM repositories and binary archives across macOS jobs.
+inputs:
+  flutter-version:
+    description: Flutter SDK version used by the build.
+    required: true
+  restore-only:
+    description: Restore the shared cache without saving changes to it.
+    default: 'false'
+outputs:
+  cache-hit:
+    description: Whether the exact dependency cache was restored.
+    value: ${{ steps.swiftpm.outputs.cache-hit || steps.restore.outputs.cache-hit }}
+runs:
+  using: composite
+  steps:
+    - id: swiftpm
+      if: inputs.restore-only != 'true'
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        path: |
+          ~/Library/Caches/org.swift.swiftpm/repositories
+          ~/Library/Caches/org.swift.swiftpm/artifacts
+        key: flutter-swiftpm-v1-${{ inputs.flutter-version }}-${{ hashFiles('pubspec.lock', 'macos/**/Package.resolved') }}
+
+    - id: restore
+      if: inputs.restore-only == 'true'
+      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        path: |
+          ~/Library/Caches/org.swift.swiftpm/repositories
+          ~/Library/Caches/org.swift.swiftpm/artifacts
+        key: flutter-swiftpm-v1-${{ inputs.flutter-version }}-${{ hashFiles('pubspec.lock', 'macos/**/Package.resolved') }}

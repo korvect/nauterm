@@ -159,8 +159,14 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
+      - name: Restore SwiftPM cache
+        uses: ./.github/actions/cache-macos-swiftpm
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          restore-only: ${{ matrix.client == 'rust' }}
+
       - name: Install prebuilt libghostty-vt
-        run: bash scripts/ci/install_ghostty_macos.sh
+        uses: ./.github/actions/install-ghostty-prebuilt
 
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         if: env.RELEASE_CLIENT != 'rust'
@@ -173,9 +179,18 @@ jobs:
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
           rustup default "$RUST_TOOLCHAIN"
 
+      - uses: ./.github/actions/cache-cargo-downloads
+        with:
+          scope: ${{ matrix.client == 'rust' && 'gpui' || 'core' }}
+
       - name: Resolve Flutter dependencies
         if: env.RELEASE_CLIENT != 'rust'
         run: flutter pub get
+
+      - name: Resolve Flutter macOS Swift packages
+        if: matrix.client == 'flutter'
+        timeout-minutes: 15
+        run: flutter build macos --config-only --release --no-pub
 
       - name: Install macOS integration dependencies
         if: matrix.arch == 'arm64'
@@ -332,12 +347,19 @@ jobs:
           sudo gem install fpm --version 1.17.0 --no-document
 
       - name: Build libghostty-vt from release sources
-        run: bash scripts/ci/build_ghostty_linux.sh ${{ matrix.arch }}
+        uses: ./.github/actions/build-ghostty-linux
+        with:
+          arch: ${{ matrix.arch }}
+          zig-version: ${{ env.ZIG_VERSION }}
 
       - name: Install pinned Rust toolchain
         run: |
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
           rustup default "$RUST_TOOLCHAIN"
+
+      - uses: ./.github/actions/cache-cargo-downloads
+        with:
+          scope: ${{ matrix.client == 'rust' && 'gpui' || 'core' }}
 
       - name: Resolve Flutter dependencies
         if: env.RELEASE_CLIENT != 'rust'
@@ -414,8 +436,9 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Install prebuilt libghostty-vt
-        shell: pwsh
-        run: ./scripts/ci/install_ghostty_windows.ps1 -Arch '${{ matrix.arch }}'
+        uses: ./.github/actions/install-ghostty-prebuilt
+        with:
+          arch: ${{ matrix.arch }}
 
       - uses: ilammy/msvc-dev-cmd@7defe9254715b088f12dddd9942945a3d75cdad5 # v1.9.0
         with:
@@ -449,9 +472,14 @@ jobs:
             rustup target add aarch64-pc-windows-msvc
           }
 
+      - uses: ./.github/actions/cache-cargo-downloads
+        with:
+          scope: ${{ matrix.client == 'rust' && 'gpui' || 'core' }}
+
       - name: Install and configure Windows OpenSSL
-        shell: pwsh
-        run: ./scripts/ci/setup_windows_openssl.ps1 -Arch "${{ matrix.arch }}"
+        uses: ./.github/actions/setup-windows-openssl
+        with:
+          arch: ${{ matrix.arch }}
 
       - name: Resolve Flutter dependencies
         if: env.RELEASE_CLIENT != 'rust'

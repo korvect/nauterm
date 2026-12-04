@@ -1,0 +1,43 @@
+name: Set up Windows OpenSSL
+description: Cache the verified OpenSSL installer and prepare its native build environment.
+inputs:
+  arch:
+    description: OpenSSL target architecture (x86_64 or arm64).
+    default: x86_64
+runs:
+  using: composite
+  steps:
+    - name: Resolve OpenSSL installer
+      id: openssl
+      shell: pwsh
+      env:
+        OPENSSL_ARCH: ${{ inputs.arch }}
+      run: ./scripts/ci/setup_windows_openssl.ps1 -Arch $env:OPENSSL_ARCH -Step Resolve
+
+    - name: Restore OpenSSL installer
+      id: cache
+      uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        path: ${{ steps.openssl.outputs.installer }}
+        key: windows-openssl-${{ inputs.arch }}-${{ steps.openssl.outputs.sha256 }}
+
+    - name: Download and verify OpenSSL installer
+      shell: pwsh
+      env:
+        OPENSSL_ARCH: ${{ inputs.arch }}
+        OPENSSL_PACKAGE: ${{ steps.openssl.outputs.package }}
+      run: ./scripts/ci/setup_windows_openssl.ps1 -Arch $env:OPENSSL_ARCH -Step Download -SelectedPackage $env:OPENSSL_PACKAGE
+
+    - name: Save verified OpenSSL installer
+      if: steps.cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+      with:
+        path: ${{ steps.openssl.outputs.installer }}
+        key: ${{ steps.cache.outputs.cache-primary-key }}
+
+    - name: Install OpenSSL and configure the environment
+      shell: pwsh
+      env:
+        OPENSSL_ARCH: ${{ inputs.arch }}
+        OPENSSL_PACKAGE: ${{ steps.openssl.outputs.package }}
+      run: ./scripts/ci/setup_windows_openssl.ps1 -Arch $env:OPENSSL_ARCH -SelectedPackage $env:OPENSSL_PACKAGE
