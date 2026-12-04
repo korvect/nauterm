@@ -7,9 +7,9 @@ impl Nauterm {
         let colors = DialogColors::workspace(self.data.dark);
         if let Some(action) = self.exiting {
             let title = if action == crate::settings::ExitAction::Restart {
-                "Restarting Nauterm RS"
+                "workspace.exit.restarting.title"
             } else {
-                "Closing Nauterm RS"
+                "workspace.exit.closing.title"
             };
             return Some(
                 crate::components::Dialog::new("application-exit-progress", title)

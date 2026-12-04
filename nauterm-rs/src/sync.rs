@@ -68,9 +68,9 @@ impl Strategy {
     pub const ALL: [Self; 3] = [Self::SmartMerge, Self::LocalWins, Self::RemoteWins];
     pub fn label(self) -> &'static str {
         match self {
-            Self::SmartMerge => "Smart Merge",
-            Self::LocalWins => "Local Overwrite Cloud",
-            Self::RemoteWins => "Cloud Overwrite Local",
+            Self::SmartMerge => "settings.sync.mergeStrategy.smartMerge",
+            Self::LocalWins => "settings.sync.mergeStrategy.localWins",
+            Self::RemoteWins => "settings.sync.mergeStrategy.remoteWins",
         }
     }
 }

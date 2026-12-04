@@ -155,7 +155,7 @@ void main() {
           'settings.sync.status.viaProvider',
           args: const {'provider': 'S3'},
         ),
-        '通过 S3',
+        '通过服务商 S3',
       );
       expect(chinese.tr('settings.sync.mergeStrategy.smartMerge'), '智能合并');
       expect(chinese.tr('settings.sync.mergeStrategy.label'), '合并策略');
@@ -171,7 +171,7 @@ void main() {
       );
       expect(
         chinese.tr('settings.sync.key.localAvailable.label'),
-        '同步 DEK 已在本地可用',
+        '同步数据密钥（DEK）已在本机保存',
       );
       expect(
         chinese.tr('settings.sync.key.localAvailable.description'),
@@ -179,7 +179,7 @@ void main() {
       );
       expect(
         chinese.tr('settings.sync.key.masterKeyNotStored.description'),
-        '主密钥仅用于封装或解封随机同步 DEK。',
+        '主密钥仅用于保护随机生成的同步数据密钥（DEK），不会保存在设备上。',
       );
       expect(
         chinese.tr('settings.shortcuts.action.newLocalTerminal'),

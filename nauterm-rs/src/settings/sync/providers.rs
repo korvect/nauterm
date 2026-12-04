@@ -30,9 +30,9 @@ impl Editor {
             .map(|field| {
                 let value = draft.value(field);
                 let hint = if field.credential && draft.has_credentials() {
-                    "Saved; leave blank to keep"
+                    "settings.sync.providerForm.field.savedPlaceholder"
                 } else if field.credential {
-                    "Enter credential"
+                    "settings.sync.providerForm.field.credentialPlaceholder"
                 } else if field.key == "gist_id" {
                     "settings.label.createAutomatically"
                 } else {
@@ -316,17 +316,21 @@ impl Panel {
             |key: &str| matches!(key, "prefix" | "root" | "filename" | "path" | "branch");
         let wide = |key: &str| matches!(key, "endpoint" | "repository_url");
         let mut groups: [(&'static str, &'static str, Vec<AnyElement>); 3] = [
-            ("CONNECTION", "", Vec::new()),
             (
-                "CREDENTIALS",
+                "settings.sync.providerForm.group.connection",
+                "",
+                Vec::new(),
+            ),
+            (
+                "settings.sync.providerForm.group.credentials",
                 if editor.draft.has_credentials() {
-                    "Leave blank to keep saved values"
+                    "settings.sync.providerForm.credentials.savedHint"
                 } else {
-                    "Encrypted on this device"
+                    "settings.sync.providerForm.credentials.encryptedHint"
                 },
                 Vec::new(),
             ),
-            ("LOCATION", "", Vec::new()),
+            ("settings.sync.providerForm.group.location", "", Vec::new()),
         ];
         let mut pending: [Vec<AnyElement>; 3] = [Vec::new(), Vec::new(), Vec::new()];
         let flush = |row: &mut Vec<AnyElement>, out: &mut Vec<AnyElement>| {

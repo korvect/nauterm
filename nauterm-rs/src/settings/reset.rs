@@ -13,8 +13,8 @@ impl Scope {
     }
     fn notice(self) -> &'static str {
         match self {
-            Self::Page(_) => "Page reset to defaults.",
-            Self::All => "All settings reset to defaults.",
+            Self::Page(_) => "settings.reset.page.success",
+            Self::All => "settings.reset.all.success",
         }
     }
 }

@@ -55,11 +55,12 @@ impl Settings {
             p.hover
         };
         let column = |weight| div().flex_1().flex_grow(weight).min_w_0();
-        let heading = |title: &'static str, weight| {
+        let heading = |key: &'static str, weight| {
+            let title = crate::localization::text(cx, key);
             column(weight)
-                .id(SharedString::from(format!("shortcut-heading-{title}")))
+                .id(SharedString::from(format!("shortcut-heading-{key}")))
                 .role(Role::ColumnHeader)
-                .aria_label(title)
+                .aria_label(title.clone())
                 .text_size(px(10.))
                 .line_height(px(14.))
                 .font_weight(FontWeight::BOLD)
@@ -97,9 +98,9 @@ impl Settings {
                         p.sidebar
                     })
                     .rounded_t(px(8.))
-                    .child(heading("SCOPE", 2.))
-                    .child(heading("ACTION", 4.))
-                    .child(heading("SHORTCUT", 3.))
+                    .child(heading("settings.shortcuts.column.scope", 2.))
+                    .child(heading("settings.shortcuts.column.action", 4.))
+                    .child(heading("settings.shortcuts.column.shortcut", 3.))
                     .child(div().w(px(72.)).flex_shrink_0()),
             );
         for (index, command) in Command::ALL.into_iter().enumerate() {

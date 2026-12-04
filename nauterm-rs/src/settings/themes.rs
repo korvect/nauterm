@@ -240,11 +240,23 @@ impl Settings {
             .p(px(14.))
             .flex()
             .flex_col()
-            .child(group("PRIMARY".into(), 10., self.color_row(0..3, false)))
+            .child(group(
+                crate::localization::text(cx, "settings.terminal.theme.group.primary"),
+                10.,
+                self.color_row(0..3, false),
+            ))
             .child(divider())
-            .child(group("CURSOR".into(), 10., self.color_row(3..5, false)))
+            .child(group(
+                crate::localization::text(cx, "settings.terminal.theme.group.cursor"),
+                10.,
+                self.color_row(3..5, false),
+            ))
             .child(divider())
-            .child(group("SELECTION".into(), 10., self.color_row(5..7, false)))
+            .child(group(
+                crate::localization::text(cx, "settings.terminal.theme.group.selection"),
+                10.,
+                self.color_row(5..7, false),
+            ))
             .child(divider())
             .child(group(
                 crate::localization::text(cx, "settings.terminal.theme.ansiColors.label"),

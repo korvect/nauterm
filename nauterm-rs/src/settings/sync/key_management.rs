@@ -360,7 +360,7 @@ impl Panel {
                                 ));
                             }
                         }
-                        this.notice = Some("Local sync key cache cleared.".into());
+                        this.notice = Some("settings.sync.forgetKey.success".into());
                         cx.emit(Event::Unlocked);
                     }
                     Err(error) => this.error = Some(error.to_string()),
