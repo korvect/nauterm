@@ -621,6 +621,50 @@ void main() {
     expect(find.text('代码片段'), findsNWidgets(2));
   });
 
+  testWidgets('saved serial host cards show only the protocol label', (
+    tester,
+  ) async {
+    final directory = Directory.systemTemp.createTempSync(
+      'nauterm-serial-card-',
+    );
+    final paths = NautermPaths(
+      configDirectory: directory,
+      dataDirectory: directory,
+    );
+    File(nautermLinuxDefaultConfigAsset).copySync(paths.configFile.path);
+    final controller = NautermWorkspaceController(
+      dataPaths: paths,
+      dataLoader: (_, _) async => const NautermWorkspaceData(
+        hosts: [
+          HostEntry(
+            id: 43,
+            name: 'Serial host fixture',
+            type: NautermHostType.serial,
+            serialPort: '/dev/cu.fixture-console',
+            serialBaudRate: 115200,
+          ),
+        ],
+      ),
+    );
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      controller.dispose();
+      directory.deleteSync(recursive: true);
+    });
+    var ready = false;
+    unawaited(controller.initialDataReady.then((_) => ready = true));
+    await tester.pumpWidget(
+      NautermApp(onOpenSettings: () {}, workspaceController: controller),
+    );
+    await _pumpUntil(tester, () => ready);
+
+    final card = find.byKey(const ValueKey('workspace-item-card:host:43'));
+    expect(
+      find.descendant(of: card, matching: find.text('serial')),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('workspace toolbar searches can focus and show empty results', (
     tester,
   ) async {

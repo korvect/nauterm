@@ -53,10 +53,6 @@ _HostItem _mapHost(
   final tagNames = [for (final uuid in host.tagUuids) ?tagsByUuid[uuid]];
   final protocols = [
     if (host.type != NautermHostType.remote) type,
-    if (host.type == NautermHostType.serial) ...[
-      ?host.serialPort,
-      if (host.serialBaudRate != null) '${host.serialBaudRate} baud',
-    ],
     if (host.sshEnabled && host.type == NautermHostType.remote) 'ssh',
     if (host.moshEnabled && host.type == NautermHostType.remote) 'mosh',
     if (host.telnetEnabled && host.type == NautermHostType.remote) 'telnet',
@@ -71,7 +67,7 @@ _HostItem _mapHost(
     id: host.id ?? 0,
     uuid: host.uuid,
     name: host.name,
-    subtitle: details.join(', '),
+    subtitle: host.type == NautermHostType.serial ? type : details.join(', '),
     icon: host.type == NautermHostType.serial
         ? Icons.usb_rounded
         : host.type == NautermHostType.local
