@@ -1,7 +1,8 @@
 use super::{Config, Flow, Parity, Port, default_port};
 use crate::{
     components::{
-        Button, ButtonCustomVariant, Segmented, SelectModel, SelectOption, motion::Transition,
+        Button, ButtonCustomVariant, Segmented, SelectEvent, SelectModel, SelectOption,
+        motion::Transition,
     },
     host_session::Encoding,
     native::Core,
@@ -113,7 +114,7 @@ impl Connection {
             window,
             cx,
         );
-        let inputs = [&path, &baud]
+        let mut inputs: Vec<_> = [&path, &baud]
             .into_iter()
             .map(|input| {
                 cx.subscribe(input, |this: &mut Self, _, event: &InputEvent, cx| {
@@ -125,6 +126,16 @@ impl Connection {
                 })
             })
             .collect();
+        inputs.push(cx.subscribe(
+            &encoding.state,
+            |view, _, event: &SelectEvent<Encoding>, cx| {
+                if matches!(event, SelectEvent::Confirm(_)) {
+                    view.error = None;
+                    view.validation_error = None;
+                    cx.notify();
+                }
+            },
+        ));
         let mut view = Self {
             core,
             path,
@@ -517,6 +528,7 @@ impl Render for Connection {
             .flex_col()
             .gap(px(12.))
             .child(self.rates.digits_field("workspace.label.baudRate", false))
+            .child(self.encoding.field("common.label.encoding", false))
             .child(self.option_segments(cx))
             .when_some(
                 crate::components::validation_message(self.validation_error.as_deref(), cx),

@@ -555,22 +555,9 @@ class _SerialAdvancedFields extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          _WorkspaceSelect<String>(
-                            label: context.tr(
-                              'common.label.encoding',
-                              fallback: 'Encoding',
-                            ),
-                            value: _normalizeHostEncoding(controller.encoding),
+                          _SerialEncodingField(
+                            controller: controller,
                             size: size,
-                            items: [
-                              for (final encoding in _hostEncodingOptions)
-                                DropdownMenuItem(
-                                  value: encoding,
-                                  child: Text(encoding),
-                                ),
-                            ],
-                            onChanged: (value) =>
-                                controller.updateOptions(encoding: value),
                           ),
                           const SizedBox(height: 12),
                           _SerialOptionSegments(controller: controller),
@@ -872,6 +859,25 @@ class _SerialBaudRateField extends StatelessWidget {
   );
 }
 
+class _SerialEncodingField extends StatelessWidget {
+  const _SerialEncodingField({required this.controller, required this.size});
+
+  final _SerialConnectionFormController controller;
+  final _WorkspaceControlSize size;
+
+  @override
+  Widget build(BuildContext context) => _WorkspaceSelect<String>(
+    label: context.tr('common.label.encoding', fallback: 'Encoding'),
+    value: _normalizeHostEncoding(controller.encoding),
+    size: size,
+    items: [
+      for (final encoding in _hostEncodingOptions)
+        DropdownMenuItem(value: encoding, child: Text(encoding)),
+    ],
+    onChanged: (encoding) => controller.updateOptions(encoding: encoding),
+  );
+}
+
 class _SerialConnectionFields extends StatelessWidget {
   const _SerialConnectionFields({required this.controller, this.fieldGap = 12});
 
@@ -907,6 +913,8 @@ class _SerialConnectionFields extends StatelessWidget {
             SizedBox(height: fieldGap),
           ],
           _SerialBaudRateField(controller: controller, size: _size),
+          SizedBox(height: fieldGap),
+          _SerialEncodingField(controller: controller, size: _size),
           SizedBox(height: fieldGap),
           _SerialOptionSegments(controller: controller),
           if (controller.error != null) ...[

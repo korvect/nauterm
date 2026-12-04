@@ -69,6 +69,7 @@ void main() {
             'parity': 'even',
             'stop_bits': 2,
             'flow_control': 'hardware',
+            'encoding': 'GBK',
           },
           'future': true,
         },
@@ -83,6 +84,7 @@ void main() {
     expect(config.baudRate, 19200);
     expect(config.framingLabel, '7E2');
     expect(config.flowControl, SerialFlowControl.rtsCts);
+    expect(config.encoding, 'GBK');
     expect(saved.config['future'], true);
     expect(store.listHosts().single.serialConnectionConfig!.baudRate, 19200);
     expect(
@@ -227,7 +229,7 @@ void main() {
   });
 
   testWidgets(
-    'host types keep General fixed and retain serial segment selections',
+    'host types keep General fixed and retain serial encoding and framing',
     (tester) async {
       tester.view.physicalSize = const Size(1440, 900);
       tester.view.devicePixelRatio = 1;
@@ -288,9 +290,16 @@ void main() {
             .first,
       );
       final baudRect = fieldRect('Baud Rate');
+      final encoding = find.byKey(
+        const ValueKey('workspace-select-focus:Encoding'),
+      );
+      final encodingRect = fieldRect('Encoding');
+      expect(encodingRect.left, baudRect.left);
+      expect(encodingRect.width, baudRect.width);
+      expect(encodingRect.top, greaterThan(baudRect.bottom));
       Finder segment(String label) =>
           find.byKey(ValueKey('serial-option:$label'));
-      var previousBottom = baudRect.bottom;
+      var previousBottom = encodingRect.bottom;
       for (final label in [
         'Data Bits',
         'Stop Bits',
@@ -315,6 +324,16 @@ void main() {
       final portField = find
           .descendant(of: serialPort, matching: find.byType(TextField))
           .first;
+      await tester.ensureVisible(encoding);
+      await tester.tap(encoding);
+      await tester.pump();
+      final encodingMenu = find.byKey(
+        const ValueKey('workspace-select-menu:Encoding'),
+      );
+      await tester.tap(
+        find.descendant(of: encodingMenu, matching: find.text('GBK')),
+      );
+      await tester.pump();
       final softwareFlow = find.widgetWithText(InkWell, 'XON/XOFF');
       await Scrollable.ensureVisible(
         tester.element(softwareFlow),
@@ -336,6 +355,10 @@ void main() {
       );
       await selectType('Remote');
       await selectType('Serial');
+      expect(
+        find.descendant(of: encoding, matching: find.text('GBK')),
+        findsOneWidget,
+      );
       expect(
         tester.widget<TextField>(portField).controller!.text,
         '/dev/cu.entered-console',

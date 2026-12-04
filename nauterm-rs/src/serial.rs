@@ -141,16 +141,19 @@ mod tests {
         let mut host: nauterm_core::HostEntry = serde_json::from_value(serde_json::json!({
             "type": "serial", "name": "Console", "serial_port": "COM8", "serial_baud_rate": 57600,
             "config": {
-                "serial": {"data_bits": 7, "parity": "even", "stop_bits": 2, "flow_control": "hardware", "extra": true},
+                "serial": {"data_bits": 7, "parity": "even", "stop_bits": 2, "flow_control": "hardware", "encoding": "GBK", "extra": true},
                 "icon": "cisco"
             }
         })).unwrap();
         let mut serial = Config::from_host(&host).unwrap().unwrap();
         assert_eq!(serial.parity, Parity::Even);
         assert_eq!(serial.flow, Flow::RtsCts);
+        assert_eq!(serial.encoding, Encoding::Gbk);
         serial.baud = 115200;
+        serial.encoding = Encoding::Big5;
         serial.apply_to_host(&mut host);
         assert_eq!(host.config["serial"]["flow_control"], "rts_cts");
+        assert_eq!(host.config["serial"]["encoding"], "Big5");
         assert_eq!(Config::from_host(&host).unwrap(), Some(serial));
         assert_eq!(host.config["serial"]["extra"], true);
         assert_eq!(host.config["icon"], "cisco");

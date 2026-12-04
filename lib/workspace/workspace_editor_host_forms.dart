@@ -1511,6 +1511,10 @@ class _HostEditorContentState extends State<_HostEditorContent>
     'serial.baudController': _WorkspaceDraftField.text(
       _serialForm.baudController,
     ),
+    'serial.encoding': _draftValue(
+      () => _serialForm.encoding,
+      (value) => _serialForm.encoding = value,
+    ),
     'serial.dataBits': _draftValue(
       () => _serialForm.dataBits,
       (value) => _serialForm.dataBits = value,
