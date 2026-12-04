@@ -25,6 +25,7 @@ pub struct Segmented<V: Clone + PartialEq + 'static> {
     sliding: bool,
     disabled: bool,
     height: f32,
+    font_weight: Option<FontWeight>,
     change: Option<ChangeHandler<V>>,
 }
 impl<V: Clone + PartialEq + 'static> Segmented<V> {
@@ -47,6 +48,7 @@ impl<V: Clone + PartialEq + 'static> Segmented<V> {
             sliding: false,
             disabled: false,
             height: 32.,
+            font_weight: None,
             change: None,
         }
     }
@@ -63,6 +65,10 @@ impl<V: Clone + PartialEq + 'static> Segmented<V> {
     }
     pub fn height(mut self, height: f32) -> Self {
         self.height = height;
+        self
+    }
+    pub fn font_weight(mut self, font_weight: FontWeight) -> Self {
+        self.font_weight = Some(font_weight);
         self
     }
     pub fn on_change(mut self, change: impl Fn(&V, &mut Window, &mut App) + 'static) -> Self {
@@ -199,11 +205,11 @@ impl<V: Clone + PartialEq + 'static> RenderOnce for Segmented<V> {
                                 .px(px(2.))
                                 .rounded(px(6.))
                                 .text_size(px(12.))
-                                .font_weight(if self.sliding {
+                                .font_weight(self.font_weight.unwrap_or(if self.sliding {
                                     FontWeights::SEMIBOLD
                                 } else {
                                     FontWeights::MEDIUM
-                                })
+                                }))
                                 .label(label)
                                 .when_some(icon, |button, icon| {
                                     button.icon(icon).icon_size(px(14.))

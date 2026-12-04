@@ -311,6 +311,17 @@ void main() {
         expect(rect.width, baudRect.width);
         expect(rect.top, greaterThan(previousBottom));
         previousBottom = rect.bottom;
+
+        final options = find.descendant(
+          of: segment(label),
+          matching: find.byType(AnimatedDefaultTextStyle),
+        );
+        expect(options, findsWidgets);
+        for (final option in tester.widgetList<AnimatedDefaultTextStyle>(
+          options,
+        )) {
+          expect(option.style.fontWeight, FontWeight.w400);
+        }
       }
       expect(tester.getRect(serialPort).left, baudRect.left);
       expect(

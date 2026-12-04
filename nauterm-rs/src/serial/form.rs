@@ -7,6 +7,7 @@ use crate::{
     host_session::Encoding,
     native::Core,
     palette::Palette,
+    typography::FontWeights,
 };
 use gpui_kit::{
     assets::IconName,
@@ -324,6 +325,7 @@ fn segment<V: Copy + PartialEq + 'static>(
         .child(
             Segmented::new(id, selected, values)
                 .height(26.)
+                .font_weight(FontWeights::REGULAR)
                 .on_change(cx.listener(move |view, value, _, cx| {
                     on_change(view, *value);
                     cx.notify();

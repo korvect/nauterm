@@ -604,6 +604,7 @@ class _SerialOptionSegments extends StatelessWidget {
           values: values,
           labels: labels,
           onChanged: onChanged,
+          fontWeight: NautermFontWeights.regular,
         ),
       ],
     );

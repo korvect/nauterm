@@ -338,12 +338,14 @@ class _WorkspaceSegmentedControl<T> extends StatelessWidget {
     required this.values,
     required this.labels,
     required this.onChanged,
+    this.fontWeight = NautermFontWeights.medium,
   }) : assert(values.length > 0);
 
   final T value;
   final List<T> values;
   final Map<T, String> labels;
   final ValueChanged<T> onChanged;
+  final FontWeight fontWeight;
 
   @override
   Widget build(BuildContext context) {
@@ -407,6 +409,7 @@ class _WorkspaceSegmentedControl<T> extends StatelessWidget {
                     label: labels[item] ?? '$item',
                     selected: item == value,
                     onChanged: onChanged,
+                    fontWeight: fontWeight,
                   ),
                 ),
             ],
@@ -423,12 +426,14 @@ class _WorkspaceSegment<T> extends StatefulWidget {
     required this.label,
     required this.selected,
     required this.onChanged,
+    required this.fontWeight,
   });
 
   final T value;
   final String label;
   final bool selected;
   final ValueChanged<T> onChanged;
+  final FontWeight fontWeight;
 
   @override
   State<_WorkspaceSegment<T>> createState() => _WorkspaceSegmentState<T>();
@@ -492,7 +497,7 @@ class _WorkspaceSegmentState<T> extends State<_WorkspaceSegment<T>> {
                 style: TextStyle(
                   color: widget.selected ? Colors.white : _mutedText,
                   fontSize: NautermFontSizes.labelMedium,
-                  fontWeight: NautermFontWeights.medium,
+                  fontWeight: widget.fontWeight,
                   letterSpacing: 0,
                 ),
                 child: Text(
