@@ -244,7 +244,7 @@ class _HostTagFilterButtonState extends State<_HostTagFilterButton> {
                       style: TextStyle(
                         color: _text,
                         fontSize: 12,
-                        fontWeight: FontWeight.w500,
+                        fontWeight: NautermFontWeights.regular,
                         height: 1,
                         letterSpacing: 0,
                       ),
@@ -256,7 +256,7 @@ class _HostTagFilterButtonState extends State<_HostTagFilterButton> {
                         hintStyle: TextStyle(
                           color: _mutedText,
                           fontSize: 12,
-                          fontWeight: FontWeight.w500,
+                          fontWeight: NautermFontWeights.regular,
                           height: 1,
                           letterSpacing: 0,
                         ),
@@ -451,7 +451,7 @@ class _HostTagMenuRowState extends State<_HostTagMenuRow> {
               style: TextStyle(
                 color: _text,
                 fontSize: 12,
-                fontWeight: FontWeight.w500,
+                fontWeight: NautermFontWeights.regular,
                 height: 1,
                 letterSpacing: 0,
                 decoration: TextDecoration.none,
@@ -535,7 +535,7 @@ class _HostTagActionRow extends StatelessWidget {
               style: TextStyle(
                 color: enabled ? _text : _workspaceMenuDisabledText,
                 fontSize: 12,
-                fontWeight: FontWeight.w500,
+                fontWeight: NautermFontWeights.regular,
                 height: 1,
                 letterSpacing: 0,
                 decoration: TextDecoration.none,
@@ -964,7 +964,7 @@ class _WorkspaceToolbarSearchState extends State<_WorkspaceToolbarSearch> {
         style: TextStyle(
           color: _text,
           fontSize: NautermFontSizes.labelMedium,
-          fontWeight: NautermFontWeights.medium,
+          fontWeight: NautermFontWeights.regular,
           letterSpacing: 0,
         ),
         decoration: InputDecoration(
@@ -973,7 +973,7 @@ class _WorkspaceToolbarSearchState extends State<_WorkspaceToolbarSearch> {
           hintStyle: TextStyle(
             color: _mutedText,
             fontSize: NautermFontSizes.labelMedium,
-            fontWeight: NautermFontWeights.medium,
+            fontWeight: NautermFontWeights.regular,
             letterSpacing: 0,
           ),
           prefixIcon: Icon(Icons.search_rounded, size: 16, color: _text),

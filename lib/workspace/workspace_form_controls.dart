@@ -97,6 +97,7 @@ class _WorkspaceButton extends StatelessWidget {
     this.iconGap = 6,
     this.horizontalPadding,
     this.fontSize,
+    this.fontWeight,
     this.height,
     this.width,
     this.minWidth,
@@ -116,6 +117,7 @@ class _WorkspaceButton extends StatelessWidget {
   final double iconGap;
   final double? horizontalPadding;
   final double? fontSize;
+  final FontWeight? fontWeight;
   final double? height;
   final double? width;
   final double? minWidth;
@@ -160,9 +162,11 @@ class _WorkspaceButton extends StatelessWidget {
     final buttonTextStyle = TextStyle(
       color: palette.foreground,
       fontSize: fontSize ?? size.inputFontSize,
-      fontWeight: type == _WorkspaceButtonType.primary
-          ? NautermFontWeights.medium
-          : NautermFontWeights.regular,
+      fontWeight:
+          fontWeight ??
+          (type == _WorkspaceButtonType.primary
+              ? NautermFontWeights.medium
+              : NautermFontWeights.regular),
       letterSpacing: 0,
       decoration: variant == _WorkspaceButtonVariant.link
           ? TextDecoration.underline

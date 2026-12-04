@@ -1276,7 +1276,9 @@ void main() {
     await tester.tap(find.byTooltip('Show AI Assistant'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
-    await tester.tap(find.byKey(const ValueKey('ai-provider-model-label')));
+    final selector = find.byKey(const ValueKey('ai-provider-model-label'));
+    expect(tester.widget<Text>(selector).style?.fontWeight, FontWeight.w400);
+    await tester.tap(selector);
     await tester.pump();
     expect(
       find.byKey(const ValueKey('ai-configure-providers')),
@@ -2443,7 +2445,7 @@ void main() {
       find.descendant(of: shellButtons.first, matching: find.byType(Text)),
     );
     expect(shellLabel.style?.fontSize, 13);
-    expect(shellLabel.style?.fontWeight, FontWeight.w400);
+    expect(shellLabel.style?.fontWeight, FontWeight.w500);
     await tester.tap(shellButtons.first);
     await tester.pump(const Duration(milliseconds: 200));
 

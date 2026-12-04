@@ -2312,7 +2312,7 @@ class _CardText extends StatelessWidget {
             style: TextStyle(
               color: _mutedText,
               fontSize: NautermFontSizes.labelSmall,
-              fontWeight: NautermFontWeights.medium,
+              fontWeight: NautermFontWeights.regular,
               letterSpacing: 0,
             ),
           ),

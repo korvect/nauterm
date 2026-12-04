@@ -2782,7 +2782,7 @@ class _ConnectionKeyCard extends StatelessWidget {
                       style: TextStyle(
                         color: _mutedText,
                         fontSize: 11,
-                        fontWeight: FontWeight.w500,
+                        fontWeight: NautermFontWeights.regular,
                         letterSpacing: 0,
                       ),
                     ),

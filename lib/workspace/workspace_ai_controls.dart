@@ -2,6 +2,21 @@ part of 'nauterm_workspace.dart';
 
 typedef _AiProviderModelValue = ({String providerUuid, String model});
 
+const _aiProviderMenuProviderStyle = TextStyle(
+  fontSize: 10.5,
+  fontWeight: NautermFontWeights.regular,
+  height: 1.1,
+  letterSpacing: 0,
+  decoration: TextDecoration.none,
+);
+const _aiProviderMenuModelStyle = TextStyle(
+  fontSize: 11.5,
+  fontWeight: NautermFontWeights.regular,
+  height: 1.1,
+  letterSpacing: 0,
+  decoration: TextDecoration.none,
+);
+
 class _AiProviderModelOption {
   const _AiProviderModelOption({
     required this.value,
@@ -83,7 +98,7 @@ class _AiProviderModelSelectorState extends State<_AiProviderModelSelector> {
     final textStyle = TextStyle(
       color: widget.colors.muted,
       fontSize: 11.5,
-      fontWeight: NautermFontWeights.medium,
+      fontWeight: NautermFontWeights.regular,
       height: 1.2,
       letterSpacing: 0,
       decoration: TextDecoration.none,
@@ -226,18 +241,6 @@ class _AiProviderModelMenuOverlay extends StatelessWidget {
     const gap = 5.0;
     const menuChromeHeight = 14.0;
     const menuChromeWidth = 54.0;
-    final providerTextStyle = TextStyle(
-      fontSize: 10.5,
-      fontWeight: NautermFontWeights.medium,
-      height: 1.1,
-      letterSpacing: 0,
-    );
-    final modelTextStyle = TextStyle(
-      fontSize: 11.5,
-      fontWeight: NautermFontWeights.medium,
-      height: 1.1,
-      letterSpacing: 0,
-    );
     final longestOptionWidth = options.fold<double>(
       0,
       (width, option) => math.max(
@@ -246,12 +249,12 @@ class _AiProviderModelMenuOverlay extends StatelessWidget {
           _measureWorkspaceSelectorText(
             context,
             option.providerName,
-            providerTextStyle,
+            _aiProviderMenuProviderStyle,
           ),
           _measureWorkspaceSelectorText(
             context,
             option.modelLabel(context),
-            modelTextStyle,
+            _aiProviderMenuModelStyle,
           ),
         ),
       ),
@@ -486,13 +489,8 @@ class _AiProviderModelMenuItemState extends State<_AiProviderModelMenuItem> {
                           widget.option.providerName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
+                          style: _aiProviderMenuProviderStyle.copyWith(
                             color: colors.muted,
-                            fontSize: 10.5,
-                            fontWeight: NautermFontWeights.medium,
-                            height: 1.1,
-                            letterSpacing: 0,
-                            decoration: TextDecoration.none,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -500,13 +498,8 @@ class _AiProviderModelMenuItemState extends State<_AiProviderModelMenuItem> {
                           widget.option.modelLabel(context),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
+                          style: _aiProviderMenuModelStyle.copyWith(
                             color: colors.foreground,
-                            fontSize: 11.5,
-                            fontWeight: NautermFontWeights.medium,
-                            height: 1.1,
-                            letterSpacing: 0,
-                            decoration: TextDecoration.none,
                           ),
                         ),
                       ],

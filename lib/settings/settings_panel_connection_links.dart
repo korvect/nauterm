@@ -159,7 +159,7 @@ class _ConnectionLinkDefaultsState extends State<_ConnectionLinkDefaults>
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             textStyle: TextStyle(
               fontSize: _settingsFieldFontSize,
-              fontWeight: NautermFontWeights.medium,
+              fontWeight: NautermFontWeights.regular,
               letterSpacing: 0,
             ),
           ),

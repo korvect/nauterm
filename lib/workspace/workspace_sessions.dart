@@ -211,7 +211,7 @@ class _WorkspaceRuntimeButtonState extends State<_WorkspaceRuntimeButton> {
                         style: TextStyle(
                           color: _mutedText,
                           fontSize: NautermFontSizes.labelMedium,
-                          fontWeight: NautermFontWeights.medium,
+                          fontWeight: NautermFontWeights.regular,
                           letterSpacing: 0,
                         ),
                       ),

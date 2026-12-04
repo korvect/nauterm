@@ -523,7 +523,7 @@ class _TerminalToolSearchField extends StatelessWidget {
         style: TextStyle(
           color: colors.foreground,
           fontSize: 12,
-          fontWeight: NautermFontWeights.medium,
+          fontWeight: NautermFontWeights.regular,
           letterSpacing: 0,
         ),
         decoration: InputDecoration(
@@ -532,6 +532,7 @@ class _TerminalToolSearchField extends StatelessWidget {
           hintStyle: TextStyle(
             color: colors.muted,
             fontSize: 12,
+            fontWeight: NautermFontWeights.regular,
             letterSpacing: 0,
           ),
           prefixIcon: Icon(LucideIcons.search, size: 16, color: colors.muted),
@@ -648,7 +649,7 @@ class _TerminalCommandLibraryRow extends StatelessWidget {
                         style: TextStyle(
                           color: colors.muted,
                           fontSize: 10,
-                          fontWeight: NautermFontWeights.medium,
+                          fontWeight: NautermFontWeights.regular,
                           letterSpacing: 0,
                         ),
                       ),

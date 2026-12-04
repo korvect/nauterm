@@ -1,6 +1,7 @@
 part of 'nauterm_workspace.dart';
 
 const double _quickConnectShellButtonHeight = 36;
+const _quickConnectShellButtonFontWeight = NautermFontWeights.medium;
 const double _quickConnectShellGridSpacing = 6;
 const int _quickConnectShellPreviewRows = 2;
 
@@ -471,7 +472,7 @@ class _QuickConnectHeader extends StatelessWidget {
                             hintStyle: TextStyle(
                               color: _text.withValues(alpha: 0.66),
                               fontSize: NautermFontSizes.labelLarge,
-                              fontWeight: NautermFontWeights.medium,
+                              fontWeight: NautermFontWeights.regular,
                               letterSpacing: 0,
                             ),
                           ),
@@ -560,6 +561,7 @@ class _QuickConnectShellGrid extends StatelessWidget {
           label: shell.label,
           tooltip: shell.label,
           variant: _WorkspaceButtonVariant.outlined,
+          fontWeight: _quickConnectShellButtonFontWeight,
           fullWidth: true,
           onPressed: () => onSelected(shell),
         );
@@ -585,7 +587,10 @@ int _quickConnectShellColumnCount(
       buttonWidth - _WorkspaceControlSize.medium.horizontalPadding * 2;
   final textStyle = DefaultTextStyle.of(context).style
       .merge(NautermTextStyles.body)
-      .copyWith(letterSpacing: 0);
+      .copyWith(
+        fontWeight: _quickConnectShellButtonFontWeight,
+        letterSpacing: 0,
+      );
   final textScaler = MediaQuery.textScalerOf(context);
   final textDirection = Directionality.of(context);
   for (final shell in shells) {

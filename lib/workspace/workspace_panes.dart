@@ -1124,7 +1124,7 @@ class _PortForwardCardContent extends StatelessWidget {
                       style: TextStyle(
                         color: _mutedText,
                         fontSize: NautermFontSizes.labelSmall,
-                        fontWeight: NautermFontWeights.medium,
+                        fontWeight: NautermFontWeights.regular,
                         letterSpacing: 0,
                       ),
                     ),
@@ -1161,7 +1161,7 @@ class _PortForwardCardContent extends StatelessWidget {
                   style: TextStyle(
                     color: _text,
                     fontSize: NautermFontSizes.labelMedium,
-                    fontWeight: NautermFontWeights.medium,
+                    fontWeight: NautermFontWeights.regular,
                     letterSpacing: 0,
                     fontFamily: 'monospace',
                   ),
@@ -1206,7 +1206,7 @@ class _PortForwardCardContent extends StatelessWidget {
                   style: TextStyle(
                     color: _mutedText,
                     fontSize: NautermFontSizes.labelSmall,
-                    fontWeight: NautermFontWeights.medium,
+                    fontWeight: NautermFontWeights.regular,
                     letterSpacing: 0,
                   ),
                 ),
@@ -2232,7 +2232,7 @@ class _LogsDateCell extends StatelessWidget {
     final rangeStyle = TextStyle(
       color: _mutedText,
       fontSize: NautermFontSizes.labelSmall,
-      fontWeight: NautermFontWeights.medium,
+      fontWeight: NautermFontWeights.regular,
       letterSpacing: 0,
     );
     return Padding(
@@ -2248,7 +2248,7 @@ class _LogsDateCell extends StatelessWidget {
             style: TextStyle(
               color: _text,
               fontSize: NautermFontSizes.labelMedium,
-              fontWeight: NautermFontWeights.medium,
+              fontWeight: NautermFontWeights.regular,
               letterSpacing: 0,
             ),
           ),
@@ -2310,7 +2310,7 @@ class _LogsIdentityCell extends StatelessWidget {
                   style: TextStyle(
                     color: _mutedText,
                     fontSize: NautermFontSizes.labelSmall,
-                    fontWeight: NautermFontWeights.medium,
+                    fontWeight: NautermFontWeights.regular,
                     letterSpacing: 0,
                   ),
                 ),

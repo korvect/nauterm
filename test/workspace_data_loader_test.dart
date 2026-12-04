@@ -664,11 +664,14 @@ void main() {
       await tester.tap(find.byTooltip('Search'));
       await tester.pump();
       await tester.pump();
+      final search = tester.widget<TextField>(field);
       expect(
-        tester.widget<TextField>(field).focusNode?.hasFocus,
+        search.focusNode?.hasFocus,
         isTrue,
         reason: '$page search did not receive focus.',
       );
+      expect(search.style?.fontWeight, FontWeight.w400);
+      expect(search.decoration?.hintStyle?.fontWeight, FontWeight.w400);
       await tester.enterText(field, 'missing-test-result');
       await tester.pump();
       expect(find.text(emptyTitle), findsOneWidget);

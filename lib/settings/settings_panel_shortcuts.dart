@@ -493,7 +493,7 @@ class _ShortcutBindingRowWidgetState extends State<_ShortcutBindingRowWidget> {
                 style: TextStyle(
                   color: _faintText,
                   fontSize: 11,
-                  fontWeight: NautermFontWeights.medium,
+                  fontWeight: NautermFontWeights.regular,
                   letterSpacing: 0,
                 ),
               ),
@@ -507,7 +507,7 @@ class _ShortcutBindingRowWidgetState extends State<_ShortcutBindingRowWidget> {
                 style: TextStyle(
                   color: _text,
                   fontSize: 13,
-                  fontWeight: NautermFontWeights.medium,
+                  fontWeight: NautermFontWeights.regular,
                   letterSpacing: 0,
                 ),
               ),
