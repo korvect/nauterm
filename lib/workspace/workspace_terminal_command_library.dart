@@ -79,15 +79,7 @@ class _TerminalCommandLibraryState<T>
       anchor: anchor,
       width: 190,
       style: _terminalSftpMenuStyle(widget.colors),
-      entries: [
-        for (final option in _WorkspaceSortOrder.values)
-          NautermContextMenuAction<_WorkspaceSortOrder>(
-            value: option,
-            label: option.localizedLabel,
-            icon: option.icon,
-            selected: option == _sortOrder,
-          ),
-      ],
+      entries: _workspaceSortMenuEntries(_sortOrder),
     );
     if (selected != null && selected != _sortOrder && mounted) {
       setState(() => _sortOrder = selected);

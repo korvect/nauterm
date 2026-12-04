@@ -3,6 +3,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nauterm/app/nauterm_app.dart';
+import 'package:nauterm/ui/nauterm_context_menu.dart';
 import 'package:nauterm/ui/terminal_theme_preview.dart';
 
 void main() {
@@ -25,6 +26,31 @@ void main() {
       tester.widget<TextField>(search).controller!.text,
       'missing-host-retained-query',
     );
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('host sort menu separates name and time orders', (tester) async {
+    await tester.pumpWidget(NautermApp(onOpenSettings: () {}));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Sort: Name A–Z'));
+    await tester.pump();
+    await tester.pump(nautermContextMenuAnimationDuration);
+
+    final nameAscending = tester.getCenter(find.text('Name A–Z')).dy;
+    final nameDescending = tester.getCenter(find.text('Name Z–A')).dy;
+    final newest = tester.getCenter(find.text('Newest to oldest')).dy;
+    final oldest = tester.getCenter(find.text('Oldest to newest')).dy;
+    final rowHeight = nameDescending - nameAscending;
+    expect(
+      newest - nameDescending,
+      rowHeight + nautermContextMenuDividerHeight,
+    );
+    expect(oldest - newest, rowHeight);
+
+    await tester.tap(find.text('Newest to oldest'));
+    await tester.pump();
+    await tester.pump(nautermContextMenuAnimationDuration);
+    expect(find.byTooltip('Sort: Newest to oldest'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

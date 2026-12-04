@@ -114,6 +114,21 @@ bool _workspaceItemMatchesTokens(
   return tokens.every(haystack.contains);
 }
 
+List<NautermContextMenuEntry<_WorkspaceSortOrder>> _workspaceSortMenuEntries(
+  _WorkspaceSortOrder selected,
+) => [
+  for (final option in _WorkspaceSortOrder.values) ...[
+    if (option == _WorkspaceSortOrder.newestFirst)
+      const NautermContextMenuDivider<_WorkspaceSortOrder>(),
+    NautermContextMenuAction<_WorkspaceSortOrder>(
+      value: option,
+      label: option.localizedLabel,
+      icon: option.icon,
+      selected: option == selected,
+    ),
+  ],
+];
+
 class _WorkspaceSortDropdownButton extends StatelessWidget {
   const _WorkspaceSortDropdownButton({
     required this.value,
@@ -127,15 +142,7 @@ class _WorkspaceSortDropdownButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return _WorkspaceDropdown<_WorkspaceSortOrder>(
       width: 210,
-      entries: [
-        for (final option in _WorkspaceSortOrder.values)
-          NautermContextMenuAction<_WorkspaceSortOrder>(
-            value: option,
-            label: option.localizedLabel,
-            icon: option.icon,
-            selected: option == value,
-          ),
-      ],
+      entries: _workspaceSortMenuEntries(value),
       onSelected: (selected) {
         if (selected != value) {
           onChanged(selected);

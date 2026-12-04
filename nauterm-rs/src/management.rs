@@ -68,12 +68,14 @@ pub fn sort_menu(
     let changed = Rc::new(changed);
     for order in SortOrder::ALL {
         let changed = changed.clone();
-        menu = menu.item(
-            MenuItem::localized(order.label_key())
-                .icon(order.icon())
-                .checked(order == selected)
-                .on_click(move |_, window, cx| changed(order, window, cx)),
-        );
+        menu = menu
+            .when(order == SortOrder::NewestFirst, Menu::separator)
+            .item(
+                MenuItem::localized(order.label_key())
+                    .icon(order.icon())
+                    .checked(order == selected)
+                    .on_click(move |_, window, cx| changed(order, window, cx)),
+            );
     }
     menu
 }
