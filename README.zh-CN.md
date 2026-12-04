@@ -270,9 +270,9 @@ cargo test \
 
 Quality Gates 通过后再为对应提交打标签。**Release Packages** 会校验标签，在打包矩阵中运行集成测试，并构建和发布对应客户端的软件包及校验和。每个客户端、系统和架构的组合都有独立的构建任务。
 
-- `v0.4.2` 同时发布两个客户端，标题为 **Nauterm 0.4.2**，要求两端版本一致。
-- `flutter-v0.4.2` 只发布 Flutter，标题为 **Nauterm 0.4.2 (Flutter)**，使用 `pubspec.yaml` 的版本。
-- `rs-v0.4.2` 只发布 Rust，标题为 **Nauterm RS 0.4.2**，使用 Cargo 工作区的版本。
+- `vX.Y.Z` 同时发布两个客户端，标题为 **Nauterm X.Y.Z**，要求两端版本一致。
+- `flutter-vX.Y.Z` 只发布 Flutter，标题为 **Nauterm X.Y.Z (Flutter)**，使用 `pubspec.yaml` 的版本。
+- `rs-vX.Y.Z` 只发布 Rust，标题为 **Nauterm RS X.Y.Z**，使用 Cargo 工作区的版本。
 
 稳定版上传完成后，工作流会推进 `nauterm-update-feeds` 分支中对应客户端的更新渠道。合发会检查两个渠道并推进尚未达到该版本的渠道。更新渠道与发布产物位于同一个仓库。
 

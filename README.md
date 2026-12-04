@@ -346,9 +346,9 @@ runs integration tests in its packaging matrix, and builds and publishes package
 with checksums for the selected client. Each client, operating system, and
 architecture combination has its own build job.
 
-- `v0.4.2` publishes both clients as **Nauterm 0.4.2**. Their versions must match.
-- `flutter-v0.4.2` publishes only Flutter as **Nauterm 0.4.2 (Flutter)**, using `pubspec.yaml`.
-- `rs-v0.4.2` publishes only Rust as **Nauterm RS 0.4.2**, using the Cargo workspace version.
+- `vX.Y.Z` publishes both clients as **Nauterm X.Y.Z**. Their versions must match.
+- `flutter-vX.Y.Z` publishes only Flutter as **Nauterm X.Y.Z (Flutter)**, using the version in `pubspec.yaml`.
+- `rs-vX.Y.Z` publishes only Rust as **Nauterm RS X.Y.Z**, using the Cargo workspace version.
 
 Stable releases advance the selected clients' update feeds on the
 `nauterm-update-feeds` branch after all packages are uploaded. A combined
