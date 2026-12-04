@@ -75,7 +75,6 @@ jobs:
 
       - name: Check Dart formatting
         if: inputs.client != 'rust'
-        continue-on-error: true
         run: dart format --output=none --set-exit-if-changed lib test test_integration
 
       - name: Analyze Flutter
