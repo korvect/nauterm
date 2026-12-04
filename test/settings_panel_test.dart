@@ -362,6 +362,15 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('settings-nav-terminal')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
+    final palette = find.byKey(
+      const ValueKey('settings-terminal-theme-colors'),
+    );
+    for (final label in ['主色', '光标', '选区']) {
+      expect(
+        find.descendant(of: palette, matching: find.text(label)),
+        findsOneWidget,
+      );
+    }
     expect(find.text('ANSI 颜色'), findsOneWidget);
     expect(find.text('Normal'), findsOneWidget);
     expect(find.text('Bright'), findsOneWidget);

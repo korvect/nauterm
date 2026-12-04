@@ -103,7 +103,9 @@ Widget _buildSettingsThemeColors(_SettingsPanelState state) {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _colorSectionLabel('PRIMARY'),
+        _colorSectionLabel(
+          tr('settings.terminal.theme.group.primary', fallback: 'Primary'),
+        ),
         SizedBox(height: 10),
         Wrap(
           spacing: 8,
@@ -132,7 +134,9 @@ Widget _buildSettingsThemeColors(_SettingsPanelState state) {
         SizedBox(height: 16),
         Divider(height: 1, color: _softOutline),
         SizedBox(height: 16),
-        _colorSectionLabel('CURSOR'),
+        _colorSectionLabel(
+          tr('settings.terminal.theme.group.cursor', fallback: 'Cursor'),
+        ),
         SizedBox(height: 10),
         Wrap(
           spacing: 8,
@@ -155,7 +159,9 @@ Widget _buildSettingsThemeColors(_SettingsPanelState state) {
         SizedBox(height: 16),
         Divider(height: 1, color: _softOutline),
         SizedBox(height: 16),
-        _colorSectionLabel('SELECTION'),
+        _colorSectionLabel(
+          tr('settings.terminal.theme.group.selection', fallback: 'Selection'),
+        ),
         SizedBox(height: 10),
         Wrap(
           spacing: 8,
@@ -691,7 +697,7 @@ class _ThemeGrid extends StatelessWidget {
 
 Widget _colorSectionLabel(String text) {
   return Text(
-    text,
+    text.toUpperCase(),
     style: TextStyle(
       color: const Color(0xff6b7280),
       fontSize: 11,
