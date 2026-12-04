@@ -3274,7 +3274,7 @@ impl Nauterm {
                     Button::new("new-serial")
                         .toolbar()
                         .ghost()
-                        .icon(IconName::Cable)
+                        .icon(IconName::Usb)
                         .label("common.label.serial")
                         .label_collapsed(collapse_labels)
                         .on_click(
