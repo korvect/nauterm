@@ -32,7 +32,7 @@ void main() {
     );
     final clearSelectionText = tester.widget<Text>(clearSelection);
     expect(clearSelectionText.style?.fontSize, 12);
-    expect(clearSelectionText.style?.fontWeight, FontWeight.w500);
+    expect(clearSelectionText.style?.fontWeight, FontWeight.w400);
 
     await tester.enterText(find.byType(TextField).last, 'brand-new-tag');
     await tester.pump();
