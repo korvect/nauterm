@@ -171,7 +171,7 @@ void main() {
     );
   });
 
-  testWidgets('both previews occupy the existing left editor column', (
+  testWidgets('theme previews and palette align with the gallery', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1150, 1050);
@@ -195,13 +195,37 @@ void main() {
         )
         .first;
     await tester.scrollUntilVisible(light, 200, scrollable: scrollable);
-    expect(tester.getTopLeft(light).dy, tester.getTopLeft(dark).dy);
-    final search = find.byWidgetPredicate(
-      (widget) =>
-          widget is TextField &&
-          widget.decoration?.hintText == 'Search themes...',
+    final palette = find.byKey(
+      const ValueKey('settings-terminal-theme-colors'),
     );
-    expect(tester.getTopLeft(light).dy, tester.getRect(search).bottom + 10);
+    final gallery = find.byKey(
+      const ValueKey('settings-terminal-theme-gallery'),
+    );
+    final search = find.descendant(
+      of: gallery,
+      matching: find.byType(TextField),
+    );
+    final swatches = find.descendant(
+      of: palette,
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is Container &&
+            widget.decoration is BoxDecoration &&
+            (widget.decoration! as BoxDecoration).shape == BoxShape.circle,
+      ),
+    );
+    expect(swatches, findsExactly(23));
+
+    for (final width in [1150.0, 950.0]) {
+      tester.view.physicalSize = Size(width, 1050);
+      await tester.pump();
+      expect(tester.getTopLeft(light).dy, tester.getTopLeft(dark).dy);
+      expect(tester.getTopLeft(light).dy, tester.getRect(search).bottom + 10);
+      final paletteBottom = tester.getRect(palette).bottom;
+      expect(tester.getRect(gallery).bottom, paletteBottom);
+      expect(tester.getSize(swatches.last), const Size.square(22));
+      expect(paletteBottom - tester.getRect(swatches.last).bottom, 15);
+    }
     await tester.tap(dark);
     await tester.pump();
     await tester.ensureVisible(

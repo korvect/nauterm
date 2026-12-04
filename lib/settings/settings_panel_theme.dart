@@ -33,9 +33,8 @@ Widget _buildSettingsThemeSection(_SettingsPanelState state) {
 }
 
 Widget _buildSettingsThemeEditor(_SettingsPanelState state) {
-  final theme = state._effectiveTheme;
   final headingHeight = math.max(
-    31.0,
+    34.0,
     MediaQuery.textScalerOf(state.context).scale(NautermFontSizes.body) * 1.25 +
         14,
   );
@@ -47,204 +46,222 @@ Widget _buildSettingsThemeEditor(_SettingsPanelState state) {
           return t.id.toLowerCase().contains(q) ||
               t.theme.name.toLowerCase().contains(q);
         }).toList();
-  return SizedBox(
-    height: 690,
-    child: Row(
+  return LayoutBuilder(
+    builder: (context, constraints) {
+      const columnGap = 24.0;
+      final columnWidth = (constraints.maxWidth - columnGap) / 2;
+      return SizedBox(
+        width: constraints.maxWidth,
+        child: Stack(
+          alignment: AlignmentDirectional.topStart,
+          children: [
+            SizedBox(
+              width: columnWidth,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildSettingsThemePreviews(
+                    state,
+                    headingHeight: headingHeight,
+                  ),
+                  const SizedBox(height: 14),
+                  _buildSettingsThemeColors(state),
+                ],
+              ),
+            ),
+            // The palette determines the height of both columns.
+            PositionedDirectional(
+              top: 0,
+              bottom: 0,
+              end: 0,
+              width: columnWidth,
+              child: _buildSettingsThemeGallery(
+                state,
+                themes: filtered,
+                headingHeight: headingHeight,
+              ),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+}
+
+Widget _buildSettingsThemeColors(_SettingsPanelState state) {
+  final theme = state._effectiveTheme;
+  return Container(
+    key: const ValueKey('settings-terminal-theme-colors'),
+    decoration: BoxDecoration(
+      color: _surfaceContainer,
+      borderRadius: BorderRadius.circular(10),
+      border: Border.all(color: _softOutline),
+    ),
+    padding: const EdgeInsets.all(14),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          flex: 1,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildSettingsThemePreviews(state, headingHeight: headingHeight),
-              SizedBox(height: 14),
-              Expanded(
-                child: Container(
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    color: _surfaceContainer,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: _softOutline),
-                  ),
-                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _colorSectionLabel('PRIMARY'),
-                      SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          _AnsiColorSwatch(
-                            name: 'Accent',
-                            color: theme.primary.accent,
-                            width: 56,
-                            onChanged: (c) =>
-                                state._updateThemeColor('accent', c),
-                          ),
-                          _AnsiColorSwatch(
-                            name: 'Foreground',
-                            color: theme.primary.foreground,
-                            width: 56,
-                            onChanged: (c) =>
-                                state._updateThemeColor('foreground', c),
-                          ),
-                          _AnsiColorSwatch(
-                            name: 'Background',
-                            color: theme.primary.background,
-                            width: 56,
-                            onChanged: (c) =>
-                                state._updateThemeColor('background', c),
-                          ),
-                        ],
-                      ),
-                      SizedBox(height: 16),
-                      Divider(height: 1, color: _softOutline),
-                      SizedBox(height: 16),
-                      _colorSectionLabel('CURSOR'),
-                      SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          _AnsiColorSwatch(
-                            name: 'Color',
-                            color: theme.cursor.cursor,
-                            width: 56,
-                            onChanged: (c) =>
-                                state._updateThemeColor('cursor', c),
-                          ),
-                          _AnsiColorSwatch(
-                            name: 'Text',
-                            color: theme.cursor.text,
-                            width: 56,
-                            onChanged: (c) =>
-                                state._updateThemeColor('cursorText', c),
-                          ),
-                        ],
-                      ),
-                      SizedBox(height: 16),
-                      Divider(height: 1, color: _softOutline),
-                      SizedBox(height: 16),
-                      _colorSectionLabel('SELECTION'),
-                      SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          _AnsiColorSwatch(
-                            name: 'Background',
-                            color: theme.selection.background,
-                            width: 56,
-                            onChanged: (c) =>
-                                state._updateThemeColor('selection', c),
-                          ),
-                          _AnsiColorSwatch(
-                            name: 'Text',
-                            color: theme.selection.text,
-                            width: 56,
-                            onChanged: (c) =>
-                                state._updateThemeColor('selectionText', c),
-                          ),
-                        ],
-                      ),
-                      SizedBox(height: 16),
-                      Divider(height: 1, color: _softOutline),
-                      SizedBox(height: 16),
-                      _colorSectionLabel(
-                        tr('settings.terminal.theme.ansiColors.label'),
-                      ),
-                      SizedBox(height: 12),
-                      _AnsiColorEditor(
-                        label: 'Normal',
-                        colors: theme.normal,
-                        onChanged: (index, color) =>
-                            state._updateAnsiColor(false, index, color),
-                      ),
-                      SizedBox(height: 14),
-                      _AnsiColorEditor(
-                        label: 'Bright',
-                        colors: theme.bright,
-                        onChanged: (index, color) =>
-                            state._updateAnsiColor(true, index, color),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        SizedBox(width: 24),
-        Expanded(
-          flex: 1,
-          child: Container(
-            decoration: BoxDecoration(
-              color: _surfaceContainer,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: _softOutline,
-                width: _settingsThemeGalleryBorderWidth,
-              ),
+        _colorSectionLabel('PRIMARY'),
+        SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            _AnsiColorSwatch(
+              name: 'Accent',
+              color: theme.primary.accent,
+              width: 56,
+              onChanged: (c) => state._updateThemeColor('accent', c),
             ),
-            padding: const EdgeInsets.all(_settingsThemeGalleryInset),
-            child: Column(
-              mainAxisSize: MainAxisSize.max,
-              children: [
-                TextField(
-                  style: NautermTextStyles.body.copyWith(color: _mutedText),
-                  decoration: InputDecoration(
-                    constraints: BoxConstraints.tightFor(height: headingHeight),
-                    hintText: tr(
-                      'settings.search.themes.hint',
-                      fallback: 'Search themes...',
-                    ),
-                    hintStyle: TextStyle(color: _faintText),
-                    prefixIcon: Icon(Icons.search_rounded, size: 16),
-                    prefixIconConstraints: const BoxConstraints(
-                      minWidth: 31,
-                      minHeight: 31,
-                    ),
-                    isDense: true,
-                    filled: true,
-                    fillColor: _surface,
-                    contentPadding: const EdgeInsets.fromLTRB(0, 7, 8, 7),
-                    enabledBorder: OutlineInputBorder(
-                      borderSide: BorderSide(color: _softOutline),
-                      borderRadius: BorderRadius.circular(7),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderSide: BorderSide(color: _primary),
-                      borderRadius: BorderRadius.circular(7),
-                    ),
-                  ),
-                  onChanged: (value) =>
-                      state._mutate(() => state._themeSearchQuery = value),
-                ),
-                const SizedBox(height: _settingsThemeCardsGap),
-                if (filtered == null)
-                  Expanded(
-                    child: Center(
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  )
-                else
-                  Expanded(
-                    child: _ThemeGrid(
-                      themes: filtered,
-                      selectedId: state._themeId,
-                      defaultId: state._editingDarkTheme
-                          ? nysaDarkTerminalThemeId
-                          : nysaLightTerminalThemeId,
-                      onSelect: state._selectTheme,
-                    ),
-                  ),
-              ],
+            _AnsiColorSwatch(
+              name: 'Foreground',
+              color: theme.primary.foreground,
+              width: 56,
+              onChanged: (c) => state._updateThemeColor('foreground', c),
+            ),
+            _AnsiColorSwatch(
+              name: 'Background',
+              color: theme.primary.background,
+              width: 56,
+              onChanged: (c) => state._updateThemeColor('background', c),
+            ),
+          ],
+        ),
+        SizedBox(height: 16),
+        Divider(height: 1, color: _softOutline),
+        SizedBox(height: 16),
+        _colorSectionLabel('CURSOR'),
+        SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            _AnsiColorSwatch(
+              name: 'Color',
+              color: theme.cursor.cursor,
+              width: 56,
+              onChanged: (c) => state._updateThemeColor('cursor', c),
+            ),
+            _AnsiColorSwatch(
+              name: 'Text',
+              color: theme.cursor.text,
+              width: 56,
+              onChanged: (c) => state._updateThemeColor('cursorText', c),
+            ),
+          ],
+        ),
+        SizedBox(height: 16),
+        Divider(height: 1, color: _softOutline),
+        SizedBox(height: 16),
+        _colorSectionLabel('SELECTION'),
+        SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            _AnsiColorSwatch(
+              name: 'Background',
+              color: theme.selection.background,
+              width: 56,
+              onChanged: (c) => state._updateThemeColor('selection', c),
+            ),
+            _AnsiColorSwatch(
+              name: 'Text',
+              color: theme.selection.text,
+              width: 56,
+              onChanged: (c) => state._updateThemeColor('selectionText', c),
+            ),
+          ],
+        ),
+        SizedBox(height: 16),
+        Divider(height: 1, color: _softOutline),
+        SizedBox(height: 16),
+        _colorSectionLabel(tr('settings.terminal.theme.ansiColors.label')),
+        SizedBox(height: 12),
+        _AnsiColorEditor(
+          label: 'Normal',
+          colors: theme.normal,
+          onChanged: (index, color) =>
+              state._updateAnsiColor(false, index, color),
+        ),
+        SizedBox(height: 14),
+        _AnsiColorEditor(
+          label: 'Bright',
+          colors: theme.bright,
+          onChanged: (index, color) =>
+              state._updateAnsiColor(true, index, color),
+        ),
+      ],
+    ),
+  );
+}
+
+Widget _buildSettingsThemeGallery(
+  _SettingsPanelState state, {
+  required List<StoredTerminalTheme>? themes,
+  required double headingHeight,
+}) {
+  return Container(
+    key: const ValueKey('settings-terminal-theme-gallery'),
+    decoration: BoxDecoration(
+      color: _surfaceContainer,
+      borderRadius: BorderRadius.circular(10),
+      border: Border.all(
+        color: _softOutline,
+        width: _settingsThemeGalleryBorderWidth,
+      ),
+    ),
+    padding: const EdgeInsets.all(_settingsThemeGalleryInset),
+    child: Column(
+      children: [
+        TextField(
+          style: NautermTextStyles.body.copyWith(color: _mutedText),
+          decoration: InputDecoration(
+            constraints: BoxConstraints.tightFor(height: headingHeight),
+            hintText: tr(
+              'settings.search.themes.hint',
+              fallback: 'Search themes...',
+            ),
+            hintStyle: TextStyle(color: _faintText),
+            prefixIcon: Icon(Icons.search_rounded, size: 16),
+            prefixIconConstraints: const BoxConstraints(
+              minWidth: 31,
+              minHeight: 31,
+            ),
+            isDense: true,
+            filled: true,
+            fillColor: _surface,
+            contentPadding: const EdgeInsets.fromLTRB(0, 7, 8, 7),
+            enabledBorder: OutlineInputBorder(
+              borderSide: BorderSide(color: _softOutline),
+              borderRadius: BorderRadius.circular(7),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderSide: BorderSide(color: _primary),
+              borderRadius: BorderRadius.circular(7),
             ),
           ),
+          onChanged: (value) =>
+              state._mutate(() => state._themeSearchQuery = value),
         ),
+        const SizedBox(height: _settingsThemeCardsGap),
+        if (themes == null)
+          Expanded(
+            child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+          )
+        else
+          Expanded(
+            child: _ThemeGrid(
+              themes: themes,
+              selectedId: state._themeId,
+              defaultId: state._editingDarkTheme
+                  ? nysaDarkTerminalThemeId
+                  : nysaLightTerminalThemeId,
+              onSelect: state._selectTheme,
+            ),
+          ),
       ],
     ),
   );
@@ -717,6 +734,7 @@ class _AnsiColorEditor extends StatelessWidget {
           style: TextStyle(
             color: _text,
             fontSize: 12,
+            height: 17 / 12,
             fontWeight: NautermFontWeights.medium,
           ),
         ),
@@ -757,6 +775,10 @@ class _AnsiColorSwatch extends StatefulWidget {
 }
 
 class _AnsiColorSwatchState extends State<_AnsiColorSwatch> {
+  static const _labelFontSize = 9.0;
+  static const _labelLineHeight = 13 / _labelFontSize;
+  static const _swatchSize = 22.0;
+
   void _openPicker(TapDownDetails details) {
     final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
     final position = overlay.globalToLocal(details.globalPosition);
@@ -787,30 +809,35 @@ class _AnsiColorSwatchState extends State<_AnsiColorSwatch> {
         crossAxisAlignment: CrossAxisAlignment.center,
         mainAxisSize: MainAxisSize.min,
         children: [
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              widget.name,
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              style: TextStyle(
-                color: _mutedText,
-                fontSize: 9,
-                fontWeight: NautermFontWeights.medium,
+          SizedBox(
+            height:
+                MediaQuery.textScalerOf(context).scale(_labelFontSize) *
+                _labelLineHeight,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                widget.name,
+                maxLines: 1,
+                style: TextStyle(
+                  color: _mutedText,
+                  fontSize: _labelFontSize,
+                  height: _labelLineHeight,
+                  fontWeight: NautermFontWeights.medium,
+                ),
               ),
             ),
           ),
-          SizedBox(height: 3),
+          const SizedBox(height: 3),
           InkWell(
-            borderRadius: BorderRadius.circular(11),
+            borderRadius: BorderRadius.circular(_swatchSize / 2),
             onTapDown: _openPicker,
             child: Container(
-              width: 22,
-              height: 22,
+              width: _swatchSize,
+              height: _swatchSize,
               decoration: BoxDecoration(
                 color: widget.color,
                 shape: BoxShape.circle,
-                border: Border.all(color: _softOutline, width: 1.5),
+                border: Border.all(color: _softOutline),
               ),
             ),
           ),
@@ -1308,7 +1335,7 @@ Widget _buildSettingsThemePreviews(
 }) => Row(
   children: [
     for (final dark in [false, true]) ...[
-      if (dark) const SizedBox(width: 14),
+      if (dark) const SizedBox(width: 8),
       Expanded(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
