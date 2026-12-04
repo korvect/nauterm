@@ -178,6 +178,9 @@ void main() {
     'right clicking a selected row copies the full selection in list order',
     (tester) async {
       await _openLocalFixture(tester);
+      final fileName = tester.widget<Text>(_leftText('a folder'));
+      expect(fileName.style?.fontSize, 13);
+      expect(fileName.style?.fontWeight, FontWeight.w400);
       // Reverse the visible order so clipboard order cannot accidentally come
       // from the original directory listing or the order of selection clicks.
       await tester.tap(_leftText('Name'));

@@ -557,10 +557,8 @@ class _SftpToolbarTextButton extends StatelessWidget {
         if (label.isNotEmpty)
           Text(
             label,
-            style: TextStyle(
+            style: NautermTextStyles.body.copyWith(
               color: _text,
-              fontSize: NautermFontSizes.labelLarge,
-              fontWeight: NautermFontWeights.medium,
               letterSpacing: 0,
             ),
           ),
@@ -677,19 +675,12 @@ class _SftpToolbarFilterState extends State<_SftpToolbarFilter> {
         focusNode: _focusNode,
         autofocus: true,
         textInputAction: TextInputAction.search,
-        style: TextStyle(
-          color: _text,
-          fontSize: NautermFontSizes.labelMedium,
-          fontWeight: NautermFontWeights.medium,
-          letterSpacing: 0,
-        ),
+        style: NautermTextStyles.body.copyWith(color: _text, letterSpacing: 0),
         decoration: InputDecoration(
           isDense: true,
           hintText: tr('workspace.label.filterFiles', fallback: 'Filter files'),
-          hintStyle: TextStyle(
+          hintStyle: NautermTextStyles.body.copyWith(
             color: _mutedText,
-            fontSize: NautermFontSizes.labelMedium,
-            fontWeight: NautermFontWeights.medium,
             letterSpacing: 0,
           ),
           prefixIcon: Icon(Icons.search_rounded, size: 17, color: _text),
@@ -1177,10 +1168,8 @@ class _SftpFavoritePathsEmptyState extends StatelessWidget {
     return Center(
       child: Text(
         tr('common.label.noFavoritePaths', fallback: 'No favorite paths'),
-        style: TextStyle(
+        style: NautermTextStyles.body.copyWith(
           color: _mutedText,
-          fontSize: NautermFontSizes.labelMedium,
-          fontWeight: NautermFontWeights.medium,
           letterSpacing: 0,
         ),
       ),
@@ -1213,10 +1202,8 @@ class _SftpFavoritePathRow extends StatelessWidget {
                     path,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
+                    style: NautermTextStyles.body.copyWith(
                       color: _text,
-                      fontSize: NautermFontSizes.labelSmall,
-                      fontWeight: NautermFontWeights.semibold,
                       letterSpacing: 0,
                     ),
                   ),
@@ -1292,10 +1279,8 @@ class _SftpPathInput extends StatelessWidget {
             autofocus: true,
             onSubmitted: onSubmitted,
             onTapOutside: (_) => onCancelled(),
-            style: TextStyle(
+            style: NautermTextStyles.body.copyWith(
               color: _text,
-              fontSize: NautermFontSizes.labelLarge,
-              fontWeight: NautermFontWeights.medium,
               letterSpacing: 0,
             ),
             decoration: InputDecoration(
@@ -1355,10 +1340,8 @@ class _SftpBreadcrumbs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final parts = _sftpBreadcrumbParts(path, remote: remote);
-    final labelStyle = TextStyle(
+    final labelStyle = NautermTextStyles.body.copyWith(
       color: _text,
-      fontSize: NautermFontSizes.labelMedium,
-      fontWeight: NautermFontWeights.medium,
       letterSpacing: 0,
     );
     return Material(
@@ -1533,10 +1516,8 @@ class _SftpBreadcrumbOverflow extends StatelessWidget {
           maxLines: 1,
           softWrap: false,
           overflow: TextOverflow.clip,
-          style: TextStyle(
+          style: NautermTextStyles.body.copyWith(
             color: _mutedText,
-            fontSize: NautermFontSizes.labelMedium,
-            fontWeight: NautermFontWeights.medium,
             letterSpacing: 0,
           ),
         ),
@@ -1853,10 +1834,8 @@ class _SftpFileTableState extends State<_SftpFileTable> {
         child: Center(
           child: Text(
             tr('sftp.label.noFiles', fallback: 'No files'),
-            style: TextStyle(
+            style: NautermTextStyles.body.copyWith(
               color: _mutedText,
-              fontSize: NautermFontSizes.labelLarge,
-              fontWeight: NautermFontWeights.medium,
               letterSpacing: 0,
             ),
           ),
@@ -2000,10 +1979,8 @@ class _SftpFileRowState extends State<_SftpFileRow> {
                                 widget.entry.name,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
+                                style: NautermTextStyles.body.copyWith(
                                   color: primaryColor,
-                                  fontSize: NautermFontSizes.labelMedium,
-                                  fontWeight: NautermFontWeights.medium,
                                   letterSpacing: 0,
                                 ),
                               ),
@@ -2015,7 +1992,7 @@ class _SftpFileRowState extends State<_SftpFileRow> {
                                   style: TextStyle(
                                     color: secondaryColor,
                                     fontSize: NautermFontSizes.labelSmall,
-                                    fontWeight: NautermFontWeights.medium,
+                                    fontWeight: NautermFontWeights.regular,
                                     letterSpacing: 0,
                                   ),
                                 ),
@@ -2036,10 +2013,8 @@ class _SftpFileRowState extends State<_SftpFileRow> {
                           : _formatSftpModified(widget.entry.modified),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
+                      style: NautermTextStyles.body.copyWith(
                         color: secondaryColor,
-                        fontSize: NautermFontSizes.labelMedium,
-                        fontWeight: NautermFontWeights.medium,
                         letterSpacing: 0,
                       ),
                     ),
@@ -2057,10 +2032,8 @@ class _SftpFileRowState extends State<_SftpFileRow> {
                           : _formatSftpSize(widget.entry.size),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
+                      style: NautermTextStyles.body.copyWith(
                         color: secondaryColor,
-                        fontSize: NautermFontSizes.labelMedium,
-                        fontWeight: NautermFontWeights.medium,
                         letterSpacing: 0,
                       ),
                     ),
@@ -2074,10 +2047,8 @@ class _SftpFileRowState extends State<_SftpFileRow> {
                       widget.entry.isParent ? '' : widget.entry.kind,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
+                      style: NautermTextStyles.body.copyWith(
                         color: secondaryColor,
-                        fontSize: NautermFontSizes.labelMedium,
-                        fontWeight: NautermFontWeights.medium,
                         letterSpacing: 0,
                       ),
                     ),
@@ -2147,10 +2118,8 @@ class _SftpDragFeedback extends StatelessWidget {
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
+                    style: NautermTextStyles.body.copyWith(
                       color: _text,
-                      fontSize: NautermFontSizes.labelMedium,
-                      fontWeight: NautermFontWeights.semibold,
                       letterSpacing: 0,
                     ),
                   ),
@@ -2177,10 +2146,8 @@ class _SftpLoadError extends StatelessWidget {
         child: Text(
           tr(message),
           textAlign: TextAlign.center,
-          style: TextStyle(
+          style: NautermTextStyles.body.copyWith(
             color: _mutedText,
-            fontSize: NautermFontSizes.labelLarge,
-            fontWeight: NautermFontWeights.medium,
             letterSpacing: 0,
           ),
         ),
@@ -2228,10 +2195,8 @@ class _SftpRemoteEmptyState extends StatelessWidget {
               child: Text(
                 tr('sftp.empty.description'),
                 textAlign: TextAlign.center,
-                style: TextStyle(
+                style: NautermTextStyles.body.copyWith(
                   color: _mutedText,
-                  fontSize: NautermFontSizes.labelLarge,
-                  fontWeight: NautermFontWeights.medium,
                   height: 1.45,
                   letterSpacing: 0,
                 ),

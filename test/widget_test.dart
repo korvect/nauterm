@@ -2293,7 +2293,10 @@ void main() {
 
     final pathInput = find.byKey(const ValueKey('sftp-path-editor'));
     await editPath();
-    final originalPath = tester.widget<TextField>(pathInput).controller!.text;
+    final pathField = tester.widget<TextField>(pathInput);
+    expect(pathField.style?.fontSize, 13);
+    expect(pathField.style?.fontWeight, FontWeight.w400);
+    final originalPath = pathField.controller!.text;
     await tester.enterText(pathInput, 'unsubmitted-path');
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pump();

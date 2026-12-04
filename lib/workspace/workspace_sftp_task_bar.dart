@@ -219,10 +219,8 @@ class _SftpTaskEmptyState extends StatelessWidget {
     return Center(
       child: Text(
         tr('common.label.noTasks', fallback: 'No tasks'),
-        style: TextStyle(
+        style: NautermTextStyles.body.copyWith(
           color: _mutedText,
-          fontSize: NautermFontSizes.labelMedium,
-          fontWeight: NautermFontWeights.medium,
           letterSpacing: 0,
         ),
       ),
@@ -279,17 +277,15 @@ class _SftpTaskRow extends StatelessWidget {
                           text: _sftpTaskActionLabel(task.type),
                           style: TextStyle(
                             color: _text,
-                            fontSize: NautermFontSizes.labelSmall,
+                            fontSize: NautermFontSizes.body,
                             fontWeight: NautermFontWeights.semibold,
                             letterSpacing: 0,
                           ),
                         ),
                         TextSpan(
                           text: ' ${_sftpTaskPrimaryPath(task)}',
-                          style: TextStyle(
+                          style: NautermTextStyles.body.copyWith(
                             color: _text,
-                            fontSize: NautermFontSizes.labelSmall,
-                            fontWeight: NautermFontWeights.medium,
                             letterSpacing: 0,
                             decoration:
                                 task.status == _SftpTaskStatus.cancelled ||
@@ -317,7 +313,7 @@ class _SftpTaskRow extends StatelessWidget {
                           ? const Color(0xffd54b3f)
                           : _mutedText,
                       fontSize: NautermFontSizes.labelSmall,
-                      fontWeight: NautermFontWeights.medium,
+                      fontWeight: NautermFontWeights.regular,
                       letterSpacing: 0,
                     ),
                   ),
@@ -438,8 +434,8 @@ class _SftpTaskTextAction extends StatelessWidget {
             label,
             style: TextStyle(
               color: onTap == null ? const Color(0xffb4c3c8) : _text,
-              fontSize: NautermFontSizes.labelSmall,
-              fontWeight: NautermFontWeights.semibold,
+              fontSize: NautermFontSizes.labelMedium,
+              fontWeight: NautermFontWeights.regular,
               letterSpacing: 0,
             ),
           ),

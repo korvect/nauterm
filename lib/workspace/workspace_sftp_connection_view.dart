@@ -319,7 +319,7 @@ class _SftpHostSelectorPaneState extends State<_SftpHostSelectorPane> {
                               style: TextStyle(
                                 color: _mutedText,
                                 fontSize: NautermFontSizes.labelSmall,
-                                fontWeight: NautermFontWeights.medium,
+                                fontWeight: NautermFontWeights.regular,
                                 letterSpacing: 0,
                               ),
                             ),
@@ -362,10 +362,8 @@ class _SftpHostSelectorPaneState extends State<_SftpHostSelectorPane> {
                 Expanded(
                   child: TextField(
                     controller: widget.searchController,
-                    style: TextStyle(
+                    style: NautermTextStyles.body.copyWith(
                       color: _text,
-                      fontSize: NautermFontSizes.labelMedium,
-                      fontWeight: NautermFontWeights.medium,
                       letterSpacing: 0,
                     ),
                     decoration: InputDecoration.collapsed(
@@ -373,10 +371,8 @@ class _SftpHostSelectorPaneState extends State<_SftpHostSelectorPane> {
                         'common.label.searchHosts',
                         fallback: 'Search hosts or tags',
                       ),
-                      hintStyle: TextStyle(
+                      hintStyle: NautermTextStyles.body.copyWith(
                         color: _mutedText,
-                        fontSize: NautermFontSizes.labelMedium,
-                        fontWeight: NautermFontWeights.medium,
                         letterSpacing: 0,
                       ),
                     ),
@@ -431,10 +427,8 @@ class _SftpHostSelectorPaneState extends State<_SftpHostSelectorPane> {
                         fallback: 'No matching hosts',
                       ),
                       textAlign: TextAlign.center,
-                      style: TextStyle(
+                      style: NautermTextStyles.body.copyWith(
                         color: _mutedText,
-                        fontSize: NautermFontSizes.labelLarge,
-                        fontWeight: NautermFontWeights.medium,
                         letterSpacing: 0,
                       ),
                     ),
@@ -543,10 +537,8 @@ class _SftpHostSelectorRow extends StatelessWidget {
                         tr(title),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
+                        style: NautermTextStyles.body.copyWith(
                           color: _text,
-                          fontSize: NautermFontSizes.labelLarge,
-                          fontWeight: NautermFontWeights.semibold,
                           letterSpacing: 0,
                         ),
                       ),
@@ -558,7 +550,7 @@ class _SftpHostSelectorRow extends StatelessWidget {
                         style: TextStyle(
                           color: _mutedText,
                           fontSize: NautermFontSizes.labelMedium,
-                          fontWeight: NautermFontWeights.medium,
+                          fontWeight: NautermFontWeights.regular,
                           letterSpacing: 0,
                         ),
                       ),

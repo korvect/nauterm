@@ -407,9 +407,8 @@ class _TerminalSftpBrowserState extends State<_TerminalSftpBrowser> {
                           ? TextField(
                               controller: widget.filterController,
                               focusNode: _searchFocusNode,
-                              style: TextStyle(
+                              style: NautermTextStyles.body.copyWith(
                                 color: colors.foreground,
-                                fontSize: 11.5,
                                 letterSpacing: 0,
                               ),
                               cursorColor: colors.accent,
@@ -418,9 +417,8 @@ class _TerminalSftpBrowserState extends State<_TerminalSftpBrowser> {
                                   'workspace.label.filterFiles',
                                   fallback: 'Filter files',
                                 ),
-                                hintStyle: TextStyle(
+                                hintStyle: NautermTextStyles.body.copyWith(
                                   color: colors.muted,
-                                  fontSize: 11.5,
                                   letterSpacing: 0,
                                 ),
                               ),
@@ -431,7 +429,7 @@ class _TerminalSftpBrowserState extends State<_TerminalSftpBrowser> {
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 color: colors.foreground,
-                                fontSize: 12,
+                                fontSize: NautermFontSizes.body,
                                 fontWeight: NautermFontWeights.semibold,
                                 letterSpacing: 0,
                               ),
@@ -562,9 +560,8 @@ class _TerminalSftpBrowserState extends State<_TerminalSftpBrowser> {
                                     onSubmitted: widget.onPathSubmitted,
                                     onTapOutside: (_) =>
                                         widget.onPathEditCancelled(),
-                                    style: TextStyle(
+                                    style: NautermTextStyles.body.copyWith(
                                       color: colors.foreground,
-                                      fontSize: 11.5,
                                       fontFamily: 'monospace',
                                       letterSpacing: 0,
                                     ),
@@ -607,9 +604,8 @@ class _TerminalSftpBrowserState extends State<_TerminalSftpBrowser> {
                                   widget.path,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
+                                  style: NautermTextStyles.body.copyWith(
                                     color: colors.foreground,
-                                    fontSize: 11.5,
                                     fontFamily: 'monospace',
                                     letterSpacing: 0,
                                   ),
@@ -658,9 +654,8 @@ class _TerminalSftpBrowserState extends State<_TerminalSftpBrowser> {
                           widget.filterController.text.trim().isEmpty
                               ? 'This folder is empty.'
                               : 'No matching files.',
-                          style: TextStyle(
+                          style: NautermTextStyles.body.copyWith(
                             color: colors.muted,
-                            fontSize: 11,
                             letterSpacing: 0,
                           ),
                         ),
@@ -940,10 +935,8 @@ class _TerminalSftpFileRowState extends State<_TerminalSftpFileRow> {
                           widget.entry.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
+                          style: NautermTextStyles.body.copyWith(
                             color: widget.colors.foreground,
-                            fontSize: 11.5,
-                            fontWeight: NautermFontWeights.medium,
                             letterSpacing: 0,
                           ),
                         ),
@@ -954,7 +947,8 @@ class _TerminalSftpFileRowState extends State<_TerminalSftpFileRow> {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: widget.colors.muted,
-                              fontSize: 9,
+                              fontSize: NautermFontSizes.labelSmall,
+                              fontWeight: NautermFontWeights.regular,
                               height: 1.25,
                               letterSpacing: 0,
                             ),
@@ -1010,7 +1004,7 @@ class _TerminalSftpTasksPanel extends StatelessWidget {
                       tr('common.label.tasks', fallback: 'Tasks'),
                       style: TextStyle(
                         color: colors.foreground,
-                        fontSize: 11.5,
+                        fontSize: NautermFontSizes.body,
                         fontWeight: NautermFontWeights.semibold,
                         letterSpacing: 0,
                       ),
@@ -1028,7 +1022,10 @@ class _TerminalSftpTasksPanel extends StatelessWidget {
                     ),
                     child: Text(
                       tr('common.action.clear', fallback: 'Clear'),
-                      style: TextStyle(fontSize: 10.5),
+                      style: const TextStyle(
+                        fontSize: NautermFontSizes.labelMedium,
+                        fontWeight: NautermFontWeights.regular,
+                      ),
                     ),
                   ),
                 ],
@@ -1041,9 +1038,8 @@ class _TerminalSftpTasksPanel extends StatelessWidget {
                 ? Center(
                     child: Text(
                       tr('common.label.noTasks', fallback: 'No tasks'),
-                      style: TextStyle(
+                      style: NautermTextStyles.body.copyWith(
                         color: colors.muted,
-                        fontSize: 11,
                         letterSpacing: 0,
                       ),
                     ),
@@ -1108,10 +1104,8 @@ class _TerminalSftpTasksPanel extends StatelessWidget {
                                       ),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
+                                      style: NautermTextStyles.body.copyWith(
                                         color: colors.foreground,
-                                        fontSize: 10.5,
-                                        fontWeight: NautermFontWeights.medium,
                                         letterSpacing: 0,
                                       ),
                                     ),
@@ -1131,7 +1125,8 @@ class _TerminalSftpTasksPanel extends StatelessWidget {
                                                 _SftpTaskStatus.failed
                                             ? const Color(0xffd54b3f)
                                             : colors.muted,
-                                        fontSize: 9,
+                                        fontSize: NautermFontSizes.labelSmall,
+                                        fontWeight: NautermFontWeights.regular,
                                         letterSpacing: 0,
                                       ),
                                     ),
@@ -1232,7 +1227,7 @@ class _TerminalSftpFavoritesPanel extends StatelessWidget {
                     ),
                     style: TextStyle(
                       color: colors.foreground,
-                      fontSize: 11.5,
+                      fontSize: NautermFontSizes.body,
                       fontWeight: NautermFontWeights.semibold,
                       letterSpacing: 0,
                     ),
@@ -1251,9 +1246,8 @@ class _TerminalSftpFavoritesPanel extends StatelessWidget {
                     'common.label.noFavoritePaths',
                     fallback: 'No favorite paths',
                   ),
-                  style: TextStyle(
+                  style: NautermTextStyles.body.copyWith(
                     color: colors.muted,
-                    fontSize: 11,
                     letterSpacing: 0,
                   ),
                 ),
@@ -1288,9 +1282,8 @@ class _TerminalSftpFavoritesPanel extends StatelessWidget {
                                     path,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
+                                    style: NautermTextStyles.body.copyWith(
                                       color: colors.foreground,
-                                      fontSize: 10.5,
                                       fontFamily: 'monospace',
                                       letterSpacing: 0,
                                     ),
@@ -1411,7 +1404,7 @@ class _TerminalSftpConnectionView extends StatelessWidget {
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: colors.foreground,
-                        fontSize: 12,
+                        fontSize: NautermFontSizes.body,
                         fontWeight: NautermFontWeights.semibold,
                         letterSpacing: 0,
                       ),
@@ -1423,7 +1416,8 @@ class _TerminalSftpConnectionView extends StatelessWidget {
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           color: colors.muted,
-                          fontSize: 10.5,
+                          fontSize: NautermFontSizes.labelMedium,
+                          fontWeight: NautermFontWeights.regular,
                           height: 1.4,
                           letterSpacing: 0,
                         ),
@@ -1543,7 +1537,7 @@ class _TerminalSftpHostSelector extends StatelessWidget {
                     tr('common.label.selectHost', fallback: 'Select host'),
                     style: TextStyle(
                       color: colors.foreground,
-                      fontSize: 12,
+                      fontSize: NautermFontSizes.body,
                       fontWeight: NautermFontWeights.semibold,
                       letterSpacing: 0,
                     ),
@@ -1570,9 +1564,8 @@ class _TerminalSftpHostSelector extends StatelessWidget {
                   Expanded(
                     child: TextField(
                       controller: searchController,
-                      style: TextStyle(
+                      style: NautermTextStyles.body.copyWith(
                         color: colors.foreground,
-                        fontSize: 11,
                         letterSpacing: 0,
                       ),
                       cursorColor: colors.accent,
@@ -1581,9 +1574,8 @@ class _TerminalSftpHostSelector extends StatelessWidget {
                           'common.label.searchHosts',
                           fallback: 'Search hosts',
                         ),
-                        hintStyle: TextStyle(
+                        hintStyle: NautermTextStyles.body.copyWith(
                           color: colors.muted,
-                          fontSize: 11,
                           letterSpacing: 0,
                         ),
                       ),
@@ -1601,9 +1593,8 @@ class _TerminalSftpHostSelector extends StatelessWidget {
                         'workspace.label.noMatchingSshHosts',
                         fallback: 'No matching SSH hosts',
                       ),
-                      style: TextStyle(
+                      style: NautermTextStyles.body.copyWith(
                         color: colors.muted,
-                        fontSize: 11,
                         letterSpacing: 0,
                       ),
                     ),
@@ -1645,13 +1636,11 @@ class _TerminalSftpHostSelector extends StatelessWidget {
                                           host.name,
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            color: colors.foreground,
-                                            fontSize: 11.5,
-                                            fontWeight:
-                                                NautermFontWeights.medium,
-                                            letterSpacing: 0,
-                                          ),
+                                          style: NautermTextStyles.body
+                                              .copyWith(
+                                                color: colors.foreground,
+                                                letterSpacing: 0,
+                                              ),
                                         ),
                                         Text(
                                           [
@@ -1662,7 +1651,10 @@ class _TerminalSftpHostSelector extends StatelessWidget {
                                           overflow: TextOverflow.ellipsis,
                                           style: TextStyle(
                                             color: colors.muted,
-                                            fontSize: 9,
+                                            fontSize:
+                                                NautermFontSizes.labelSmall,
+                                            fontWeight:
+                                                NautermFontWeights.regular,
                                             letterSpacing: 0,
                                           ),
                                         ),
@@ -1716,7 +1708,7 @@ class _TerminalSftpTextButton extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: const TextStyle(fontSize: 10.5, letterSpacing: 0),
+        style: NautermTextStyles.body.copyWith(letterSpacing: 0),
       ),
     );
   }
