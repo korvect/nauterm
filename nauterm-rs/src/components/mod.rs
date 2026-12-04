@@ -68,8 +68,8 @@ pub use select::{
     SelectAction, SelectCreate, SelectEdited, SelectEvent, SelectModel, SelectOption,
 };
 
-use crate::typography::FontSizes;
-use gpui_kit::component::Size;
+use crate::typography::{FontSizes, FontWeights};
+use gpui_kit::{FontWeight, component::Size};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct ControlMetrics {
@@ -81,6 +81,8 @@ pub(crate) struct ControlMetrics {
 }
 
 impl ControlMetrics {
+    pub const TOOLBAR_BUTTON_WEIGHT: FontWeight = FontWeights::REGULAR;
+
     pub fn toolbar_button() -> Self {
         Self {
             height: 30.,

@@ -695,7 +695,11 @@ impl<const S: bool> RenderOnce for Button<S> {
             .bg(bg)
             .text_color(colors.foreground)
             .text_size(px(m.font))
-            .font_weight(FontWeights::MEDIUM)
+            .font_weight(if self.toolbar {
+                ControlMetrics::TOOLBAR_BUTTON_WEIGHT
+            } else {
+                FontWeights::MEDIUM
+            })
             .role(self.role)
             .when_some(name, |b, n| b.aria_label(n))
             .when_some(self.checked, |b, v| {

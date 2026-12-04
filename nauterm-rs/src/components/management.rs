@@ -1,6 +1,6 @@
 //! Workspace management surfaces, shared without imposing the Settings skin.
 use super::{
-    Button, Input, ScrollbarsExt,
+    Button, ControlMetrics, Input, ScrollbarsExt,
     menu::{DropdownMenu, Menu, MenuItem},
 };
 use crate::{palette::Palette, typography::FontWeights};
@@ -224,20 +224,24 @@ pub fn toolbar_labels_collapsed(
     search_open: bool,
     window: &Window,
 ) -> bool {
+    let metrics = ControlMetrics::toolbar_button();
     let controls = labels.len() + icons + usize::from(search_open);
     // Include the flexible spacer's gap. A joined button group needs slightly
     // less room, so this also leaves a few pixels at its collapse boundary.
-    let mut required = 20. + controls as f32 * 6. + icons as f32 * 30.;
+    let mut required = 20. + controls as f32 * 6. + icons as f32 * metrics.height;
     if search_open {
         required += 180.;
     }
     let mut style = window.text_style();
-    style.font_weight = FontWeights::MEDIUM;
+    style.font_weight = ControlMetrics::TOOLBAR_BUTTON_WEIGHT;
     for &(label, icon) in labels {
         let text: SharedString = label.to_owned().into();
         let run = style.to_run(text.len());
-        let measured = window.text_system().shape_line(text, px(12.), &[run], None);
-        required += f32::from(measured.width()).ceil() + 20. + if icon { 22. } else { 0. };
+        let measured = window
+            .text_system()
+            .shape_line(text, px(metrics.font), &[run], None);
+        required +=
+            f32::from(measured.width()).ceil() + 2. * metrics.padding + if icon { 22. } else { 0. };
     }
     width < required
 }
