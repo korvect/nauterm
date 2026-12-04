@@ -79,7 +79,7 @@ impl Terminal {
                     .item(
                         shortcuts.menu(
                             command("common.label.splitRight", Command::SplitRight)
-                                .icon(IconName::Columns2)
+                                .icon(IconName::SquareSplitHorizontal)
                                 .disabled(this.session.is_replay()),
                             Shortcut::SplitRight,
                         ),
@@ -87,7 +87,7 @@ impl Terminal {
                     .item(
                         shortcuts.menu(
                             command("common.label.splitDown", Command::SplitDown)
-                                .icon(IconName::Rows2)
+                                .icon(IconName::SquareSplitVertical)
                                 .disabled(this.session.is_replay()),
                             Shortcut::SplitDown,
                         ),
