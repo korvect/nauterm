@@ -1,15 +1,39 @@
 # Nauterm RS
 
-Nauterm's Rust and GPUI desktop client. The Flutter client lives at the
-repository root; both clients use the same native core.
+Nauterm RS is the native Rust desktop client of Nauterm, built with
+[GPUI](https://www.gpui.rs). It offers the same features as the Flutter client
+at the repository root and shares its Rust core, but keeps its own data and
+release channel.
+
+For features, installation, and the security model, see the
+[main README](../README.md). This document covers what is specific to
+Nauterm RS: building it, where it stores data, how it is structured, and how it
+is packaged.
+
+## Quick start
+
+From the repository root:
+
+```sh
+make rs-run
+```
+
+To try it without touching your real profile:
+
+```sh
+NAUTERM_RS_DATA_DIR=/tmp/nauterm-rs-test make rs-run
+```
 
 ## Development
 
+### Prerequisites
+
 Use the Rust toolchain pinned in `../rust-toolchain.toml` and the native build
 prerequisites listed in the [main README](../README.md#building-from-source).
-On Linux, GPUI builds both X11 and Wayland support, so the X11 development
-libraries are required even in a Wayland desktop session. Ubuntu uses the same
-packages as `.github/workflows/quality-gates.yml`:
+
+On Linux, GPUI always builds both X11 and Wayland support, so the X11
+development libraries are required even in a Wayland session. On Ubuntu,
+install the same packages as `.github/workflows/quality-gates.yml`:
 
 ```sh
 sudo apt-get install -y clang cmake libasound2-dev libclang-dev \
@@ -20,93 +44,109 @@ sudo apt-get install -y clang cmake libasound2-dev libclang-dev \
   libxkbcommon-dev libxkbcommon-x11-dev pkg-config
 ```
 
-`unable to find library -lxkbcommon-x11` means the development package is
-missing; the installed `libxkbcommon-x11.so.0` runtime alone does not provide
-the linker name. Install `libxkbcommon-x11-dev` before `make rs-run`.
+> [!TIP]
+> `unable to find library -lxkbcommon-x11` means `libxkbcommon-x11-dev` is
+> missing. The `libxkbcommon-x11.so.0` runtime alone does not provide the
+> linker name.
 
-On GNOME Wayland, standard window titlebars use libdecor's GTK plugin.
-The main window retains its product-owned controls.
+On GNOME Wayland, standard window titlebars are drawn by libdecor's GTK plugin;
+the main window keeps its own controls.
 
-Run these commands from the repository root:
+### Build, run, and check
 
-```sh
-make rs-build
-make rs-run
-make rs-check
-cargo fmt --all --check
-cargo clippy -p nauterm_core -p nauterm-rs --all-targets --locked -- -D warnings
-cargo test -p nauterm-rs --locked
-```
+Run these from the repository root:
 
-`make rs-run` creates an application bundle on macOS so AppKit can resolve the
-application identity, compiled icon and bundled frameworks. Mosh libraries are
-staged by the build scripts.
+| Command | What it does |
+| --- | --- |
+| `make rs-run` | Builds and launches the app |
+| `make rs-build` | Builds the debug executable without launching it |
+| `make rs-check` | Runs `cargo check` on all Nauterm RS targets |
+| `cargo fmt --all --check` | Verifies formatting |
+| `cargo clippy -p nauterm_core -p nauterm-rs --all-targets --locked -- -D warnings` | Lints the client and the core |
+| `cargo test -p nauterm-rs --locked` | Runs the unit tests |
 
-On Linux, `make rs-run` builds a local AppDir under Cargo's target directory and
-runs its `AppRun`. It refreshes a hidden user-local desktop entry and icon from
-the same metadata used to build the Rust app and its Linux packages. Wayland
-shells use the development app ID to match the Nauterm RS name and icon, while
-`NoDisplay` keeps the development launcher out of the app menu. The executable
-stays in the local AppDir and is not installed. Remove
-`$XDG_DATA_HOME/applications/com.korvect.nauterm.rs.dev.desktop` (or
-`~/.local/share/applications/com.korvect.nauterm.rs.dev.desktop` when unset) to
-remove the development entry.
+### How `make rs-run` launches the app
 
-Automated checks use pure models, mocks, in-memory databases or isolated
-temporary files. They must not open persistent application databases, access
-real credentials, connect to live services or enumerate hardware. UI and
-interaction verification is manual.
+- **macOS:** builds an application bundle so AppKit can resolve the app
+  identity, compiled icon, and bundled frameworks. The build scripts stage the
+  Mosh libraries.
+- **Linux:** builds a local AppDir under Cargo's target directory and runs its
+  `AppRun`. It also refreshes a hidden, user-local desktop entry and icon from
+  the same metadata used for the Linux packages, so Wayland shells can match the
+  development app ID to the Nauterm RS name and icon. `NoDisplay` keeps this
+  entry out of the app menu, and the executable is never installed. To remove
+  the entry, delete
+  `$XDG_DATA_HOME/applications/com.korvect.nauterm.rs.dev.desktop` (by default
+  `~/.local/share/applications/com.korvect.nauterm.rs.dev.desktop`).
 
-## Architecture
+### Testing rules
 
-- `native/nauterm_core/` provides terminal emulation, transports, encrypted
-  storage, synchronization and recordings. Flutter calls its dynamic C ABI;
-  RS calls its Rust APIs with the `terminal-ghostty` feature. RS does not load
-  the core dynamic library or call its exported C functions.
-- The Cargo workspace shares one lockfile, release version and `target/`
-  directory. Repeated dependency versions are declared in the root
-  `Cargo.toml`; member crates retain their required features.
-- GPUI Kit is pinned in this client's `Cargo.toml` to the `v0.11.0-nauterm`
-  branch of [korvect/gpui-kit](https://github.com/korvect/gpui-kit/tree/v0.11.0-nauterm).
-  The fork carries the shared interaction extensions. The workspace
-  `Cargo.toml` pins the [Linux](https://github.com/korvect/gpui-pre-linux),
-  [macOS](https://github.com/korvect/gpui-pre-macos), and
-  [Windows](https://github.com/korvect/gpui-pre-windows) GPUI backend forks.
-- [Product components](src/components/README.md) provide shared behavior with
-  separate workspace, settings and terminal skins. Settings, including AI and
-  Sync & Backup, retain their RS-specific page layouts.
-
-Startup renders configuration and workspace metadata before opening encrypted
-resources on the database worker. Only regions that need those resources wait
-for them; navigation and toolbars remain available.
+Automated tests use pure models, mocks, in-memory databases, or isolated
+temporary files. They must never open a persistent application database,
+access real credentials, connect to live services, or enumerate hardware. UI
+and interaction behavior is verified manually.
 
 ## Application data
 
-All local RS data is independent from Nauterm, including its database, config,
-known hosts, themes, history, recordings, backups and workspace recovery state.
+Nauterm RS keeps all local data separate from the Flutter client: database,
+configuration, known hosts, themes, history, recordings, backups, and
+workspace recovery state.
 
-| Platform | RS directories |
+| Platform | Location |
 | --- | --- |
 | macOS | `~/Library/Application Support/Nauterm RS` |
 | Windows | `%APPDATA%/Nauterm RS` |
-| Linux | `$XDG_CONFIG_HOME/nauterm-rs` and `$XDG_DATA_HOME/nauterm-rs`, with the usual home-directory defaults |
+| Linux | `$XDG_CONFIG_HOME/nauterm-rs` and `$XDG_DATA_HOME/nauterm-rs` (default: under your home directory) |
 
-`NAUTERM_RS_DATA_DIR` overrides RS directories for development. RS does not
-copy or fall back to the Flutter client's data. Each client has one
-`nauterm.sqlite`, including its credential records. RS uses the OS keyring
-service `com.korvect.nauterm.rs`; Nauterm uses `com.korvect.nauterm`.
+- `NAUTERM_RS_DATA_DIR` overrides these locations for development.
+- Nauterm RS never copies or falls back to the Flutter client's data.
+- Each client has a single `nauterm.sqlite`, which also holds its credential
+  records.
+- The OS keyring service is `com.korvect.nauterm.rs` (the Flutter client uses
+  `com.korvect.nauterm`).
 
-Both clients use the same encrypted sync format and default remote filename,
-`nauterm-sync.enc`. Configure the same remote target and Master Key to synchronize
-resources between their independent databases. Provider credentials, local key
-caches, preferences and workspace state stay local. The current schema 5 reader
-accepts schema 4 snapshots; new snapshots always use the current schema version.
+### Syncing with the Flutter client
 
-## Packaging
+Both clients use the same encrypted sync format and the same default remote
+file name, `nauterm-sync.enc`. Point them at the same sync target with the same
+Master Key to share resources between their separate databases. Provider
+credentials, local key caches, preferences, and workspace state are never
+synced.
 
-Run these targets from the repository root:
+The current reader (schema 5) also accepts schema 4 snapshots; new snapshots
+are always written with the current schema.
+
+## Architecture
+
+- **Shared core.** `native/nauterm_core/` provides terminal emulation,
+  transports, encrypted storage, sync, and recordings. Nauterm RS uses its Rust
+  API directly with the `terminal-ghostty` feature; it does not load the core's
+  dynamic library or call its C ABI, which only the Flutter client uses.
+- **One Cargo workspace.** Both clients share a lockfile, release version, and
+  `target/` directory. Dependency versions used by several crates are declared
+  in the root `Cargo.toml`; each member crate enables the features it needs.
+- **Forked UI stack.** `nauterm-rs/Cargo.toml` pins GPUI Kit to the
+  `v0.11.0-nauterm` branch of
+  [korvect/gpui-kit](https://github.com/korvect/gpui-kit/tree/v0.11.0-nauterm),
+  which carries the shared interaction extensions. The workspace `Cargo.toml`
+  pins the GPUI backend forks for
+  [Linux](https://github.com/korvect/gpui-pre-linux),
+  [macOS](https://github.com/korvect/gpui-pre-macos), and
+  [Windows](https://github.com/korvect/gpui-pre-windows).
+- **Product components.** [Shared components](src/components/README.md) provide
+  common behavior with separate skins for the workspace, settings, and terminal.
+  Settings pages, including AI and Sync & Backup, keep their own Nauterm RS
+  layouts.
+- **Fast startup.** Configuration and workspace metadata render first, while
+  encrypted resources open on the database worker. Only the regions that need
+  those resources wait for them; navigation and toolbars stay usable.
+
+## Packaging and releases
+
+Run these from the repository root:
 
 ```sh
+# Regenerate third-party license notices
 make licenses-generate CLIENT=rs
 
 # Release packages for the current platform
@@ -117,22 +157,35 @@ make rs-bundle-macos
 make rs-appcast
 ```
 
-Packaging defaults to the host architecture. Set `ARCH=arm64` or
-`ARCH=x86_64` to select the architecture explicitly. macOS produces a DMG and
-an app ZIP, Linux produces an AppImage archive, DEB and RPM, and Windows
-produces a setup executable and ZIP. Release packages use `DIST_DIR` (default
-`dist`). Set `CLEAN_DIST=0` to retain existing packages when building on Linux
-or Windows. The release profile enables
-ThinLTO, one codegen unit and stripped symbols. Platform signing and publishing
-are configured in the [release workflow](../.github/workflows/release-packages.yml).
+| Platform | Packages |
+| --- | --- |
+| macOS | DMG, app ZIP |
+| Linux | AppImage archive, DEB, RPM |
+| Windows | Setup executable, ZIP |
 
-Rust-only stable tags use `rs-v<version>`, where the version comes from the Cargo
-workspace. Shared tags use `v<version>` when both clients have that version.
-The RS updater reads the `rs/` channel on the `nauterm-update-feeds` branch.
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `ARCH` | Host architecture | Target architecture: `arm64` or `x86_64` |
+| `DIST_DIR` | `dist` | Output directory for release packages |
+| `CLEAN_DIST` | `1` | Set to `0` to keep existing packages when building on Linux or Windows |
 
-macOS bundles compile the shared `assets/icons/Nauterm.icon` source using
-`actool`. Sparkle uses that channel's RS-specific `appcast-rs-arm64.xml` and
-`appcast-rs-x86_64.xml` feeds. `NAUTERM_UPDATE_REPOSITORY` and
-`SPARKLE_PUBLIC_ED_KEY` configure the client; `SPARKLE_PRIVATE_KEY` and
-`GITHUB_REF_NAME` are required when generating a signed release feed.
-`NAUTERM_SPARKLE_FRAMEWORK_DIR` can supply an existing Sparkle framework.
+The release profile enables ThinLTO, a single codegen unit, and stripped
+symbols. Signing and publishing are configured in the
+[release workflow](../.github/workflows/release-packages.yml).
+
+### Tags and update channel
+
+- `rs-v<version>` releases only Nauterm RS; the version comes from the Cargo
+  workspace.
+- `v<version>` releases both clients when they share that version.
+- The updater reads the `rs/` channel on the `nauterm-update-feeds` branch.
+
+### macOS specifics
+
+- Bundles compile the shared `assets/icons/Nauterm.icon` source with `actool`.
+- Sparkle reads the channel's `appcast-rs-arm64.xml` and
+  `appcast-rs-x86_64.xml` feeds.
+- `NAUTERM_UPDATE_REPOSITORY` and `SPARKLE_PUBLIC_ED_KEY` configure the client.
+  `SPARKLE_PRIVATE_KEY` and `GITHUB_REF_NAME` are required to generate a signed
+  release feed.
+- `NAUTERM_SPARKLE_FRAMEWORK_DIR` lets you reuse an existing Sparkle framework.

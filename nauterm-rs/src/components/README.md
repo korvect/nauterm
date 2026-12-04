@@ -1,9 +1,16 @@
 # Product components
 
-Application controls own their appearance, interaction states and motion over
-GPUI Base's focus, activation, editing, IME and positioning primitives. Workspace
-and settings use distinct skins over shared behavior; terminal tools pass their
-terminal palette explicitly.
+This module holds Nauterm RS's own controls. GPUI Base supplies the low-level
+primitives — focus, activation, text editing, IME, and positioning — and these
+components add the product's appearance, interaction states, and motion on top.
+
+Behavior is shared; only the skin changes with the surface:
+
+| Surface | Skin | Field labels |
+| --- | --- | --- |
+| Workspace | Default (`crate::components`) | Floating |
+| Settings | `crate::components::settings` | External |
+| Terminal tools | Terminal palette, passed in explicitly | External (`terminal_field`) |
 
 ```rust,ignore
 use crate::components::{Button, Field, Input};
@@ -17,38 +24,68 @@ Input::multiline(&script).h(px(100.)).aria_label("Script");
 Field::input(&password, "Password").secret(true);
 ```
 
-## Composition
+## Building UI
 
-- Reuse the application Input, Select, Button, Menu, Overlay, Modal and scrollbar
-  components. Multiline editing is an Input variant, not a separate public
-  Textarea component. Workspace fields use floating labels; settings fields
-  use external labels.
-- Reuse `theme_preview::ThemePreview` for terminal theme samples in tools,
-  host editing, galleries and settings. Use the terminal control skin for both
-  terminal appearance fields and inline snippet forms.
-- Use Lucide for standard icons, including X, Plus, ChevronDown and CircleCheck.
-  Keep only product-specific shapes in the application glyph catalog.
-- Use stable resource IDs for retained controls and management cards. Selection,
-  hover and focus must not change their layout dimensions.
+- **Reuse before you build.** Use the application's Input, Select, Button,
+  Menu, Overlay, Modal, and scrollbar components instead of new ones.
+  Multiline editing is an `Input` variant (`Input::multiline`); there is no
+  separate public Textarea component.
+- **Theme samples.** Use `theme_preview::ThemePreview` wherever a terminal
+  theme is previewed: terminal tools, host editing, galleries, and settings.
+- **Terminal forms.** Use the terminal control skin for terminal appearance
+  fields and for inline snippet forms.
+- **Icons.** Use Lucide for standard icons such as X, Plus, ChevronDown, and
+  CircleCheck. The application glyph catalog keeps only product-specific
+  shapes.
+- **Stable layout.** Give retained controls and management cards stable
+  resource IDs. Selection, hover, and focus must never change their size.
 
 ## Interaction
 
-- Buttons activate on release inside the control. Ordinary
-  buttons use ripple feedback; resizing titlebar tabs do not.
-- Menus and Selects must not implicitly highlight the first option. Selects
-  retain the committed selection independently from hover and keyboard focus.
-  Multi-select options remain visible and the menu stays open after selection.
-- Read-only Selects do not show an editing cursor. Editable and multi-select
-  fields can clear; filtering implies editing. Affix buttons retain pointer
-  cursors and do not steal editor focus. Chevrons rotate when menus open.
-- All Select lists show scrollbars only while hovered or dragging. Shared scroll
-  components own nested scrolling and platform wheel conversion.
-- Overlay owns layering, positioning, dismissal and focus return. Dialogs use
-  Modal and DialogFrame; clicking their backdrop does not dismiss by default.
-  Preserve the opaque surface while animating the backdrop and surface motion.
-- Keep validation beside the relevant form field using `Field::error` or
-  `validation_message`. Operational failures use the owning window's Message
-  host. Use `message::watch_many` for independent error sources.
-- Use the shared typography roles and reduced-motion-aware transitions. Test
-  pure state and layout calculations automatically; verify visuals, focus,
-  keyboard, IME and pointer interactions manually.
+### Buttons
+
+- Buttons activate when the pointer is released inside the control.
+- Ordinary buttons show ripple feedback; resizing titlebar tabs do not.
+
+### Menus and Selects
+
+- Never highlight the first option implicitly.
+- A Select keeps its committed selection separate from hover and keyboard
+  focus.
+- Multi-select options stay visible, and the menu stays open after each
+  selection.
+- Read-only Selects show no text cursor. Editable and multi-select fields can
+  be cleared, and filtering always makes a Select editable.
+- Affix buttons keep the pointer cursor and do not take focus from the editor.
+- Chevrons rotate when their menu opens.
+
+### Scrolling
+
+- Select lists show their scrollbar only while hovered or being dragged.
+- The shared scroll components handle nested scrolling and convert platform
+  wheel events.
+
+### Overlays and dialogs
+
+- `Overlay` handles layering, positioning, dismissal, and returning focus.
+- Dialogs are built from `Modal` and `DialogFrame`. Clicking the backdrop does
+  not close a dialog unless the dialog opts in.
+- Keep the dialog surface opaque while the backdrop and surface animate.
+
+## Errors and feedback
+
+- Show validation next to the field it belongs to, with `Field::error` or
+  `validation_message`.
+- Report operational failures through the owning window's Message host.
+- Use `message::watch_many` when several independent sources can report
+  errors.
+
+## Typography and motion
+
+Use the shared typography roles and transitions that respect the system's
+reduced-motion setting.
+
+## Testing
+
+Automated tests cover pure state and layout calculations. Visuals, focus,
+keyboard, IME, and pointer interactions are verified manually.
