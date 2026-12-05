@@ -35,8 +35,8 @@ class NautermConfigStore {
     await file.writeAsString(text);
   }
 
-  Future<NautermConfig> loadConfig() async {
-    await ensureDefaultConfig();
+  Future<NautermConfig> loadConfig({bool initialize = true}) async {
+    if (initialize) await ensureDefaultConfig();
     return _readConfig();
   }
 
@@ -49,8 +49,10 @@ class NautermConfigStore {
     return _runtimeSettingsFromConfig(NautermConfig.fromJson(jsonDecode(text)));
   }
 
-  Future<NautermRuntimeSettings> loadRuntimeSettings() async {
-    var config = await loadConfig();
+  Future<NautermRuntimeSettings> loadRuntimeSettings({
+    bool initialize = true,
+  }) async {
+    var config = await loadConfig(initialize: initialize);
     final appearance = config.terminal.appearance;
     final catalog = TerminalThemeCatalog(
       paths.themesDirectory,

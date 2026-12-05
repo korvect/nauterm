@@ -407,6 +407,46 @@ void main() {
     },
   );
 
+  testWidgets('a locked data directory shows the workspace and startup alert', (
+    tester,
+  ) async {
+    final directory = Directory.systemTemp.createTempSync('nauterm-data-lock-');
+    final paths = NautermPaths(
+      configDirectory: directory,
+      dataDirectory: directory,
+    );
+    var loadCount = 0;
+    final controller = NautermWorkspaceController(
+      dataPaths: paths,
+      dataDirectoryUnavailable: true,
+      dataLoader: (_, _) async {
+        loadCount++;
+        return const NautermWorkspaceData();
+      },
+    );
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      controller.dispose();
+      directory.deleteSync(recursive: true);
+    });
+
+    await tester.pumpWidget(
+      NautermApp(onOpenSettings: () {}, workspaceController: controller),
+    );
+    final alert = find.text('Unable to access local data');
+    await _pumpUntil(tester, () => alert.evaluate().isNotEmpty);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+
+    expect(find.byKey(const ValueKey('workspace-sidebar')), findsOneWidget);
+    expect(alert, findsOneWidget);
+    expect(find.text('Quit'), findsOneWidget);
+    expect(find.text('Restart'), findsOneWidget);
+    expect(find.text('Retry'), findsNothing);
+    expect(loadCount, 0);
+    expect(directory.listSync(), isEmpty);
+  });
+
   testWidgets('loaded empty logs keep the table header and empty body', (
     tester,
   ) async {

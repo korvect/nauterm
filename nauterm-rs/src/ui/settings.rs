@@ -86,7 +86,7 @@ impl Nauterm {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.storage_loading || self.local_data_key_unavailable {
+        if self.storage_loading || self.startup_blocked() {
             return;
         }
         self.refresh_theme_catalog(cx);

@@ -185,7 +185,7 @@ impl Nauterm {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.storage_loading || self.local_data_key_unavailable {
+        if self.storage_loading || self.startup_blocked() {
             return;
         }
         let destination = (!new_workspace).then_some(self.data.selected_workspace);

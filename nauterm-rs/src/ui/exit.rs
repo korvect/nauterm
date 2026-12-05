@@ -12,7 +12,7 @@ impl Nauterm {
         if self.exiting.is_some() || self.close_pending.is_some() {
             return;
         }
-        if self.local_data_key_unavailable && action == ExitAction::Window {
+        if self.startup_blocked() && action == ExitAction::Window {
             return;
         }
         if let Some(settings) = &self.settings_window {

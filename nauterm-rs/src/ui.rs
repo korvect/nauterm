@@ -365,6 +365,7 @@ pub struct Nauterm {
     pending_links: Vec<crate::quick_connect::Target>,
     startup_task: Option<Task<()>>,
     storage_error: Option<String>,
+    data_directory_unavailable: bool,
     local_data_key_unavailable: bool,
     startup_recovery: Option<Checkpoint>,
     page: Page,
@@ -570,6 +571,7 @@ impl Nauterm {
         store: Arc<Store>,
         recovery: Option<BeginRun>,
         recovery_error: Option<String>,
+        data_directory_unavailable: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -580,7 +582,7 @@ impl Nauterm {
         crate::components::message::watch(window, cx, |view: &Self| {
             view.storage_error
                 .as_ref()
-                .filter(|_| !view.local_data_key_unavailable)
+                .filter(|_| !view.startup_blocked())
                 .cloned()
                 .map(crate::components::message::Message::error)
         });
@@ -649,10 +651,11 @@ impl Nauterm {
             _fullscreen_traffic_lights: fullscreen_traffic_lights,
             data,
             store,
-            storage_loading: true,
+            storage_loading: !data_directory_unavailable,
             pending_links: vec![],
             startup_task: None,
             storage_error,
+            data_directory_unavailable,
             local_data_key_unavailable: false,
             startup_recovery: previous,
             page: Page::Hosts,
@@ -772,7 +775,7 @@ impl Nauterm {
         self.terminals.selected(self.data.selected_workspace)
     }
     pub(crate) fn open_local(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.storage_loading || self.local_data_key_unavailable {
+        if self.storage_loading || self.startup_blocked() {
             return;
         }
         self.open_local_in(None, self.data.selected_workspace, false, window, cx);
@@ -1459,7 +1462,7 @@ impl Nauterm {
     }
 
     fn navigate(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
-        if self.storage_loading || self.local_data_key_unavailable {
+        if self.storage_loading || self.startup_blocked() {
             return;
         }
         let page = if page == Page::Sessions && !self.data.general.workspace_enabled {

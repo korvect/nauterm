@@ -137,6 +137,7 @@ class NautermWorkspaceController extends ChangeNotifier {
     WorkspaceStateStore? workspaceStateStore,
     WorkspaceDataLoader? dataLoader,
     NautermPaths? dataPaths,
+    this.dataDirectoryUnavailable = false,
   }) : _dataLoader = dataLoader ?? loadNautermWorkspaceData,
        _dataPaths = dataPaths,
        _workspaceStateStore =
@@ -144,6 +145,7 @@ class NautermWorkspaceController extends ChangeNotifier {
            WorkspaceStateStore(dataPaths ?? NautermPaths.resolve());
 
   final WorkspaceDataLoader _dataLoader;
+  final bool dataDirectoryUnavailable;
   final NautermPaths? _dataPaths;
   final WorkspaceStateStore _workspaceStateStore;
   _NautermWorkspaceState? _state;
@@ -424,6 +426,8 @@ class NautermWorkspace extends ConsumerStatefulWidget {
 class _NautermWorkspaceState extends ConsumerState<NautermWorkspace>
     with WidgetsBindingObserver {
   final Completer<void> _workspaceDataReady = Completer<void>();
+  bool get _dataDirectoryUnavailable =>
+      widget.controller?.dataDirectoryUnavailable ?? false;
   bool _localDataKeyUnavailable = false;
   late final Object _workspaceModelKey;
   late final _NautermWorkspaceModel _workspaceModel;
@@ -986,6 +990,20 @@ class _NautermWorkspaceState extends ConsumerState<NautermWorkspace>
     );
     _recordingService = RecordingService();
     widget.controller?._attach(this);
+    if (_dataDirectoryUnavailable) {
+      _loadingData = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(
+          _showWorkspaceDialog<void>(
+            barrierDismissible: false,
+            builder: (_) =>
+                const _WorkspaceStartupErrorDialog.dataDirectoryUnavailable(),
+          ),
+        );
+      });
+      return;
+    }
     _workspaceStateStore = widget.controller?._workspaceStateStore;
     final workspaceStateStore = _workspaceStateStore;
     if (workspaceStateStore != null) {
@@ -1034,7 +1052,7 @@ class _NautermWorkspaceState extends ConsumerState<NautermWorkspace>
         if (mounted && !_isClosing && _localDataKeyUnavailable) {
           await _showWorkspaceDialog<void>(
             barrierDismissible: false,
-            builder: (_) => _WorkspaceLocalDataKeyDialog(
+            builder: (_) => _WorkspaceStartupErrorDialog.localDataKey(
               onRetry: io.Platform.isMacOS
                   ? () async {
                       await _loadWorkspaceData(initializeRestoration: false);
@@ -1359,10 +1377,13 @@ class _NautermWorkspaceState extends ConsumerState<NautermWorkspace>
     }
     _aiConversationRepository.dispose();
     _cancelShutdownTimers();
-    try {
-      FfiPortForwarding.stopAll();
-    } on Object {
-      // App shutdown should continue even if the native library is unavailable.
+    if (!_dataDirectoryUnavailable) {
+      try {
+        FfiPortForwarding.stopAll();
+      } on Object {
+        // App shutdown should continue even if the native library is unavailable.
+      }
+      unawaited(NautermFileDropChannel.instance.setEnabled(false));
     }
     _runningPortForwardIds.clear();
     _portForwardStatuses.clear();
@@ -1373,7 +1394,6 @@ class _NautermWorkspaceState extends ConsumerState<NautermWorkspace>
         _recordingService.dispose();
       }),
     );
-    unawaited(NautermFileDropChannel.instance.setEnabled(false));
     for (final controller in _itemSelectionControllers.values) {
       controller.dispose();
     }

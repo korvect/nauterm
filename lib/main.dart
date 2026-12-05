@@ -17,8 +17,10 @@ import 'data/nauterm_paths.dart';
 import 'terminal/terminal_config.dart';
 import 'terminal/terminal_ffi.dart';
 import 'terminal/shell_integration_installer.dart';
+import 'window/main_window.dart';
 import 'window/native_windowing.dart';
 import 'window/nauterm_root.dart';
+import 'workspace/nauterm_workspace.dart';
 
 const _firstLaunchMetadataKey = 'has_launched_before';
 const _pendingFirstOpenMetadataKey = 'analytics_first_open_pending';
@@ -26,14 +28,39 @@ const _sentFirstOpenMetadataKey = 'analytics_first_open_sent';
 
 Future<void> main() async {
   final paths = NautermPaths.resolve();
+  var hasDataDirectoryLock = false;
   try {
-    if (!lockNativeDataDirectory(paths.dataDirectory.path)) exit(1);
+    hasDataDirectoryLock = lockNativeDataDirectory(paths.dataDirectory.path);
   } on Object catch (error) {
     stderr.writeln('Nauterm could not lock its data directory: $error');
-    exit(1);
   }
   flutter_features.isWindowingEnabled = true;
   WidgetsFlutterBinding.ensureInitialized();
+  if (!hasDataDirectoryLock) {
+    try {
+      final settings = await NautermConfigStore(paths)
+          .loadRuntimeSettings(initialize: false);
+      applyNautermRuntimeSettings(settings);
+    } on Object catch (error) {
+      stderr.writeln('Nauterm could not read its runtime settings: $error');
+    }
+    configureNativeWindowing(dataDirectoryUnavailable: true);
+    runWidget(
+      ViewCollection(
+        views: [
+          MainWindow(
+            workspaceController: NautermWorkspaceController(
+              dataDirectoryUnavailable: true,
+            ),
+            isContentMounted: true,
+            onWindowCloseRequested: () async {},
+            onWindowDestroyed: forgetMainWindow,
+          ),
+        ],
+      ),
+    );
+    return;
+  }
   NautermLog.initialize(paths.runtimeLogsDirectory);
   _installUnhandledErrorLogging();
   NautermLog.info(

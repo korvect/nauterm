@@ -6,11 +6,18 @@ use std::time::Duration;
 const PRESENTATION_DELAY: Duration = Duration::from_millis(120);
 
 impl Nauterm {
+    pub(super) fn startup_blocked(&self) -> bool {
+        self.data_directory_unavailable || self.local_data_key_unavailable
+    }
+
     pub(super) fn resources_ready(&self) -> bool {
-        !self.storage_loading && self.storage_error.is_none()
+        !self.storage_loading && !self.startup_blocked() && self.storage_error.is_none()
     }
 
     pub(super) fn load_initial_resources(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if self.data_directory_unavailable {
+            return;
+        }
         let owner = cx.weak_entity();
         window.on_next_frame(move |window, cx| {
             let _ = owner.update(cx, |this, cx| {

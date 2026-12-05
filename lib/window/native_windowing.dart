@@ -35,6 +35,7 @@ abstract interface class NautermRootController {
 }
 
 bool _configured = false;
+bool _dataDirectoryUnavailable = false;
 bool _settingsWindowRequested = false;
 NautermSettingsPage? _requestedSettingsPage;
 final ValueNotifier<int> settingsPageRequestRevision = ValueNotifier<int>(0);
@@ -80,11 +81,12 @@ void unregisterNautermRoot(NautermRootController controller) {
   }
 }
 
-void configureNativeWindowing() {
+void configureNativeWindowing({bool dataDirectoryUnavailable = false}) {
   if (_configured) {
     return;
   }
   _configured = true;
+  _dataDirectoryUnavailable = dataDirectoryUnavailable;
   _appMenuChannel.setMethodCallHandler(_handleAppMenuMethodCall);
   syncNativeMenuShortcuts();
 
@@ -228,13 +230,18 @@ Future<Object?> _handleAppMenuMethodCall(MethodCall call) async {
 }
 
 void showMainWindow() {
-  _rootController?.showMainWindow();
+  final rootController = _rootController;
+  if (rootController != null) {
+    rootController.showMainWindow();
+  } else if (_dataDirectoryUnavailable) {
+    requestMainWindowFocus();
+  }
 }
 
 bool requestMainWindowClose() {
   final rootController = _rootController;
   if (rootController == null) {
-    return false;
+    return _dataDirectoryUnavailable;
   }
 
   unawaited(rootController.closeMainWindow());
@@ -330,7 +337,9 @@ Future<void> scheduleNautermRelaunch() async {
   );
 }
 
-Future<void> quitFromLocalDataKeyDialog() async {
+Future<void> quitFromStartupErrorDialog({
+  required bool hasDataDirectoryLock,
+}) async {
   if (io.Platform.isMacOS) {
     try {
       await _appMenuChannel.invokeMethod<void>('terminateApplication');
@@ -339,6 +348,7 @@ Future<void> quitFromLocalDataKeyDialog() async {
       // Older macOS runners can still perform shutdown through the root.
     }
   }
+  if (!hasDataDirectoryLock) io.exit(0);
   if (await (_rootController?.requestQuit() ?? Future.value(true))) {
     await quitNautermApplication();
     io.exit(0);
@@ -505,6 +515,7 @@ void captureMainWindowGeometry() {
 }
 
 Future<void> persistMainWindowGeometry() async {
+  if (_dataDirectoryUnavailable) return;
   _windowGeometryPersistTimer?.cancel();
   _windowGeometryPersistTimer = null;
   try {
@@ -662,6 +673,7 @@ void _applyMainWindowBounds(Rect bounds) {
 bool _isValidWindowDimension(double value) => value.isFinite && value > 0;
 
 void _scheduleMainWindowGeometryPersist() {
+  if (_dataDirectoryUnavailable) return;
   _windowGeometryPersistTimer?.cancel();
   _windowGeometryPersistTimer = Timer(
     const Duration(milliseconds: 400),

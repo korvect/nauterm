@@ -125,27 +125,33 @@ fn main() -> anyhow::Result<()> {
         .skip(1)
         .filter_map(|arg| arg.into_string().ok())
         .collect();
-    let (recovery, recovery_error) = match recovery::Journal::begin(&store.state_directory) {
-        Ok(recovery) => (Some(recovery), None),
-        Err(error)
-            if matches!(
-                error.downcast_ref::<std::fs::TryLockError>(),
-                Some(std::fs::TryLockError::WouldBlock)
-            ) =>
-        {
-            #[cfg(any(target_os = "linux", target_os = "windows"))]
-            if url_handlers::dispatch::forward(&store.state_directory, &launch_links)? {
-                return Ok(());
+    let (recovery, recovery_error, data_directory_unavailable) =
+        match recovery::Journal::begin(&store.state_directory) {
+            Ok(recovery) => (Some(recovery), None, false),
+            Err(error)
+                if matches!(
+                    error.downcast_ref::<std::fs::TryLockError>(),
+                    Some(std::fs::TryLockError::WouldBlock)
+                ) =>
+            {
+                #[cfg(any(target_os = "linux", target_os = "windows"))]
+                match url_handlers::dispatch::forward(&store.state_directory, &launch_links) {
+                    Ok(true) => return Ok(()),
+                    Ok(false) => {}
+                    Err(error) => {
+                        eprintln!("Could not forward incoming connection links: {error:#}")
+                    }
+                }
+                (None, None, true)
             }
-            return Err(error);
-        }
-        Err(error) => (
-            None,
-            Some(format!(
-                "Workspace recovery is unavailable; the original file was preserved: {error}"
-            )),
-        ),
-    };
+            Err(error) => (
+                None,
+                Some(format!(
+                    "Workspace recovery is unavailable; the original file was preserved: {error}"
+                )),
+                false,
+            ),
+        };
     let loaded = theme_catalog::load(&store.paths);
     for warning in &loaded.warnings {
         eprintln!("Terminal theme: {warning}");
@@ -176,6 +182,14 @@ fn main() -> anyhow::Result<()> {
             eprintln!("Could not load terminal symbols: {error}");
         }
         components::overlay::init(cx);
+        if data_directory_unavailable {
+            if let Err(error) = open_main_window(store, None, None, true, cx) {
+                eprintln!("Cannot show the data directory alert: {error:#}");
+                cx.quit();
+            }
+            cx.activate(true);
+            return;
+        }
         cx.on_app_quit(move |_| {
             let journal = quit_journal.clone();
             async move {
@@ -246,7 +260,7 @@ fn main() -> anyhow::Result<()> {
                     .as_ref()
                     .map(|journal| journal.resume_window())
                     .transpose()?;
-                open_main_window(store.clone(), recovery, recovery_error.clone(), cx)
+                open_main_window(store.clone(), recovery, recovery_error.clone(), false, cx)
             }
         });
         cx.on_window_closed(|cx, _| {
@@ -255,7 +269,7 @@ fn main() -> anyhow::Result<()> {
             }
         })
         .detach();
-        let result = open_main_window(store, recovery, recovery_error, cx);
+        let result = open_main_window(store, recovery, recovery_error, false, cx);
         if let Err(error) = result {
             eprintln!("Cannot open Nauterm RS: {error:#}");
             cx.quit();
@@ -291,12 +305,22 @@ fn open_main_window(
     store: std::sync::Arc<store::Store>,
     recovery: Option<recovery::BeginRun>,
     recovery_error: Option<String>,
+    data_directory_unavailable: bool,
     cx: &mut gpui_kit::App,
 ) -> anyhow::Result<()> {
-    let saved_window = recovery
-        .as_ref()
-        .and_then(|recovery| recovery.previous.as_ref())
-        .and_then(|previous| previous.snapshot.window);
+    let saved_window = if data_directory_unavailable {
+        recovery::Checkpoint::read(&store.state_directory)
+            .unwrap_or_else(|error| {
+                eprintln!("Cannot read saved window geometry: {error:#}");
+                None
+            })
+            .and_then(|previous| previous.snapshot.window)
+    } else {
+        recovery
+            .as_ref()
+            .and_then(|recovery| recovery.previous.as_ref())
+            .and_then(|previous| previous.snapshot.window)
+    };
     let default_window_size = store.initial_window_size().unwrap_or_else(|error| {
         eprintln!("Cannot read default window size: {error:#}");
         Default::default()
@@ -323,9 +347,20 @@ fn open_main_window(
         cx,
         move |window, cx| {
             window_chrome::align_traffic_lights(window);
-            let view = cx.new(|cx| ui::Nauterm::new(store, recovery, recovery_error, window, cx));
+            let view = cx.new(|cx| {
+                ui::Nauterm::new(
+                    store,
+                    recovery,
+                    recovery_error,
+                    data_directory_unavailable,
+                    window,
+                    cx,
+                )
+            });
             #[cfg(feature = "window-diagnostics")]
-            if std::env::var("NAUTERM_RESIZE_BENCH").as_deref() == Ok("1") {
+            if !data_directory_unavailable
+                && std::env::var("NAUTERM_RESIZE_BENCH").as_deref() == Ok("1")
+            {
                 let view = view.clone();
                 window.defer(cx, move |window, cx| {
                     view.update(cx, |view, cx| view.start_resize_diagnostics(window, cx));

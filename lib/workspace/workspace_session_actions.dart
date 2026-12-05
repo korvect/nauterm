@@ -9,6 +9,7 @@ extension _NautermWorkspaceSessionActions on _NautermWorkspaceState {
   }
 
   Future<void> _loadWorkspaceData({bool initializeRestoration = true}) async {
+    if (_dataDirectoryUnavailable) return;
     NautermDataStore? pendingDataStore;
     try {
       final paths = widget.controller?._dataPaths ?? NautermPaths.resolve();

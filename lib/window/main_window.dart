@@ -74,7 +74,9 @@ class _MainWindowState extends State<MainWindow> with WidgetsBindingObserver {
         DisplayManager.instance.getPrimary(),
       );
     }
-    NautermFileDropChannel.instance.attachWindow(nativeWindow);
+    if (!widget.workspaceController.dataDirectoryUnavailable) {
+      NautermFileDropChannel.instance.attachWindow(nativeWindow);
+    }
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       hideMainWindowTitleBar();
@@ -83,7 +85,9 @@ class _MainWindowState extends State<MainWindow> with WidgetsBindingObserver {
 
   @override
   void dispose() {
-    NautermFileDropChannel.instance.attachWindow(null);
+    if (!widget.workspaceController.dataDirectoryUnavailable) {
+      NautermFileDropChannel.instance.attachWindow(null);
+    }
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

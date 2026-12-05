@@ -1044,6 +1044,8 @@
   "workspace.credentials.createCertificate": "创建证书",
   "workspace.credentials.createKey": "创建密钥",
   "workspace.credentials.keyOrCertificate": "密钥或证书",
+  "workspace.dataDirectoryUnavailable.title": "无法访问本地数据",
+  "workspace.dataDirectoryUnavailable.description": "Nauterm 需要独占访问数据目录。如果另一个 Nauterm 客户端正在使用该目录，请退出那个客户端后再重启。",
   "workspace.description.connectionFailed": "连接失败。",
   "workspace.description.createAConnectFromAHost": "从主机创建连接。",
   "workspace.description.diagnosticsCopied": "诊断信息已复制。",

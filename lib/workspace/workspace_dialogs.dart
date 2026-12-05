@@ -231,18 +231,24 @@ class _WorkspaceExitProgress extends StatelessWidget {
   );
 }
 
-class _WorkspaceLocalDataKeyDialog extends StatefulWidget {
-  const _WorkspaceLocalDataKeyDialog({required this.onRetry});
+class _WorkspaceStartupErrorDialog extends StatefulWidget {
+  const _WorkspaceStartupErrorDialog.localDataKey({required this.onRetry})
+    : _dataDirectoryUnavailable = false;
 
+  const _WorkspaceStartupErrorDialog.dataDirectoryUnavailable()
+    : _dataDirectoryUnavailable = true,
+      onRetry = null;
+
+  final bool _dataDirectoryUnavailable;
   final Future<bool> Function()? onRetry;
 
   @override
-  State<_WorkspaceLocalDataKeyDialog> createState() =>
-      _WorkspaceLocalDataKeyDialogState();
+  State<_WorkspaceStartupErrorDialog> createState() =>
+      _WorkspaceStartupErrorDialogState();
 }
 
-class _WorkspaceLocalDataKeyDialogState
-    extends State<_WorkspaceLocalDataKeyDialog> {
+class _WorkspaceStartupErrorDialogState
+    extends State<_WorkspaceStartupErrorDialog> {
   bool _busy = false;
   bool _relaunchFailed = false;
 
@@ -259,7 +265,9 @@ class _WorkspaceLocalDataKeyDialogState
 
   Future<void> _quit() async {
     setState(() => _busy = true);
-    await quitFromLocalDataKeyDialog();
+    await quitFromStartupErrorDialog(
+      hasDataDirectoryLock: !widget._dataDirectoryUnavailable,
+    );
   }
 
   Future<void> _restart() async {
@@ -284,12 +292,22 @@ class _WorkspaceLocalDataKeyDialogState
       }
       return;
     }
-    await quitFromLocalDataKeyDialog();
+    await quitFromStartupErrorDialog(
+      hasDataDirectoryLock: !widget._dataDirectoryUnavailable,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final canRetry = widget.onRetry != null;
+    final title = widget._dataDirectoryUnavailable
+        ? 'workspace.dataDirectoryUnavailable.title'
+        : 'workspace.localDataKey.title';
+    final description = widget._dataDirectoryUnavailable
+        ? 'workspace.dataDirectoryUnavailable.description'
+        : canRetry
+        ? 'workspace.localDataKey.keychainDescription'
+        : 'workspace.localDataKey.description';
     final danger = _workspaceDark
         ? const Color(0xffff8b8b)
         : const Color(0xffb91c1c);
@@ -299,20 +317,14 @@ class _WorkspaceLocalDataKeyDialogState
         children: [
           Icon(LucideIcons.circleAlert, color: danger, size: 18),
           const SizedBox(width: 8),
-          Flexible(child: Text(context.tr('workspace.localDataKey.title'))),
+          Flexible(child: Text(context.tr(title))),
         ],
       ),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            context.tr(
-              canRetry
-                  ? 'workspace.localDataKey.keychainDescription'
-                  : 'workspace.localDataKey.description',
-            ),
-          ),
+          Text(context.tr(description)),
           if (_busy) ...[
             const SizedBox(height: 12),
             const SizedBox.square(

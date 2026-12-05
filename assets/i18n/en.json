@@ -1044,6 +1044,8 @@
   "workspace.credentials.createCertificate": "Create certificate",
   "workspace.credentials.createKey": "Create key",
   "workspace.credentials.keyOrCertificate": "Key or Certificate",
+  "workspace.dataDirectoryUnavailable.title": "Unable to access local data",
+  "workspace.dataDirectoryUnavailable.description": "Nauterm needs exclusive access to its data directory. If another Nauterm client is using it, quit that client before restarting.",
   "workspace.description.connectionFailed": "Connection failed.",
   "workspace.description.createAConnectFromAHost": "Create a connect from a host.",
   "workspace.description.diagnosticsCopied": "Diagnostics copied.",

@@ -33,9 +33,24 @@ impl Nauterm {
                     .into_any_element(),
             );
         }
-        if self.local_data_key_unavailable {
-            let title = "workspace.localDataKey.title";
-            let can_retry = cfg!(target_os = "macos");
+        if self.startup_blocked() {
+            let can_retry = cfg!(target_os = "macos") && !self.data_directory_unavailable;
+            let (title, description) = if self.data_directory_unavailable {
+                (
+                    "workspace.dataDirectoryUnavailable.title",
+                    "workspace.dataDirectoryUnavailable.description",
+                )
+            } else if can_retry {
+                (
+                    "workspace.localDataKey.title",
+                    "workspace.localDataKey.keychainDescription",
+                )
+            } else {
+                (
+                    "workspace.localDataKey.title",
+                    "workspace.localDataKey.description",
+                )
+            };
             let danger = if self.data.dark {
                 rgb(0xff8b8b)
             } else {
@@ -53,17 +68,12 @@ impl Nauterm {
                         .flex_shrink_0(),
                 )
                 .child(text(cx, title));
-            let description = if can_retry {
-                "workspace.localDataKey.keychainDescription"
-            } else {
-                "workspace.localDataKey.description"
-            };
             return Some(
-                crate::components::Dialog::new("local-data-key-unavailable", title)
+                crate::components::Dialog::new("workspace-startup-error", title)
                     .dismissible(false)
                     .return_focus(&self.focus)
                     .content(
-                        DialogFrame::with_header("local-data-key-unavailable-frame", header)
+                        DialogFrame::with_header("workspace-startup-error-frame", header)
                             .colors(DialogColors {
                                 header: crate::components::motion::mix(
                                     colors.surface,

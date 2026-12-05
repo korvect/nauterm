@@ -161,6 +161,40 @@ pub enum LaunchAction {
     Restore,
 }
 impl Checkpoint {
+    pub(crate) fn read(directory: &Path) -> Result<Option<Self>> {
+        let path = directory.join("workspace-state.json");
+        match fs::symlink_metadata(&path) {
+            Ok(metadata) => {
+                ensure!(
+                    metadata.is_file()
+                        && !metadata.file_type().is_symlink()
+                        && metadata.len() <= 16 * 1024 * 1024,
+                    "Invalid recovery state file; it was preserved"
+                );
+                let mut bytes = vec![];
+                File::open(&path)?
+                    .take(16 * 1024 * 1024 + 1)
+                    .read_to_end(&mut bytes)?;
+                ensure!(
+                    bytes.len() <= 16 * 1024 * 1024,
+                    "Recovery state is too large"
+                );
+                let checkpoint: Checkpoint = serde_json::from_slice(&bytes)
+                    .context("Cannot read recovery state; original file was preserved")?;
+                ensure!(
+                    checkpoint.version == 1,
+                    "Unsupported recovery state version; original file was preserved"
+                );
+                chrono::DateTime::parse_from_rfc3339(&checkpoint.saved_at)
+                    .context("Invalid recovery timestamp")?;
+                checkpoint.snapshot.validate()?;
+                Ok(Some(checkpoint))
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error.into()),
+        }
+    }
+
     fn running(snapshot: Snapshot) -> Self {
         Self {
             version: 1,
@@ -429,46 +463,19 @@ impl Journal {
         lease
             .try_lock()
             .context("Another Nauterm RS process is using this workspace state")?;
-        let path = directory.join("workspace-state.json");
-        let previous = match fs::symlink_metadata(&path) {
-            Ok(metadata) => {
-                ensure!(
-                    metadata.is_file()
-                        && !metadata.file_type().is_symlink()
-                        && metadata.len() <= 16 * 1024 * 1024,
-                    "Invalid recovery state file; it was preserved"
-                );
-                let mut bytes = vec![];
-                File::open(&path)?
-                    .take(16 * 1024 * 1024 + 1)
-                    .read_to_end(&mut bytes)?;
-                ensure!(
-                    bytes.len() <= 16 * 1024 * 1024,
-                    "Recovery state is too large"
-                );
-                let checkpoint: Checkpoint = serde_json::from_slice(&bytes)
-                    .context("Cannot read recovery state; original file was preserved")?;
-                ensure!(
-                    checkpoint.version == 1,
-                    "Unsupported recovery state version; original file was preserved"
-                );
-                chrono::DateTime::parse_from_rfc3339(&checkpoint.saved_at)
-                    .context("Invalid recovery timestamp")?;
-                checkpoint.snapshot.validate()?;
-                Some(checkpoint)
-            }
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
-            Err(error) => return Err(error.into()),
-        };
+        let previous = Checkpoint::read(directory)?;
         let pending = previous.as_ref().is_some_and(|previous| {
             previous.snapshot.has_work()
                 && (!previous.clean_shutdown || previous.restore_on_next_launch)
         });
-        let snapshot = previous
-            .as_ref()
-            .filter(|_| pending)
-            .map(|previous| previous.snapshot.clone())
-            .unwrap_or_default();
+        let snapshot = match &previous {
+            Some(previous) if pending => previous.snapshot.clone(),
+            Some(previous) => Snapshot {
+                window: previous.snapshot.window,
+                ..Snapshot::default()
+            },
+            None => Snapshot::default(),
+        };
         let journal = Arc::new(Self {
             directory: directory.into(),
             writer: Mutex::new(Writer {
@@ -909,7 +916,29 @@ mod tests {
         let directory = tempfile::tempdir()?;
         let run = Journal::begin(directory.path())?;
         assert!(Journal::begin(directory.path()).is_err());
+        let geometry = WindowGeometry {
+            left: 75.,
+            top: 90.,
+            width: 1030.,
+            height: 690.,
+            mode: WindowMode::Windowed,
+        };
+        run.journal.consume(
+            Snapshot {
+                window: Some(geometry),
+                ..Snapshot::default()
+            },
+            RestoreBehavior::Always,
+        )?;
+        let checkpoint_path = directory.path().join("workspace-state.json");
+        let saved = fs::read(&checkpoint_path)?;
+        let read_only = Checkpoint::read(directory.path())?.unwrap();
+        assert_eq!(read_only.snapshot.window, Some(geometry));
+        assert_eq!(fs::read(&checkpoint_path)?, saved);
         drop(run);
+        let runs_again = Journal::begin(directory.path())?;
+        assert_eq!(load(directory.path()).snapshot.window, Some(geometry));
+        drop(runs_again);
         fs::write(directory.path().join("workspace-state.json"), b"{invalid")?;
         assert!(Journal::begin(directory.path()).is_err());
         assert_eq!(
