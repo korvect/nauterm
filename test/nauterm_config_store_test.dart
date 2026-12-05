@@ -230,36 +230,31 @@ void main() {
     expect(url, 'https://example.com/presets.json');
   });
 
-  test(
-    'read-only startup loads window geometry without creating files',
-    () async {
-      final directory = await Directory.systemTemp.createTemp(
-        'nauterm_config_',
-      );
-      addTearDown(() => directory.delete(recursive: true));
-      final paths = NautermPaths(
-        configDirectory: directory,
-        dataDirectory: directory,
-      );
-      final store = NautermConfigStore(paths);
-      await store.loadRuntimeSettings(initialize: false);
-      expect(await directory.list().toList(), isEmpty);
+  test('read-only startup loads window geometry without creating files', () async {
+    final directory = await Directory.systemTemp.createTemp('nauterm_config_');
+    addTearDown(() => directory.delete(recursive: true));
+    final paths = NautermPaths(
+      configDirectory: directory,
+      dataDirectory: directory,
+    );
+    final store = NautermConfigStore(paths);
+    await store.loadRuntimeSettings(initialize: false);
+    expect(await directory.list().toList(), isEmpty);
 
-      const config =
-          '{"schemaVersion":1,"window":{"width":1030,"height":690,"x":75,"y":90}}';
-      await paths.configFile.writeAsString(config);
-      final settings = await store.loadRuntimeSettings(initialize: false);
+    const config =
+        '{"schemaVersion":1,"window":{"width":1030,"height":690,"x":75,"y":90}}';
+    await paths.configFile.writeAsString(config);
+    final settings = await store.loadRuntimeSettings(initialize: false);
 
-      expect(settings.window.width, 1030);
-      expect(settings.window.height, 690);
-      expect(settings.window.x, 75);
-      expect(settings.window.y, 90);
-      expect(await paths.configFile.readAsString(), config);
-      expect(await directory.list().map((entity) => entity.path).toList(), [
-        paths.configFile.path,
-      ]);
-    },
-  );
+    expect(settings.window.width, 1030);
+    expect(settings.window.height, 690);
+    expect(settings.window.x, 75);
+    expect(settings.window.y, 90);
+    expect(await paths.configFile.readAsString(), config);
+    expect(await directory.list().map((entity) => entity.path).toList(), [
+      paths.configFile.path,
+    ]);
+  });
 
   test(
     'sync behavior is stored in config and survives runtime saves',
