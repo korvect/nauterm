@@ -551,7 +551,7 @@ class _SerialAdvancedFields extends StatelessWidget {
                   child: IgnorePointer(
                     ignoring: !expanded,
                     child: Padding(
-                      padding: const EdgeInsets.fromLTRB(10, 2, 10, 10),
+                      padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
