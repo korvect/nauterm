@@ -14,9 +14,7 @@ fn language_options() -> Vec<SelectOption<crate::localization::Language>> {
         .into_iter()
         .map(|value| match value {
             Language::System => SelectOption::localized(value, "settings.general.language.system"),
-            Language::English | Language::Chinese => {
-                SelectOption::new(value, value.label(Language::English))
-            }
+            _ => SelectOption::new(value, value.label(Language::English)),
         })
         .collect()
 }

@@ -9,12 +9,20 @@ const nautermApplicationName = 'Nauterm';
 enum AppLanguage {
   system,
   english,
-  simplifiedChinese;
+  simplifiedChinese,
+  traditionalChinese,
+  traditionalChineseTW,
+  traditionalChineseHK,
+  traditionalChineseMO;
 
   static AppLanguage fromString(String? value) {
     return switch (value) {
       'en' => AppLanguage.english,
       'zh-CN' || 'zh' => AppLanguage.simplifiedChinese,
+      'zh-Hant' => AppLanguage.traditionalChinese,
+      'zh-Hant-TW' => AppLanguage.traditionalChineseTW,
+      'zh-Hant-HK' => AppLanguage.traditionalChineseHK,
+      'zh-Hant-MO' => AppLanguage.traditionalChineseMO,
       _ => AppLanguage.system,
     };
   }
@@ -23,12 +31,35 @@ enum AppLanguage {
     AppLanguage.system => 'system',
     AppLanguage.english => 'en',
     AppLanguage.simplifiedChinese => 'zh-CN',
+    AppLanguage.traditionalChinese => 'zh-Hant',
+    AppLanguage.traditionalChineseTW => 'zh-Hant-TW',
+    AppLanguage.traditionalChineseHK => 'zh-Hant-HK',
+    AppLanguage.traditionalChineseMO => 'zh-Hant-MO',
   };
 
   Locale? get locale => switch (this) {
     AppLanguage.system => null,
     AppLanguage.english => const Locale('en'),
     AppLanguage.simplifiedChinese => const Locale('zh', 'CN'),
+    AppLanguage.traditionalChinese => const Locale.fromSubtags(
+      languageCode: 'zh',
+      scriptCode: 'Hant',
+    ),
+    AppLanguage.traditionalChineseTW => const Locale.fromSubtags(
+      languageCode: 'zh',
+      scriptCode: 'Hant',
+      countryCode: 'TW',
+    ),
+    AppLanguage.traditionalChineseHK => const Locale.fromSubtags(
+      languageCode: 'zh',
+      scriptCode: 'Hant',
+      countryCode: 'HK',
+    ),
+    AppLanguage.traditionalChineseMO => const Locale.fromSubtags(
+      languageCode: 'zh',
+      scriptCode: 'Hant',
+      countryCode: 'MO',
+    ),
   };
 
   String displayName(NautermLocalizations localizations) => switch (this) {
@@ -39,6 +70,18 @@ enum AppLanguage {
     AppLanguage.english => localizations.tr('language.english.autonym'),
     AppLanguage.simplifiedChinese => localizations.tr(
       'language.simplifiedChinese.autonym',
+    ),
+    AppLanguage.traditionalChinese => localizations.tr(
+      'language.traditionalChinese.autonym',
+    ),
+    AppLanguage.traditionalChineseTW => localizations.tr(
+      'language.traditionalChineseTW.autonym',
+    ),
+    AppLanguage.traditionalChineseHK => localizations.tr(
+      'language.traditionalChineseHK.autonym',
+    ),
+    AppLanguage.traditionalChineseMO => localizations.tr(
+      'language.traditionalChineseMO.autonym',
     ),
   };
 }
@@ -87,14 +130,51 @@ class NautermLocalizations {
     Locale('en'),
   );
 
-  static const supportedLocales = <Locale>[Locale('en'), Locale('zh', 'CN')];
+  static const supportedLocales = <Locale>[
+    Locale('en'),
+    Locale('zh', 'CN'),
+    Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
+    Locale.fromSubtags(
+      languageCode: 'zh',
+      scriptCode: 'Hant',
+      countryCode: 'TW',
+    ),
+    Locale.fromSubtags(
+      languageCode: 'zh',
+      scriptCode: 'Hant',
+      countryCode: 'HK',
+    ),
+    Locale.fromSubtags(
+      languageCode: 'zh',
+      scriptCode: 'Hant',
+      countryCode: 'MO',
+    ),
+  ];
 
   static const LocalizationsDelegate<NautermLocalizations> delegate =
       _NautermLocalizationsDelegate();
   static final Map<String, NautermLocalizations> _loaded = {};
 
-  static String _cacheKey(Locale locale) =>
-      locale.languageCode == 'zh' ? 'zh_CN' : 'en';
+  static const _englishAsset = 'assets/i18n/en.json';
+
+  static List<String> _assetsFor(Locale locale) {
+    if (locale.languageCode != 'zh') return const [_englishAsset];
+    final script = locale.scriptCode?.toLowerCase();
+    final region = locale.countryCode?.toLowerCase();
+    final isTraditional =
+        script == 'hant' ||
+        (script != 'hans' &&
+            (region == 'tw' || region == 'hk' || region == 'mo'));
+    if (!isTraditional) return const ['assets/i18n/zh_CN.json', _englishAsset];
+    return [
+      if (region == 'tw' || region == 'hk' || region == 'mo')
+        'assets/i18n/zh_Hant_${region!.toUpperCase()}.json',
+      'assets/i18n/zh_Hant.json',
+      _englishAsset,
+    ];
+  }
+
+  static String _cacheKey(Locale locale) => _assetsFor(locale).join('|');
 
   static NautermLocalizations? cached(Locale locale) =>
       _loaded[_cacheKey(locale)];
@@ -136,18 +216,18 @@ class NautermLocalizations {
   }
 
   static Future<NautermLocalizations> load(Locale locale) async {
-    final asset = locale.languageCode == 'zh'
-        ? 'assets/i18n/zh_CN.json'
-        : 'assets/i18n/en.json';
-    final loaded = await Future.wait([
-      rootBundle.loadString(asset),
-      if (asset != 'assets/i18n/en.json')
-        rootBundle.loadString('assets/i18n/en.json'),
-    ]);
+    final assets = _assetsFor(locale);
+    final loaded = await Future.wait(assets.map(rootBundle.loadString));
+    final englishIndex = assets.indexOf(_englishAsset);
+    final localized = <String>[
+      for (var index = 0; index < assets.length; index++)
+        if (index != englishIndex) loaded[index],
+    ];
     return parse(
       locale,
-      loaded.first,
-      englishJson: loaded.length == 1 ? loaded.first : loaded.last,
+      localized.isEmpty ? loaded[englishIndex] : localized.first,
+      fallbackJsons: localized.skip(1).toList(growable: false),
+      englishJson: loaded[englishIndex],
     );
   }
 
@@ -155,25 +235,34 @@ class NautermLocalizations {
   static NautermLocalizations parse(
     Locale locale,
     String localizedJson, {
+    List<String> fallbackJsons = const [],
     String? englishJson,
   }) {
-    final decoded = jsonDecode(localizedJson) as Map<String, dynamic>;
-    final englishDecoded =
-        jsonDecode(englishJson ?? localizedJson) as Map<String, dynamic>;
     final messages = <String, String>{};
-    for (final entry in decoded.entries) {
-      if (entry.key != '_patterns' && entry.value is String) {
-        messages[entry.key] = entry.value as String;
+    final patterns = <NautermLocalizationPattern>[];
+    final seenPatterns = <String>{};
+    for (final json in [localizedJson, ...fallbackJsons]) {
+      final decoded = jsonDecode(json) as Map<String, dynamic>;
+      for (final entry in decoded.entries) {
+        if (entry.key != '_patterns' && entry.value is String) {
+          messages.putIfAbsent(entry.key, () => entry.value as String);
+        }
       }
-    }
-    final patterns = <NautermLocalizationPattern>[
-      for (final value in decoded['_patterns'] as List<dynamic>? ?? const [])
+      for (final value in decoded['_patterns'] as List<dynamic>? ?? const []) {
         if (value case {
           'pattern': final String pattern,
           'replacement': final String replacement,
-        })
-          NautermLocalizationPattern(RegExp(pattern), replacement),
-    ];
+        }) {
+          if (seenPatterns.add(pattern)) {
+            patterns.add(
+              NautermLocalizationPattern(RegExp(pattern), replacement),
+            );
+          }
+        }
+      }
+    }
+    final englishDecoded =
+        jsonDecode(englishJson ?? localizedJson) as Map<String, dynamic>;
     final keysByEnglishFallback = <String, String>{};
     for (final entry in englishDecoded.entries) {
       if (entry.key != '_patterns' && entry.value is String) {

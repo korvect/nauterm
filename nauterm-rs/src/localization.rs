@@ -14,18 +14,42 @@ pub enum Language {
     English,
     #[serde(rename = "zh-CN", alias = "zh")]
     Chinese,
+    #[serde(rename = "zh-Hant")]
+    TraditionalChinese,
+    #[serde(rename = "zh-Hant-TW")]
+    TraditionalChineseTaiwan,
+    #[serde(rename = "zh-Hant-HK")]
+    TraditionalChineseHongKong,
+    #[serde(rename = "zh-Hant-MO")]
+    TraditionalChineseMacau,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Locale {
     English,
     Chinese,
+    TraditionalChinese,
+    TraditionalChineseTaiwan,
+    TraditionalChineseHongKong,
+    TraditionalChineseMacau,
 }
 impl Language {
-    pub const ALL: [Self; 3] = [Self::System, Self::English, Self::Chinese];
+    pub const ALL: [Self; 7] = [
+        Self::System,
+        Self::English,
+        Self::Chinese,
+        Self::TraditionalChinese,
+        Self::TraditionalChineseTaiwan,
+        Self::TraditionalChineseHongKong,
+        Self::TraditionalChineseMacau,
+    ];
     pub fn from_config(value: Option<&str>) -> Self {
         match value {
             Some("en") => Self::English,
             Some("zh" | "zh-CN") => Self::Chinese,
+            Some("zh-Hant") => Self::TraditionalChinese,
+            Some("zh-Hant-TW") => Self::TraditionalChineseTaiwan,
+            Some("zh-Hant-HK") => Self::TraditionalChineseHongKong,
+            Some("zh-Hant-MO") => Self::TraditionalChineseMacau,
             _ => Self::System,
         }
     }
@@ -33,23 +57,62 @@ impl Language {
         match self {
             Self::English => Locale::English,
             Self::Chinese => Locale::Chinese,
-            Self::System
-                if system
-                    .split(['-', '_', '.', '@'])
-                    .next()
-                    .is_some_and(|code| code.eq_ignore_ascii_case("zh")) =>
-            {
-                Locale::Chinese
-            }
-            Self::System => Locale::English,
+            Self::TraditionalChinese => Locale::TraditionalChinese,
+            Self::TraditionalChineseTaiwan => Locale::TraditionalChineseTaiwan,
+            Self::TraditionalChineseHongKong => Locale::TraditionalChineseHongKong,
+            Self::TraditionalChineseMacau => Locale::TraditionalChineseMacau,
+            Self::System => system_locale_for(system),
         }
     }
     pub fn label(self, display: Self) -> SharedString {
         match self {
             Self::System => text_for(display, "settings.general.language.system"),
-            Self::English => "English".into(),
-            Self::Chinese => "简体中文".into(),
+            Self::English => text_for(Self::English, "language.english.autonym"),
+            Self::Chinese => text_for(Self::English, "language.simplifiedChinese.autonym"),
+            Self::TraditionalChinese => {
+                text_for(Self::English, "language.traditionalChinese.autonym")
+            }
+            Self::TraditionalChineseTaiwan => {
+                text_for(Self::English, "language.traditionalChineseTW.autonym")
+            }
+            Self::TraditionalChineseHongKong => {
+                text_for(Self::English, "language.traditionalChineseHK.autonym")
+            }
+            Self::TraditionalChineseMacau => {
+                text_for(Self::English, "language.traditionalChineseMO.autonym")
+            }
         }
+    }
+}
+/// Bare `zh` keeps the historical Simplified Chinese default; Traditional Chinese
+/// locales are only selected when the system reports a Hant script or a TW/HK/MO region.
+fn system_locale_for(system: &str) -> Locale {
+    let mut parts = system.split(['-', '_', '.', '@']);
+    if !parts
+        .next()
+        .is_some_and(|code| code.eq_ignore_ascii_case("zh"))
+    {
+        return Locale::English;
+    }
+    let tags: Vec<String> = parts.map(|tag| tag.to_ascii_lowercase()).collect();
+    let script = tags
+        .iter()
+        .find(|tag| matches!(tag.as_str(), "hans" | "hant"))
+        .map(String::as_str);
+    let region = tags
+        .iter()
+        .find(|tag| tag.len() == 2 && tag.chars().all(|value| value.is_ascii_alphabetic()))
+        .map(String::as_str);
+    match (script, region) {
+        (Some("hans"), _) => Locale::Chinese,
+        (Some("hant"), Some("tw")) => Locale::TraditionalChineseTaiwan,
+        (Some("hant"), Some("hk")) => Locale::TraditionalChineseHongKong,
+        (Some("hant"), Some("mo")) => Locale::TraditionalChineseMacau,
+        (Some("hant"), _) => Locale::TraditionalChinese,
+        (None, Some("tw")) => Locale::TraditionalChineseTaiwan,
+        (None, Some("hk")) => Locale::TraditionalChineseHongKong,
+        (None, Some("mo")) => Locale::TraditionalChineseMacau,
+        _ => Locale::Chinese,
     }
 }
 pub(crate) fn system_locale() -> &'static str {
@@ -165,6 +228,10 @@ fn interpolate(template: &str, args: &[(&str, &str)], app_name: Option<&str>) ->
 struct Catalog {
     english: BTreeMap<String, String>,
     chinese: BTreeMap<String, String>,
+    traditional: BTreeMap<String, String>,
+    taiwan: BTreeMap<String, String>,
+    hong_kong: BTreeMap<String, String>,
+    macau: BTreeMap<String, String>,
 }
 fn messages(value: &Value) -> BTreeMap<String, String> {
     value
@@ -174,17 +241,28 @@ fn messages(value: &Value) -> BTreeMap<String, String> {
         .filter_map(|(key, value)| value.as_str().map(|value| (key.clone(), value.to_owned())))
         .collect()
 }
+fn resource(name: &str) -> BTreeMap<String, String> {
+    let value: Value = match name {
+        "en" => serde_json::from_str(include_str!("../../assets/i18n/en.json")),
+        "zh_CN" => serde_json::from_str(include_str!("../../assets/i18n/zh_CN.json")),
+        "zh_Hant" => serde_json::from_str(include_str!("../../assets/i18n/zh_Hant.json")),
+        "zh_Hant_TW" => serde_json::from_str(include_str!("../../assets/i18n/zh_Hant_TW.json")),
+        "zh_Hant_HK" => serde_json::from_str(include_str!("../../assets/i18n/zh_Hant_HK.json")),
+        "zh_Hant_MO" => serde_json::from_str(include_str!("../../assets/i18n/zh_Hant_MO.json")),
+        other => panic!("unknown localization resource {other}"),
+    }
+    .expect("localization resource");
+    messages(&value)
+}
 fn catalog() -> &'static Catalog {
     static CATALOG: OnceLock<Catalog> = OnceLock::new();
-    CATALOG.get_or_init(|| {
-        let english: Value = serde_json::from_str(include_str!("../../assets/i18n/en.json"))
-            .expect("English localization resource");
-        let chinese: Value = serde_json::from_str(include_str!("../../assets/i18n/zh_CN.json"))
-            .expect("Chinese localization resource");
-        Catalog {
-            english: messages(&english),
-            chinese: messages(&chinese),
-        }
+    CATALOG.get_or_init(|| Catalog {
+        english: resource("en"),
+        chinese: resource("zh_CN"),
+        traditional: resource("zh_Hant"),
+        taiwan: resource("zh_Hant_TW"),
+        hong_kong: resource("zh_Hant_HK"),
+        macau: resource("zh_Hant_MO"),
     })
 }
 impl Catalog {
@@ -192,6 +270,24 @@ impl Catalog {
         match locale {
             Locale::English => self.english.get(key),
             Locale::Chinese => self.chinese.get(key).or_else(|| self.english.get(key)),
+            Locale::TraditionalChinese => {
+                self.traditional.get(key).or_else(|| self.english.get(key))
+            }
+            Locale::TraditionalChineseTaiwan => self
+                .taiwan
+                .get(key)
+                .or_else(|| self.traditional.get(key))
+                .or_else(|| self.english.get(key)),
+            Locale::TraditionalChineseHongKong => self
+                .hong_kong
+                .get(key)
+                .or_else(|| self.traditional.get(key))
+                .or_else(|| self.english.get(key)),
+            Locale::TraditionalChineseMacau => self
+                .macau
+                .get(key)
+                .or_else(|| self.traditional.get(key))
+                .or_else(|| self.english.get(key)),
         }
         .map(String::as_str)
     }
@@ -207,20 +303,43 @@ mod tests {
             ("en", Language::English),
             ("zh", Language::Chinese),
             ("zh-CN", Language::Chinese),
+            ("zh-Hant", Language::TraditionalChinese),
+            ("zh-Hant-TW", Language::TraditionalChineseTaiwan),
+            ("zh-Hant-HK", Language::TraditionalChineseHongKong),
+            ("zh-Hant-MO", Language::TraditionalChineseMacau),
             ("system", Language::System),
             ("future", Language::System),
         ] {
             assert_eq!(Language::from_config(Some(config)), expected);
         }
-        for locale in ["zh-CN", "zh_TW.UTF-8", "ZH-hans", "zh@variant"] {
-            assert_eq!(Language::System.resolve(locale), Locale::Chinese);
+        for (locale, expected) in [
+            ("zh-CN", Locale::Chinese),
+            ("zh-Hans", Locale::Chinese),
+            ("zh@variant", Locale::Chinese),
+            ("zh", Locale::Chinese),
+            ("zh_TW.UTF-8", Locale::TraditionalChineseTaiwan),
+            ("zh-HK", Locale::TraditionalChineseHongKong),
+            ("zh-MO", Locale::TraditionalChineseMacau),
+            ("zh-Hant", Locale::TraditionalChinese),
+            ("zh-Hant-TW", Locale::TraditionalChineseTaiwan),
+            ("ZH-hant-hk", Locale::TraditionalChineseHongKong),
+        ] {
+            assert_eq!(Language::System.resolve(locale), expected);
         }
         for locale in ["en_US", "de-DE", "", "zho"] {
             assert_eq!(Language::System.resolve(locale), Locale::English);
         }
         assert_eq!(Language::English.resolve("zh-CN"), Locale::English);
         assert_eq!(Language::Chinese.resolve("en-US"), Locale::Chinese);
+        assert_eq!(
+            Language::TraditionalChineseTaiwan.resolve("zh-CN"),
+            Locale::TraditionalChineseTaiwan
+        );
         assert_eq!(serde_json::to_value(Language::Chinese).unwrap(), "zh-CN");
+        assert_eq!(
+            serde_json::to_value(Language::TraditionalChineseMacau).unwrap(),
+            "zh-Hant-MO"
+        );
     }
     #[test]
     fn forwarding_types_use_the_shared_english_and_chinese_labels() {
@@ -237,10 +356,28 @@ mod tests {
 
     #[test]
     fn localization_catalogs_resolve_keys_only() {
+        let catalog = catalog();
         assert_eq!(
-            catalog().english.keys().collect::<Vec<_>>(),
-            catalog().chinese.keys().collect::<Vec<_>>()
+            catalog.english.keys().collect::<Vec<_>>(),
+            catalog.chinese.keys().collect::<Vec<_>>()
         );
+        assert_eq!(
+            catalog.english.keys().collect::<Vec<_>>(),
+            catalog.traditional.keys().collect::<Vec<_>>()
+        );
+        for regional in [&catalog.taiwan, &catalog.hong_kong, &catalog.macau] {
+            assert!(!regional.is_empty());
+            assert!(
+                regional.keys().all(|key| catalog.english.contains_key(key)),
+                "regional overrides must reuse English keys"
+            );
+            assert!(
+                regional
+                    .iter()
+                    .all(|(key, value)| catalog.traditional.get(key) != Some(value)),
+                "regional overrides must differ from the Traditional Chinese base"
+            );
+        }
         assert_eq!(
             text_for(Language::English, "settings.general.language.system"),
             "System Default"
@@ -249,12 +386,82 @@ mod tests {
             text_for(Language::Chinese, "language.simplifiedChinese.autonym"),
             "简体中文"
         );
+        assert_eq!(
+            text_for(
+                Language::TraditionalChinese,
+                "language.traditionalChinese.autonym"
+            ),
+            "繁體中文"
+        );
+        assert_eq!(
+            text_for(
+                Language::TraditionalChineseTaiwan,
+                "language.traditionalChineseTW.autonym"
+            ),
+            "繁體中文（台灣）"
+        );
+        assert_eq!(
+            text_for(
+                Language::TraditionalChineseHongKong,
+                "language.traditionalChineseHK.autonym"
+            ),
+            "繁體中文（香港）"
+        );
+        assert_eq!(
+            text_for(
+                Language::TraditionalChineseMacau,
+                "language.traditionalChineseMO.autonym"
+            ),
+            "繁體中文（澳門）"
+        );
         assert_eq!(text_for(Language::Chinese, "HOSTS"), "HOSTS");
         assert_eq!(text_for(Language::English, "主机"), "主机");
         let english_command = "Delete \"prod.example\"? This cannot be undone.";
         assert_eq!(
             text_for(Language::Chinese, english_command),
             english_command
+        );
+        assert_eq!(
+            text_for(Language::TraditionalChinese, english_command),
+            english_command
+        );
+    }
+
+    #[test]
+    fn traditional_chinese_regions_fall_back_to_the_shared_base() {
+        let key = "common.label.privateKey";
+        assert_eq!(text_for(Language::TraditionalChinese, key), "私鑰");
+        assert_eq!(text_for(Language::TraditionalChineseTaiwan, key), "私鑰");
+        let regional = "settings.label.forgetMasterKey";
+        assert_eq!(
+            text_for(Language::TraditionalChinese, regional),
+            "忘記主密鑰"
+        );
+        assert_eq!(
+            text_for(Language::TraditionalChineseTaiwan, regional),
+            "忘記主金鑰"
+        );
+        assert_eq!(
+            text_for(Language::TraditionalChineseHongKong, regional),
+            "忘記主密鑰"
+        );
+        assert_eq!(
+            text_for(Language::TraditionalChineseMacau, regional),
+            "忘記主密鑰"
+        );
+        assert_eq!(
+            text_for(
+                Language::TraditionalChineseHongKong,
+                "workspace.label.connectWithSftp"
+            ),
+            "使用 SFTP 連綫"
+        );
+        assert_eq!(
+            text_for(
+                Language::TraditionalChinese,
+                "workspace.label.connectWithSftp"
+            ),
+            "使用 SFTP 連線"
         );
     }
 
@@ -381,6 +588,11 @@ mod tests {
                     "{}: missing Chinese copy for {key}",
                     file.display()
                 );
+                assert!(
+                    catalog.traditional.contains_key(key),
+                    "{}: missing Traditional Chinese copy for {key}",
+                    file.display()
+                );
                 checked += 1;
             }
         }
@@ -441,6 +653,15 @@ mod tests {
                 let translated = catalog().lookup(Locale::Chinese, source).unwrap_or(source);
                 if translated == source {
                     missing.push(format!("{}: untranslated {source:?}", file.display()));
+                }
+                let traditional = catalog()
+                    .lookup(Locale::TraditionalChinese, source)
+                    .unwrap_or(source);
+                if traditional == source {
+                    missing.push(format!(
+                        "{}: untranslated in Traditional Chinese {source:?}",
+                        file.display()
+                    ));
                 }
                 checked += 1;
             }

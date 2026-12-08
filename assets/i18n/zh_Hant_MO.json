@@ -1,0 +1,270 @@
+{
+  "ai.attachment.error.open": "無法開啓附件。",
+  "ai.attachment.error.pickerUnavailable": "附件選擇器不可用。請重啓應用程式後重試。",
+  "ai.commands.skippedByUser": "用户已略過。",
+  "ai.commands.stoppedByUser": "用户已停止。",
+  "ai.history.error.open": "無法開啓此對話。",
+  "common.action.activate": "啓用",
+  "common.action.connect": "連綫",
+  "common.action.disconnect": "斷開連綫",
+  "common.action.open": "開啓",
+  "common.action.restart": "重啓",
+  "common.action.start": "啓動",
+  "common.description.connectionLost": "連綫已斷開。",
+  "common.label.connected": "已連綫",
+  "common.label.connecting": "正在連綫",
+  "common.label.connectionFailed": "連綫失敗",
+  "common.label.enabled": "已啓用",
+  "common.label.quickConnect": "快速連綫",
+  "common.label.reconnect": "重新連綫",
+  "common.label.user": "用户",
+  "common.label.username": "用户名",
+  "common.status.opening": "正在開啓…",
+  "common.status.starting": "正在啓動…",
+  "connection.telnet.disabled": "此主機未啓用 Telnet。",
+  "connection.uri.invalid": "無法開啓此連綫連結。請使用不包含查詢參數或片段的 SSH、SFTP 或 Telnet 連結。",
+  "settings.general.confirmOnClose.summary": "關閉已連綫的終端分頁前詢問。",
+  "settings.general.defaultUrlHandler.isDefault": "{appName} 已是 {scheme} 的預設開啓應用程式。",
+  "settings.general.defaultUrlHandler.openSettings": "開啓 {scheme} 的系統預設應用程式設定。",
+  "settings.general.defaultUrlHandler.setDefault": "將 {appName} 設為 {scheme} 的預設開啓應用程式。",
+  "settings.general.workspaceRestore.label": "啓動時還原工作區",
+  "settings.general.workspaceRestore.description": "分頁、分屏、連綫和活動的連接埠轉發。",
+  "settings.general.workspaceRestore.summary": "啓動時還原工作區佈局和連綫。",
+  "settings.general.workspaceRestore.ask": "啓動時詢問",
+  "settings.label.accountKey": "帳户密鑰",
+  "settings.label.accountName": "帳户名稱",
+  "settings.label.connectToGithub": "連綫到 GitHub",
+  "settings.label.githubConnected": "GitHub 已連綫",
+  "settings.label.openGithub": "開啓 GitHub",
+  "settings.label.releaseChannelStable": "發佈渠道：穩定版",
+  "settings.label.secretAccessKey": "秘密訪問密鑰",
+  "settings.label.secretKey": "秘密密鑰",
+  "settings.label.webdavConnection": "WebDAV 連綫",
+  "settings.sftp.defaultDirectory.description": "開啓 SFTP 時的初始本地目錄。",
+  "settings.sftp.externalEditor.noRecommendations": "未找到推薦的文字開啓應用程式",
+  "settings.shortcuts.action.openSettings": "開啓設定",
+  "settings.shortcuts.action.quickConnect": "快速連綫",
+  "settings.sync.authorization.action.openBrowser": "開啓瀏覽器",
+  "settings.sync.authorization.required.description": "登入以連綫此儲存服務商。",
+  "settings.sync.azure.accountName.description": "Azure Storage 帳户名稱。",
+  "settings.sync.error.gistConnectionRequired": "請先連綫 GitHub Gist。",
+  "settings.sync.error.oauthClientRequired": "登入前需要為 {provider} 設定 {appName} OAuth 客户端 ID。",
+  "settings.sync.error.s3ConnectionRequired": "請先連綫 S3 兼容儲存。",
+  "settings.sync.github.authorized": "已連綫到帳號 @{account}。",
+  "settings.sync.history.bucketVersioningHint": "請在雲儲存服務商處啓用儲存桶版本控制，以保留歷史記錄。",
+  "settings.sync.key.connectedProviders": "已連綫的服務商 · {count}",
+  "settings.sync.key.noConnectedProviders": "沒有已連綫的服務商。",
+  "settings.sync.keyRotation.description": "為每個已連綫的服務商更新主密鑰。",
+  "settings.sync.keyRotation.success": "所有已連綫服務商的主密鑰均已更新。",
+  "settings.sync.masterKey.error.noProvider": "請先連綫服務商，再更改主密鑰。",
+  "settings.sync.provider.delete.description": "刪除 {name}？已儲存的連綫設定和本機憑據將被移除，但云端備份會保留。",
+  "settings.sync.provider.disconnect.title": "斷開服務商連綫",
+  "settings.sync.provider.disconnect.description": "斷開與 {name} 的連綫？連綫設定和雲端備份會保留，本機儲存的憑據將被刪除。",
+  "settings.sync.provider.status.connected": "已連綫",
+  "settings.sync.providerForm.group.connection": "連綫",
+  "settings.sync.providers.minio.description": "連綫自託管的 MinIO 部署。",
+  "settings.sync.providers.s3Compatible.description": "連綫任何提供兼容 S3 API 的服務。",
+  "settings.sync.providers.webdav.description": "連綫 WebDAV 伺服器或兼容的雲盤。",
+  "settings.sync.status.addOrActivateProvider": "請在下方新增或啓用服務商。",
+  "settings.sync.webdav.username.description": "WebDAV 帳户名稱。",
+  "settings.terminal.bell.summary": "設定聲音、視覺反饋和後臺分頁提示。",
+  "settings.terminal.bell.tabIndicator.description": "後臺分頁響鈴後保留提示，直到該分頁被選中。",
+  "settings.terminal.cursor.shape.beam": "豎綫",
+  "settings.terminal.cursor.shape.underline": "下劃綫",
+  "settings.terminal.ligatures.description": "啓用字體連字（例如 ->、=>、!=）。",
+  "settings.terminal.pointer.commandClickOpensTarget.label": "按住 Command 單擊開啓連結或檔案",
+  "settings.terminal.pointer.commandClickOpensTarget.description": "使用預設應用程式開啓識別到的連結或檔案。",
+  "settings.terminal.pointer.controlClickOpensTarget.label": "按住 Ctrl 單擊開啓連結或檔案",
+  "settings.terminal.pointer.openTarget.title": "開啓連結和檔案",
+  "settings.terminal.recording.history.description": "在本機儲存連綫歷史。",
+  "settings.terminal.recording.location.accessibility": "開啓錄製位置 {path}",
+  "settings.terminal.recording.location.open": "開啓位置",
+  "settings.terminal.recording.location.openError": "無法開啓位置。",
+  "settings.terminal.sshPrediction.description": "在高延遲 SSH 連綫中安全地顯示本地輸入預測。",
+  "settings.terminal.sshPrediction.always": "始終開啓",
+  "settings.update.action.openVerifiedPackage": "開啓已驗證的安裝套件",
+  "settings.update.action.restart": "重啓 {appName}",
+  "settings.update.dialog.installed.description": "{appName} {version} 已成功安裝。立即重啓以使用新版本。",
+  "settings.update.dialog.ready.description": "{appName} {version} 已就緒。立即重啓以替換當前 AppImage 並啓動新版本。",
+  "settings.update.dialog.ready.subtitle": "重啓以完成更新。",
+  "settings.update.status.available": "{appName} {version} 已發佈。",
+  "settings.update.status.installed": "更新安裝成功。重啓 {appName} 以使用新版本。",
+  "settings.update.status.installerLaunched": "安裝程式已開啓，請按照提示完成更新。",
+  "settings.update.status.readyToRestart": "更新已就緒。重啓 {appName} 以完成更新。",
+  "sftp.action.openWith": "開啓方式",
+  "sftp.action.openWithSshEditor": "使用 SSH 編輯器開啓",
+  "sftp.action.uploadHere": "上傳到這裏",
+  "sftp.connection.closed": "SFTP 連綫已關閉",
+  "sftp.description.sftpConnectionFailed": "SFTP 連綫失敗。",
+  "sftp.edit.openCancelled.description": "開啓遠端檔案的操作已取消。",
+  "sftp.edit.opened.description": "已開啓用於編輯的私有副本。",
+  "sftp.edit.opening.description": "正在開啓遠端檔案…",
+  "sftp.edit.selectionChanged.description": "所選檔案已更改，開啓操作已取消。",
+  "sftp.empty.description": "先連綫到已儲存的主機，\n再使用 SFTP 管理檔案。",
+  "sftp.error.openFile": "無法開啓 {path}：{error}",
+  "sftp.label.connectToHost": "連綫到主機",
+  "sftp.label.noSftpConnection": "沒有 SFTP 連綫",
+  "terminal.label.openSftp": "開啓 SFTP",
+  "terminal.mosh.status.interrupted": "連綫中斷 · 輸入已排隊",
+  "terminal.mosh.status.restored": "連綫已恢復",
+  "terminal.reconnect.title": "正在重新連綫",
+  "terminal.reconnect.countdown": "將在 {seconds} 秒後重新連綫…",
+  "terminal.reconnect.disconnected": "連綫已斷開",
+  "terminal.reconnect.pending": "正在重新連綫…",
+  "update.startup.installerLaunched": "{appName} {version} 安裝程式已開啓。",
+  "update.startup.restartRequired": "{appName} {version} 已就緒，重啓以完成更新。",
+  "workspace.closeWindow.openTab": "仍有 1 個終端分頁開啓。仍要關閉此視窗嗎？",
+  "workspace.closeWindow.openTabs": "仍有 {count} 個終端分頁開啓。仍要關閉此視窗嗎？",
+  "workspace.closeWindow.sftpInProgress": "SFTP 操作將停止。暫停的傳輸在下次啓動時不會恢復，伺服器上可能留有未傳完的檔案。",
+  "workspace.contextMenu.host.connectionMethods": "連綫方式",
+  "workspace.contextMenu.host.openInWorkspace": "在 {workspace} 工作區中開啓",
+  "workspace.dataDirectoryUnavailable.description": "Nauterm 需要獨佔訪問資料目錄。如果另一個 Nauterm 客户端正在使用該目錄，請退出那個客户端後再重啓。",
+  "workspace.description.connectionFailed": "連綫失敗。",
+  "workspace.description.createAConnectFromAHost": "從主機創建連綫。",
+  "workspace.description.knownHosts": "已儲存的主機密鑰用於驗證所連綫的 SSH 伺服器的身份。",
+  "workspace.description.waitingForConnectionEvents": "正在等待連綫事件。",
+  "workspace.dialog.deleteCredential.description": "已儲存的憑據引用將被清除。當前會話會保持連綫。",
+  "workspace.dialog.deleteItem.description": "此操作會刪除儲存的設定。當前連綫需單獨管理。",
+  "workspace.dialog.deleteKnownHost.description": "下次連綫時需要重新驗證此主機密鑰。",
+  "workspace.dialog.deleteKnownHosts.description": "從已知主機中刪除 {count} 條記錄？下次連綫時需要重新驗證這些主機密鑰。",
+  "workspace.empty.hosts.description": "新增主機以儲存連綫資訊，並快速開啓遠端會話。",
+  "workspace.exit.waitingForBackgroundWork": "正在等待後臺任務完成…",
+  "workspace.exit.restarting.title": "正在重啓 {appName}",
+  "workspace.import.filePickerFailed": "無法開啓匯入檔案選擇器。",
+  "workspace.keys.fido2.requireUserPresence": "要求用户在場",
+  "workspace.keys.fido2.empty.description": "連綫 FIDO2 裝置後，會在此處顯示。",
+  "workspace.keys.field.curveSize": "橢圓曲綫大小（位）",
+  "workspace.keys.import.pickerFailed": "無法開啓密鑰匯入選擇器。",
+  "workspace.knownHosts.authenticity.description": "{appName} 的 known_hosts 中尚無 {host} 的身份資訊。你可以僅在本次連綫中信任它，也可以儲存指紋後重新連綫。",
+  "workspace.label.connectSave": "連綫並儲存",
+  "workspace.label.connectWithMosh": "使用 Mosh 連綫",
+  "workspace.label.connectWithSftp": "使用 SFTP 連綫",
+  "workspace.label.connectWithSsh": "通過 SSH 連綫",
+  "workspace.label.connectWithTelnet": "使用 Telnet 連綫",
+  "workspace.label.connectionDiagnostics": "連綫診斷",
+  "workspace.label.connectionFailedWithConnectionLog": "連綫失敗，連綫日誌：",
+  "workspace.label.enterUsername": "請輸入用户名",
+  "workspace.label.live": "在綫",
+  "workspace.label.newConnect": "新增連綫",
+  "workspace.label.openGroup": "開啓分組",
+  "workspace.label.openInNewWorkspace": "在新工作區中開啓",
+  "workspace.label.openTerminalTab": "開啓終端分頁",
+  "workspace.label.startupSnippet": "啓動代碼片段",
+  "workspace.localDataKey.relaunchFailed": "無法啓動新的應用程式實例。請退出後重新開啓應用程式。",
+  "workspace.portForward.activeConnections": "{count} 個活動連綫",
+  "workspace.quickConnect.host.accessibility": "連綫到 {host}",
+  "workspace.quit.openTab": "仍有 1 個終端分頁開啓。仍要退出嗎？",
+  "workspace.quit.openTabs": "仍有 {count} 個終端分頁開啓。仍要退出嗎？",
+  "workspace.restore.forwards.description": "還原上次的工作區？活動連接埠轉發將重新啓動。",
+  "workspace.restore.sessions.description": "還原上次的工作區？終端將重新連綫。",
+  "workspace.restore.sessionsAndForwards.description": "要還原之前的工作區嗎？終端將重新連綫，活動的連接埠轉發也將重啓。",
+  "workspace.systemInfo.connectFirst": "通過 SSH 連綫後即可查看系統資訊。",
+  "workspace.terminalTools.ai.waiting.description": "開啓終端後即可使用 AI 助手。",
+  "workspace.terminalTools.mode.settings.description": "在這裏調整字體並預覽終端主題。",
+  "workspace.terminalTools.mode.snippets.description": "在這裏執行和管理可複用的終端代碼片段。",
+  "workspace.terminalTools.sftp.noSession.description": "連綫 SSH 後即可使用 SFTP。",
+  "workspace.terminalTools.shellHistory.waiting.description": "連綫後即可查看 Shell 歷史。",
+  "workspace.validation.usernameRequired": "用户名為必填項。",
+  "_patterns": [
+    {
+      "pattern": "^Restore the local backup from ([\\s\\S]*?)\\? Saved data will be replaced and open resource editors will close\\. A backup of the current data is kept before restoring\\.$",
+      "replacement": "還原 {1} 的本地備份？這將替換已儲存的資料並關閉開啓的資源編輯器，還原前會保留當前資料的備份。"
+    },
+    {
+      "pattern": "^Key export stopped after creating ([\\s\\S]*?)\\. The remaining files were not published\\.$",
+      "replacement": "創建 {1} 後密鑰匯出已停止，其餘檔案未發佈。"
+    },
+    {
+      "pattern": "^Proxy reference cleanup failed: ([\\s\\S]*?)\\. Open Proxies and retry\\.$",
+      "replacement": "代理引用清理失敗：{1}。請開啓代理頁面後重試。"
+    },
+    {
+      "pattern": "^Could not open the verified update package: ([\\s\\S]*?)$",
+      "replacement": "無法開啓驗證通過的更新套件：{1}"
+    },
+    {
+      "pattern": "^([\\s\\S]*?): Unable to open external application: ([\\s\\S]*?)$",
+      "replacement": "{1}：無法開啓外部應用程式：{2}"
+    },
+    {
+      "pattern": "^Could not save connection settings: ([\\s\\S]*?)$",
+      "replacement": "無法儲存連綫設定：{1}"
+    },
+    {
+      "pattern": "^Unable to open recording location: ([\\s\\S]*?)$",
+      "replacement": "無法開啓錄屏位置：{1}"
+    },
+    {
+      "pattern": "^Could not start session history: ([\\s\\S]*?)$",
+      "replacement": "無法啓動會話歷史記錄：{1}"
+    },
+    {
+      "pattern": "^Unable to open remote file: ([\\s\\S]*?)$",
+      "replacement": "無法開啓遠端檔案：{1}"
+    },
+    {
+      "pattern": "^Unable to open SSH editor: ([\\s\\S]*?)$",
+      "replacement": "無法開啓 SSH 編輯器：{1}"
+    },
+    {
+      "pattern": "^Could not open settings: ([\\s\\S]*?)$",
+      "replacement": "無法開啓設定：{1}"
+    },
+    {
+      "pattern": "^Open recording location ([\\s\\S]*?)$",
+      "replacement": "開啓錄屏位置 {1}"
+    },
+    {
+      "pattern": "^Cannot open directory: ([\\s\\S]*?)$",
+      "replacement": "無法開啓目錄：{1}"
+    },
+    {
+      "pattern": "^CONNECTED PROVIDERS · ([\\s\\S]*?)$",
+      "replacement": "已連綫的提供商 · {1}"
+    },
+    {
+      "pattern": "^Unable to open file: ([\\s\\S]*?)$",
+      "replacement": "無法開啓檔案：{1}"
+    },
+    {
+      "pattern": "^Reconnecting in ([\\s\\S]*?)s\\.\\.\\.$",
+      "replacement": "將在 {1} 秒後重新連綫…"
+    },
+    {
+      "pattern": "^Connect to ([\\s\\S]*?) with SSH$",
+      "replacement": "使用 SSH 連綫到 {1}"
+    },
+    {
+      "pattern": "^Connecting to (.+)\\.\\.\\.$",
+      "replacement": "正在連綫到 {1}…"
+    },
+    {
+      "pattern": "^Could not open ([\\s\\S]*?)\\.$",
+      "replacement": "無法開啓 {1}。"
+    },
+    {
+      "pattern": "^Connected to (.+)\\.$",
+      "replacement": "已連綫到 {1}。"
+    },
+    {
+      "pattern": "^Connect to ([\\s\\S]*?)$",
+      "replacement": "連綫到 {1}"
+    },
+    {
+      "pattern": "^Opening (.+)\\.\\.\\.$",
+      "replacement": "正在開啓 {1}…"
+    },
+    {
+      "pattern": "^([\\s\\S]*?) active$",
+      "replacement": "{1} 個活動連綫"
+    },
+    {
+      "pattern": "^(.+) active$",
+      "replacement": "{1} 個活動連綫"
+    },
+    {
+      "pattern": "^Open ([\\s\\S]*?)$",
+      "replacement": "開啓 {1}"
+    }
+  ]
+}
