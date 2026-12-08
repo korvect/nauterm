@@ -875,11 +875,10 @@ class TerminalFontConfig {
   }
 
   Locale resolvedLocale({AppLanguage? language, Locale? systemLocale}) {
-    return switch (language ?? appLanguage) {
-      AppLanguage.english => const Locale('en'),
-      AppLanguage.simplifiedChinese => const Locale('zh', 'CN'),
-      AppLanguage.system => systemLocale ?? PlatformDispatcher.instance.locale,
-    };
+    final resolved = language ?? appLanguage;
+    return resolved.locale ??
+        systemLocale ??
+        PlatformDispatcher.instance.locale;
   }
 }
 

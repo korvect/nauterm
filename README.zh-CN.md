@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <a href="README.md">English</a> · 简体中文
+  <a href="README.md">English</a> · 简体中文 · <a href="README.zh-Hant.md">繁體中文</a>
 </p>
 
 Nauterm 将本地终端、远程连接、文件传输、端口转发、可复用命令和加密同步整合到一个桌面应用中。数据存放在哪里由你决定：本地数据始终加密保存，同步服务商只能看到密文。

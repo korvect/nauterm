@@ -179,7 +179,7 @@ const ENTRIES: &[Entry] = &[
         S::Appearance,
         "settings.general.language.label",
         "settings.general.language.description",
-        "language english chinese system locale 语言 英文 中文 系统",
+        "language english chinese traditional taiwan hong kong macau system locale 语言 英文 中文 繁体 繁體 台湾 台灣 香港 澳门 澳門 系统 系統",
     ),
     Entry::new(
         S::About,

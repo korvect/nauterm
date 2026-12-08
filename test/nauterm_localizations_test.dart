@@ -8,10 +8,26 @@ import 'package:nauterm/app/nauterm_localizations.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('supports English and Simplified Chinese locales', () {
+  test('supports English, Simplified, and Traditional Chinese locales', () {
     expect(NautermLocalizations.supportedLocales, const [
       Locale('en'),
       Locale('zh', 'CN'),
+      Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
+      Locale.fromSubtags(
+        languageCode: 'zh',
+        scriptCode: 'Hant',
+        countryCode: 'TW',
+      ),
+      Locale.fromSubtags(
+        languageCode: 'zh',
+        scriptCode: 'Hant',
+        countryCode: 'HK',
+      ),
+      Locale.fromSubtags(
+        languageCode: 'zh',
+        scriptCode: 'Hant',
+        countryCode: 'MO',
+      ),
     ]);
   });
 
@@ -345,6 +361,97 @@ void main() {
     },
   );
 
+  test(
+    'Traditional Chinese catalogs override the shared base catalog',
+    () async {
+      final english = jsonDecode(
+        await rootBundle.loadString('assets/i18n/en.json'),
+      ) as Map<String, dynamic>;
+      final base = jsonDecode(
+        await rootBundle.loadString('assets/i18n/zh_Hant.json'),
+      ) as Map<String, dynamic>;
+
+      expect(
+        base.keys.where((key) => key != '_patterns').toList(growable: false),
+        english.keys.where((key) => key != '_patterns').toList(growable: false),
+      );
+      expect(base.keys.last, '_patterns');
+      final basePatterns = {
+        for (final pattern in base['_patterns'] as List<dynamic>)
+          (pattern as Map<String, dynamic>)['pattern'] as String,
+      };
+
+      for (final region in ['TW', 'HK', 'MO']) {
+        final overrides = jsonDecode(
+          await rootBundle.loadString('assets/i18n/zh_Hant_$region.json'),
+        ) as Map<String, dynamic>;
+        final overrideKeys = overrides.keys
+            .where((key) => key != '_patterns')
+            .toList(growable: false);
+
+        expect(overrides.keys.last, '_patterns');
+        expect(overrideKeys, isNotEmpty);
+        expect(overrideKeys.where((key) => !base.containsKey(key)), isEmpty);
+        expect(
+          overrideKeys.where((key) => base[key] == overrides[key]),
+          isEmpty,
+        );
+        expect(
+          (overrides['_patterns'] as List<dynamic>)
+              .map((pattern) => (pattern as Map<String, dynamic>)['pattern'])
+              .where((pattern) => !basePatterns.contains(pattern)),
+          isEmpty,
+        );
+      }
+    },
+  );
+
+  test('Traditional Chinese regions fall back to the shared base', () async {
+    final base = await NautermLocalizations.load(
+      const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
+    );
+    final taiwan = await NautermLocalizations.load(
+      const Locale.fromSubtags(
+        languageCode: 'zh',
+        scriptCode: 'Hant',
+        countryCode: 'TW',
+      ),
+    );
+    final hongKong = await NautermLocalizations.load(
+      const Locale.fromSubtags(
+        languageCode: 'zh',
+        scriptCode: 'Hant',
+        countryCode: 'HK',
+      ),
+    );
+    final macau = await NautermLocalizations.load(
+      const Locale.fromSubtags(
+        languageCode: 'zh',
+        scriptCode: 'Hant',
+        countryCode: 'MO',
+      ),
+    );
+
+    expect(base.tr('common.label.privateKey'), '私鑰');
+    expect(taiwan.tr('common.label.privateKey'), '私鑰');
+    expect(hongKong.tr('common.label.privateKey'), '私鑰');
+    expect(macau.tr('common.label.privateKey'), '私鑰');
+
+    expect(base.tr('settings.label.forgetMasterKey'), '忘記主密鑰');
+    expect(taiwan.tr('settings.label.forgetMasterKey'), '忘記主金鑰');
+    expect(hongKong.tr('settings.label.forgetMasterKey'), '忘記主密鑰');
+
+    expect(base.tr('workspace.label.connectWithSftp'), '使用 SFTP 連線');
+    expect(taiwan.tr('workspace.label.connectWithSftp'), '使用 SFTP 連線');
+    expect(hongKong.tr('workspace.label.connectWithSftp'), '使用 SFTP 連綫');
+    expect(macau.tr('workspace.label.connectWithSftp'), '使用 SFTP 連綫');
+
+    const cleanupFailure =
+        'Proxy reference cleanup failed: boom. Open Proxies and retry.';
+    expect(base.tr(cleanupFailure), '代理引用清理失敗：boom。請開啟代理頁面後重試。');
+    expect(hongKong.tr(cleanupFailure), '代理引用清理失敗：boom。請開啓代理頁面後重試。');
+  });
+
   test('export and bulk deletion use the shared bilingual messages', () async {
     final english = await NautermLocalizations.load(const Locale('en'));
     final chinese = await NautermLocalizations.load(const Locale('zh', 'CN'));
@@ -402,13 +509,22 @@ void main() {
   test('language names use autonyms in every interface language', () async {
     final english = await NautermLocalizations.load(const Locale('en'));
     final chinese = await NautermLocalizations.load(const Locale('zh', 'CN'));
+    final traditional = await NautermLocalizations.load(
+      const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
+    );
 
     expect(AppLanguage.english.displayName(english), 'English');
     expect(AppLanguage.english.displayName(chinese), 'English');
     expect(AppLanguage.simplifiedChinese.displayName(english), '简体中文');
     expect(AppLanguage.simplifiedChinese.displayName(chinese), '简体中文');
+    expect(AppLanguage.traditionalChinese.displayName(english), '繁體中文');
+    expect(AppLanguage.traditionalChinese.displayName(traditional), '繁體中文');
+    expect(AppLanguage.traditionalChineseTW.displayName(english), '繁體中文（台灣）');
+    expect(AppLanguage.traditionalChineseHK.displayName(english), '繁體中文（香港）');
+    expect(AppLanguage.traditionalChineseMO.displayName(english), '繁體中文（澳門）');
     expect(AppLanguage.system.displayName(english), 'System Default');
     expect(AppLanguage.system.displayName(chinese), '跟随系统');
+    expect(AppLanguage.system.displayName(traditional), '跟隨系統');
   });
 }
 

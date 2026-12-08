@@ -379,7 +379,19 @@ impl Document {
             .0
             .pointer("/appearance/language")
             .and_then(Value::as_str)
-            .is_none_or(|value| matches!(value, "system" | "en" | "zh" | "zh-CN"))
+            .is_none_or(|value| {
+                matches!(
+                    value,
+                    "system"
+                        | "en"
+                        | "zh"
+                        | "zh-CN"
+                        | "zh-Hant"
+                        | "zh-Hant-TW"
+                        | "zh-Hant-HK"
+                        | "zh-Hant-MO"
+                )
+            })
             || previous.general.language != state.general.language
         {
             self.put("/appearance/language", state.general.language)?;
@@ -1040,6 +1052,22 @@ mod tests {
             ("en", Language::English, "en"),
             ("zh-CN", Language::Chinese, "zh-CN"),
             ("zh", Language::Chinese, "zh-CN"),
+            ("zh-Hant", Language::TraditionalChinese, "zh-Hant"),
+            (
+                "zh-Hant-TW",
+                Language::TraditionalChineseTaiwan,
+                "zh-Hant-TW",
+            ),
+            (
+                "zh-Hant-HK",
+                Language::TraditionalChineseHongKong,
+                "zh-Hant-HK",
+            ),
+            (
+                "zh-Hant-MO",
+                Language::TraditionalChineseMacau,
+                "zh-Hant-MO",
+            ),
             ("system", Language::System, "system"),
             ("future-language", Language::System, "future-language"),
         ] {
