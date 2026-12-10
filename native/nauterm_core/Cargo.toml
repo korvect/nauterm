@@ -36,6 +36,7 @@ opendal = { workspace = true, features = [
     "layers-retry",
     "layers-timeout",
     "http-transport-reqwest",
+    "reqsign-rustcrypto",
     "services-s3",
     "services-webdav",
     "services-azblob",
