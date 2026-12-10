@@ -939,6 +939,7 @@ class _WorkspaceSelect<T> extends StatefulWidget {
     this.filterable = false,
     this.clearable = false,
     this.obscureText = false,
+    this.digitsOnly = false,
     this.inputController,
     this.onTextChanged,
     this.onCleared,
@@ -966,6 +967,7 @@ class _WorkspaceSelect<T> extends StatefulWidget {
   final bool filterable;
   final bool clearable;
   final bool obscureText;
+  final bool digitsOnly;
   final TextEditingController? inputController;
   final ValueChanged<String>? onTextChanged;
   final VoidCallback? onCleared;
@@ -1576,6 +1578,10 @@ class _WorkspaceSelectState<T> extends State<_WorkspaceSelect<T>> {
             controller: _inputController,
             focusNode: _inputFocusNode,
             obscureText: widget.obscureText,
+            keyboardType: widget.digitsOnly ? TextInputType.number : null,
+            inputFormatters: widget.digitsOnly
+                ? [FilteringTextInputFormatter.digitsOnly]
+                : null,
             onChanged: widget.onTextChanged,
             onTap: _focusEditableField,
             style: TextStyle(
@@ -1824,7 +1830,7 @@ class _WorkspaceToggleRow extends StatefulWidget {
   final String? description;
   final String? tooltip;
   final bool value;
-  final ValueChanged<bool> onChanged;
+  final ValueChanged<bool>? onChanged;
 
   @override
   State<_WorkspaceToggleRow> createState() => _WorkspaceToggleRowState();
@@ -1835,10 +1841,11 @@ class _WorkspaceToggleRowState extends State<_WorkspaceToggleRow> {
   bool _pressed = false;
   bool _focused = false;
 
-  void _toggle() => widget.onChanged(!widget.value);
+  void _toggle() => widget.onChanged?.call(!widget.value);
 
   @override
   Widget build(BuildContext context) {
+    final enabled = widget.onChanged != null;
     final trackColor = widget.value ? _blue : _sidebarDivider;
     final description = widget.description;
     final tooltip = widget.tooltip;
@@ -1854,11 +1861,13 @@ class _WorkspaceToggleRowState extends State<_WorkspaceToggleRow> {
     return Semantics(
       container: true,
       button: true,
+      enabled: enabled,
       toggled: widget.value,
       label: tr(widget.label),
-      onTap: _toggle,
+      onTap: enabled ? _toggle : null,
       child: FocusableActionDetector(
-        mouseCursor: SystemMouseCursors.click,
+        enabled: enabled,
+        mouseCursor: enabled ? SystemMouseCursors.click : MouseCursor.defer,
         onShowFocusHighlight: (focused) => setState(() => _focused = focused),
         shortcuts: const {
           SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
@@ -1874,10 +1883,10 @@ class _WorkspaceToggleRowState extends State<_WorkspaceToggleRow> {
         },
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: _toggle,
-          onTapDown: (_) => setState(() => _pressed = true),
-          onTapUp: (_) => setState(() => _pressed = false),
-          onTapCancel: () => setState(() => _pressed = false),
+          onTap: enabled ? _toggle : null,
+          onTapDown: enabled ? (_) => setState(() => _pressed = true) : null,
+          onTapUp: enabled ? (_) => setState(() => _pressed = false) : null,
+          onTapCancel: enabled ? () => setState(() => _pressed = false) : null,
           child: AnimatedContainer(
             key: ValueKey('workspace-toggle:${widget.label}'),
             duration: const Duration(milliseconds: 120),
@@ -1960,7 +1969,7 @@ class _WorkspaceToggleRowState extends State<_WorkspaceToggleRow> {
                 ),
                 const SizedBox(width: 12),
                 AnimatedScale(
-                  scale: _pressed ? 0.94 : 1,
+                  scale: enabled && _pressed ? 0.94 : 1,
                   duration: const Duration(milliseconds: 80),
                   child: AnimatedContainer(
                     duration: const Duration(milliseconds: 150),

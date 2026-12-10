@@ -1,7 +1,7 @@
 part of 'terminal_ffi.dart';
 
 class _TerminalBindings {
-  static const _expectedAbiVersion = 10;
+  static const _expectedAbiVersion = 11;
 
   late final lockDataDirectory = library
       .lookupFunction<
@@ -19,6 +19,12 @@ class _TerminalBindings {
         Pointer<Utf8> Function(Pointer<Utf8>),
         Pointer<Utf8> Function(Pointer<Utf8>)
       >('nauterm_font_faces');
+
+  late final generateSshKey = library
+      .lookupFunction<
+        Pointer<Utf8> Function(Pointer<Utf8>),
+        Pointer<Utf8> Function(Pointer<Utf8>)
+      >('nauterm_ssh_generate_key');
 
   _TerminalBindings(this.library)
     : createLocalSessionConfigured = library

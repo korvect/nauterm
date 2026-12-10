@@ -1,5 +1,7 @@
 use super::{Client, Device, Generate, KeyType, ValidationError};
 use crate::{
+    components::SelectModel,
+    keygen::{self, DEFAULT_ROUNDS},
     native::Core,
     vault::{KeyRecord, Vault},
 };
@@ -58,6 +60,7 @@ pub struct Wizard {
     was_empty: bool,
     cipher: &'static str,
     rounds: Entity<InputState>,
+    rounds_select: SelectModel<u32>,
     error: Option<String>,
     validation: Option<ValidationError>,
     focus: FocusHandle,
@@ -87,7 +90,8 @@ impl Wizard {
         let pin = input("", true, window, cx);
         let signature_pin = input("", true, window, cx);
         let passphrase = input("", true, window, cx);
-        let rounds = input("100", false, window, cx);
+        let rounds = input(&DEFAULT_ROUNDS.to_string(), false, window, cx);
+        let rounds_select = keygen::rounds_select(&rounds, window, cx);
         let inputs = [&label, &pin, &signature_pin, &passphrase, &rounds]
             .into_iter()
             .map(|field| {
@@ -144,6 +148,7 @@ impl Wizard {
             was_empty: true,
             cipher: "aes256-ctr",
             rounds,
+            rounds_select,
             error: None,
             validation: None,
             focus,
@@ -323,15 +328,11 @@ impl Wizard {
             return;
         };
         let passphrase = Zeroizing::new(self.passphrase.read(cx).value().to_string());
-        let rounds = self.rounds.read(cx).value().parse::<u32>();
-        if !passphrase.is_empty()
-            && !rounds
-                .as_ref()
-                .is_ok_and(|value| (1..=1_000_000).contains(value))
-        {
-            self.validation = Some(ValidationError::Rounds);
-            return;
-        }
+        let rounds = if passphrase.is_empty() {
+            DEFAULT_ROUNDS
+        } else {
+            self.rounds.read(cx).value().parse::<u32>().unwrap_or(0)
+        };
         let request = Generate {
             device_id,
             label: self.label.read(cx).value().trim().to_owned(),
@@ -341,7 +342,7 @@ impl Wizard {
             require_pin: self.require_pin,
             passphrase,
             cipher: self.cipher,
-            rounds: rounds.unwrap_or(100),
+            rounds,
             save_passphrase: self.save_passphrase,
         };
         if let Err(error) = request.validate() {

@@ -151,7 +151,7 @@ impl Editor {
                 (true, true) => String::new(),
             }
         } else if self.is_generating() {
-            self.generation.kind.suggested_name()
+            crate::keygen::suggested_name(self.generation.kind)
         } else {
             display_name(
                 self.private.read(cx).value().as_ref(),

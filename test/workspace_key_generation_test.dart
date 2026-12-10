@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -81,7 +82,8 @@ void main() {
           final saved = Completer<KeyEntry>();
           await _pumpGenerator(tester, relatedCredential, saved);
           await tester.enterText(_passphraseField(), '  key passphrase  ');
-          if (savePassphrase) {
+          await tester.pump();
+          if (!savePassphrase) {
             await tester.tap(find.text('Save passphrase'));
             await tester.pump();
           }
@@ -98,12 +100,77 @@ void main() {
       );
     }
     testWidgets(
-      'Save passphrase never persists an empty value, related=$relatedCredential',
+      'hybrid key type has an animated second row, related=$relatedCredential',
+      (tester) async {
+        await _pumpGenerator(tester, relatedCredential, Completer<KeyEntry>());
+        await tester.tap(find.text('ECDSA'));
+        await tester.pumpAndSettle();
+
+        final hybrid = find.text('ML-DSA-44 + ED25519');
+        final indicator = find.descendant(
+          of: find.byKey(const ValueKey('generate-key-type-segments')),
+          matching: find.byKey(
+            const ValueKey('generate-key-segment-indicator'),
+          ),
+        );
+        final firstRow = tester.getCenter(find.text('ECDSA')).dy;
+        expect(tester.getCenter(find.text('ED25519')).dy, firstRow);
+        expect(tester.getCenter(find.text('RSA')).dy, firstRow);
+        expect(tester.getCenter(hybrid).dy, greaterThan(firstRow));
+        expect(find.text('ML-DSA-87 + P-384'), findsNothing);
+
+        final start = tester.getRect(indicator);
+        await tester.tap(hybrid);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 75));
+        final moving = tester.getRect(indicator);
+        await tester.pumpAndSettle();
+        final end = tester.getRect(indicator);
+
+        expect(moving.top, greaterThan(start.top));
+        expect(moving.top, lessThan(end.top));
+        expect(moving.width, greaterThan(start.width));
+        expect(moving.width, lessThan(end.width));
+        expect(end.center.dy, closeTo(tester.getCenter(hybrid).dy, 1));
+        expect(find.text('Elliptic curve size (bits)'), findsNothing);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+    testWidgets(
+      'private key controls follow passphrase presence, related=$relatedCredential',
       (tester) async {
         final saved = Completer<KeyEntry>();
         await _pumpGenerator(tester, relatedCredential, saved);
+        final savePassphrase = find.text('Save passphrase');
+        final toggleOn = find.byKey(
+          const ValueKey('workspace-toggle-thumb:Save passphrase:on'),
+        );
+        expect(find.text('Cipher'), findsNothing);
+        expect(find.text('Rounds'), findsNothing);
+        await tester.tap(savePassphrase);
+        await tester.pump();
+        expect(toggleOn, findsNothing);
+
+        await tester.enterText(_passphraseField(), '  key passphrase  ');
+        await tester.pump();
+        expect(toggleOn, findsOneWidget);
+        for (final cipher in ['AES-256', 'AES-128', '3DES', 'DES']) {
+          expect(find.text(cipher), findsOneWidget);
+        }
+        expect(find.text('100'), findsOneWidget);
+        expect(
+          tester.getTopLeft(find.text('Rounds')).dy,
+          lessThan(tester.getTopLeft(savePassphrase).dy),
+        );
+
+        await tester.enterText(_passphraseField(), '');
+        await tester.pump();
+        expect(find.text('Cipher'), findsNothing);
+        expect(find.text('Rounds'), findsNothing);
+        expect(toggleOn, findsNothing);
         await tester.tap(find.text('Save passphrase'));
         await tester.pump();
+        expect(toggleOn, findsNothing);
         final key = await _generateAndSave(tester, saved);
         await tester.pump();
         expect(key.passphrase, isNull);
@@ -111,6 +178,80 @@ void main() {
       },
     );
   }
+  testWidgets('segment hover leaves both divider directions visible', (
+    tester,
+  ) async {
+    await _pumpGenerator(tester, false, Completer<KeyEntry>());
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+
+    final control = find.byKey(const ValueKey('generate-key-type-segments'));
+    final bounds = tester.getRect(control);
+    final cellBoundary = bounds.left + 1 + (bounds.width - 2) / 3;
+    for (final (label, divider, vertical) in [
+      ('ED25519', cellBoundary, true),
+      ('ML-DSA-44 + ED25519', bounds.center.dy, false),
+    ]) {
+      final option = find.descendant(of: control, matching: find.text(label));
+      await mouse.moveTo(tester.getCenter(option));
+      await tester.pumpAndSettle();
+      final material = find
+          .ancestor(of: option, matching: find.byType(Material))
+          .first;
+      expect(
+        tester.widget<Material>(material).color,
+        isNot(Colors.transparent),
+      );
+      final paintBounds = tester.getRect(material);
+      if (vertical) {
+        expect(paintBounds.right, closeTo(divider - 1, 0.1));
+      } else {
+        expect(paintBounds.top, closeTo(divider + 1, 0.1));
+      }
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('rounds supports presets and validates custom values', (
+    tester,
+  ) async {
+    final saved = Completer<KeyEntry>();
+    await _pumpGenerator(tester, false, saved);
+    await tester.enterText(_passphraseField(), '  key passphrase  ');
+    await tester.pumpAndSettle();
+
+    final rounds = find.descendant(
+      of: find.ancestor(
+        of: find.text('Rounds'),
+        matching: find.byType(InputDecorator),
+      ),
+      matching: find.byType(TextField),
+    );
+    final options = find.byKey(
+      const ValueKey('workspace-select-suffix:Rounds'),
+    );
+    await tester.tap(options);
+    await tester.pumpAndSettle();
+    for (final preset in ['16', '64', '100', '1000']) {
+      expect(find.text(preset), findsWidgets);
+    }
+    await tester.tap(find.text('64'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(rounds).controller!.text, '64');
+
+    for (final invalid in ['15', '2001']) {
+      await tester.enterText(rounds, invalid);
+      await tester.tap(find.text('Generate & save'));
+      await tester.pumpAndSettle();
+      expect(find.text('Rounds must be between 16 and 2000.'), findsOneWidget);
+      expect(saved.isCompleted, isFalse);
+    }
+    await tester.enterText(rounds, '2000');
+    await _generateAndSave(tester, saved);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('new encrypted key can be saved without a passphrase', (
     tester,
   ) async {

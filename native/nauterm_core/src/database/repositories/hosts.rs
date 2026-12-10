@@ -227,6 +227,19 @@ impl NautermDatabase {
 
     pub fn save_key(&mut self, key: &KeyEntry) -> rusqlite::Result<i64> {
         let dek = configured_dek(&self.connection)?;
+        let derived_public_key = key
+            .public_key
+            .as_deref()
+            .is_none_or(|value| value.trim().is_empty())
+            .then(|| {
+                let private_key = key.private_key.as_deref()?;
+                crate::ssh::keygen::public_key_from_openssh(private_key)
+                    .ok()?
+                    .to_openssh()
+                    .ok()
+            })
+            .flatten();
+        let public_key = derived_public_key.as_deref().or(key.public_key.as_deref());
         let private_key = encrypt_optional_field(dek.as_ref(), key.private_key.as_deref())?;
         let certificate = encrypt_optional_field(dek.as_ref(), key.certificate.as_deref())?;
         let passphrase = encrypt_optional_field(dek.as_ref(), key.passphrase.as_deref())?;
@@ -243,7 +256,7 @@ impl NautermDatabase {
                 params![
                     key.name,
                     private_key,
-                    key.public_key,
+                    public_key,
                     certificate,
                     passphrase,
                     id
@@ -267,7 +280,7 @@ impl NautermDatabase {
                 uuid,
                 key.name,
                 private_key,
-                key.public_key,
+                public_key,
                 certificate,
                 passphrase
             ],

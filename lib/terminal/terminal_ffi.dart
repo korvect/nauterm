@@ -201,6 +201,41 @@ List<Fido2DeviceInfo> _listFido2DevicesSync() {
       .toList(growable: false);
 }
 
+Future<({String privateKey, String publicKey})> generateNativeSshKey({
+  required String kind,
+  required String name,
+  required String passphrase,
+  required String cipher,
+  required int rounds,
+  int? bits,
+}) {
+  return Isolate.run(() {
+    final bindings = _TerminalBindings.open();
+    final request = jsonEncode({
+      'kind': kind,
+      'name': name,
+      'passphrase': passphrase,
+      'cipher': cipher,
+      'rounds': rounds,
+      'bits': bits,
+    }).toNativeUtf8();
+    try {
+      final response = _readNativeKeyResponse(
+        bindings,
+        bindings.generateSshKey(request),
+        operation: 'SSH key generation',
+      );
+      final value = response['value'] as Map<String, dynamic>;
+      return (
+        privateKey: value['privateKey'] as String,
+        publicKey: value['publicKey'] as String,
+      );
+    } finally {
+      malloc.free(request);
+    }
+  });
+}
+
 void _verifyFido2PinSync(Map<String, Object> request) {
   final bindings = _TerminalBindings.open();
   final nativeRequest = jsonEncode(request).toNativeUtf8();
@@ -232,19 +267,25 @@ Fido2GeneratedKey _generateFido2KeySync(Map<String, Object> request) {
 Map<String, dynamic> _readFido2Response(
   _TerminalBindings bindings,
   Pointer<Utf8> pointer,
-) {
+) => _readNativeKeyResponse(bindings, pointer, operation: 'FIDO2');
+
+Map<String, dynamic> _readNativeKeyResponse(
+  _TerminalBindings bindings,
+  Pointer<Utf8> pointer, {
+  required String operation,
+}) {
   if (pointer == nullptr) {
-    throw StateError('The FIDO2 native operation failed.');
+    throw StateError('The $operation native operation failed.');
   }
   try {
     final decoded = jsonDecode(pointer.toDartString());
     if (decoded is! Map<Object?, Object?>) {
-      throw const FormatException('Invalid FIDO2 native response.');
+      throw FormatException('Invalid $operation native response.');
     }
     final response = decoded.cast<String, dynamic>();
     if (response['ok'] != true) {
       throw StateError(
-        response['error'] as String? ?? 'The FIDO2 operation failed.',
+        response['error'] as String? ?? 'The $operation operation failed.',
       );
     }
     return response;

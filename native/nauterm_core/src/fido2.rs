@@ -1,3 +1,4 @@
+use crate::ssh::keygen::{DEFAULT_ROUNDS, ROUNDS_RANGE, ROUNDS_RANGE_ERROR};
 use ctap_hid_fido2::{
     fidokey::{
         get_info::InfoOption, CredentialSupportedKeyType, GetAssertionArgsBuilder,
@@ -126,7 +127,7 @@ fn default_cipher() -> String {
 }
 
 fn default_rounds() -> u32 {
-    100
+    DEFAULT_ROUNDS
 }
 
 pub fn list_devices() -> Result<Vec<Fido2Device>, String> {
@@ -185,6 +186,9 @@ fn verify_device_pin(device_id: String, pin: &str) -> Result<(), String> {
 }
 
 pub fn generate_key(request: Fido2GenerateRequest) -> Result<Fido2GeneratedKey, String> {
+    if !request.passphrase.is_empty() && !ROUNDS_RANGE.contains(&request.rounds) {
+        return Err(ROUNDS_RANGE_ERROR.to_owned());
+    }
     run_hid(move || generate_device_key(request))
 }
 
@@ -277,9 +281,6 @@ fn generate_device_key(request: Fido2GenerateRequest) -> Result<Fido2GeneratedKe
     private_key.set_comment(label);
     let public_key = PublicKey::new(private_key.public_key().key_data().clone(), label);
     if !request.passphrase.is_empty() {
-        if request.rounds == 0 || request.rounds > 1_000_000 {
-            return Err("Rounds must be between 1 and 1000000.".to_owned());
-        }
         let cipher = match request.cipher.as_str() {
             "aes256-ctr" => Cipher::Aes256Ctr,
             "aes128-ctr" => Cipher::Aes128Ctr,

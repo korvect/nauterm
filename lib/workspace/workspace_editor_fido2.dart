@@ -107,7 +107,7 @@ class _Fido2KeyEditorContentState extends State<_Fido2KeyEditorContent>
   final _pinController = TextEditingController();
   final _requirePinController = TextEditingController();
   final _passphraseController = TextEditingController();
-  final _roundsController = TextEditingController(text: '100');
+  final _roundsController = TextEditingController(text: '$_defaultKeyRounds');
   var _step = _Fido2EditorStep.device;
   var _devices = const <Fido2DeviceInfo>[];
   Fido2DeviceInfo? _device;
@@ -272,9 +272,8 @@ class _Fido2KeyEditorContentState extends State<_Fido2KeyEditorContent>
       return;
     }
     final passphrase = _passphraseController.text;
-    final rounds = int.tryParse(_roundsController.text);
-    if (passphrase.isNotEmpty &&
-        (rounds == null || rounds < 1 || rounds > 1000000)) {
+    final rounds = _parseKeyRounds(_roundsController.text, passphrase);
+    if (rounds == null) {
       setState(() => _error = tr('workspace.keys.fido2.roundsRange'));
       return;
     }
@@ -292,7 +291,7 @@ class _Fido2KeyEditorContentState extends State<_Fido2KeyEditorContent>
         requireUserVerification: _requirePin,
         passphrase: passphrase,
         cipher: _cipher,
-        rounds: rounds ?? 100,
+        rounds: rounds,
       );
       generation.finish(
         key: KeyEntry(
@@ -779,12 +778,7 @@ class _Fido2KeyEditorContentState extends State<_Fido2KeyEditorContent>
                 onChanged: (value) => setState(() => _cipher = value),
               ),
               const SizedBox(height: 14),
-              _WorkspaceInput(
-                controller: _roundsController,
-                label: 'Rounds',
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              ),
+              _KeyRoundsField(controller: _roundsController),
               const SizedBox(height: 8),
               Text(
                 context.tr(

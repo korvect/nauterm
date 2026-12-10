@@ -19,12 +19,16 @@ aes-gcm = "0.11"
 alacritty_terminal = { version = "0.26.0", default-features = false }
 argon2 = "0.6"
 base64.workspace = true
+bcrypt-pbkdf = "0.11"
+cbc = "0.2"
 ctap-hid-fido2 = "3.6.1"
+des = { version = "0.9", features = ["zeroize"] }
 fontdb = "0.23.0"
 hkdf = "0.13"
 keyring = "4"
 libc.workspace = true
 libloading = "0.9"
+pem-rfc7468 = { version = "1", features = ["alloc"] }
 polling = "3"
 png = "0.18"
 opendal = { workspace = true, features = [
@@ -55,9 +59,11 @@ futures-util.workspace = true
 rusqlite = { version = "0.43", features = ["bundled-sqlcipher", "backup"] }
 russh.workspace = true
 russh-sftp = "4.0.0"
+rand = "0.10"
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
+ssh-cipher = { version = "=0.4.0-rc.0", features = ["tdes"] }
 skrifa = { version = "0.44.0", default-features = false, features = ["std"] }
 tokio = { workspace = true, features = ["io-util", "net", "rt-multi-thread", "sync", "time"] }
 unicode-normalization = "0.1"

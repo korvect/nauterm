@@ -3,6 +3,7 @@ use base64::{engine::general_purpose::STANDARD as BASE64_STANDARD, Engine as _};
 use russh::keys::ssh_key::{PrivateKey, PublicKey};
 use std::sync::Arc;
 
+use super::keygen::{decode_private_key, public_key_from_openssh};
 use crate::fido2::{self, Fido2SshAlgorithm};
 
 fn push_auth_event(
@@ -145,13 +146,13 @@ pub(crate) fn prepare_private_key<'a>(
     };
     // OpenSSH retains the public key outside the encrypted private section.
     // Reading it must not perform a KDF or require a passphrase.
-    if let Ok(key) = PrivateKey::from_openssh(encoded) {
+    if let Ok(public_key) = public_key_from_openssh(encoded) {
         return Ok(Some(PreparedPrivateKey {
             encoded,
-            public_key: Some(key.public_key().clone()),
+            public_key: Some(public_key),
         }));
     }
-    match decode_secret_key(encoded, None) {
+    match decode_private_key(encoded, None) {
         Ok(key) => Ok(Some(PreparedPrivateKey {
             encoded,
             public_key: Some(key.public_key().clone()),
@@ -204,13 +205,13 @@ fn unlock_private_key(
     events: &Arc<Mutex<Vec<SessionEvent>>>,
     wakeup: &Arc<Mutex<Option<WakeupCallback>>>,
 ) -> Result<PrivateKey, String> {
-    let error = match decode_secret_key(encoded, None) {
+    let error = match decode_private_key(encoded, None) {
         Ok(key) => return Ok(key),
         Err(error) => error,
     };
     if encrypted_key(encoded, &error) {
         let message = if let Some(passphrase) = passphrase {
-            if let Ok(key) = decode_secret_key(encoded, Some(passphrase)) {
+            if let Ok(key) = decode_private_key(encoded, Some(passphrase)) {
                 return Ok(key);
             }
             "Unable to unlock the configured private key. Check its passphrase and try again."

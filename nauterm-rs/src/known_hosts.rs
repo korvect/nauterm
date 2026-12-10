@@ -1,6 +1,7 @@
 //! RS-owned OpenSSH trust-file management. Never reads the original app's file
 //! or the user's ~/.ssh file unless explicitly chosen for import.
 use anyhow::{Context as _, Result, ensure};
+use russh::keys::ssh_key;
 use std::{collections::BTreeSet, fs, io::Write, path::Path};
 
 mod view;
