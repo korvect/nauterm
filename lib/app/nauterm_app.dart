@@ -34,11 +34,9 @@ class NautermApp extends StatelessWidget {
             title: mainWindowTitle,
             debugShowCheckedModeBanner: false,
             locale: language.locale,
+            localeListResolutionCallback: NautermLocalizations.resolveLocales,
             supportedLocales: NautermLocalizations.supportedLocales,
-            localizationsDelegates: const [
-              NautermLocalizations.delegate,
-              ...GlobalMaterialLocalizations.delegates,
-            ],
+            localizationsDelegates: NautermLocalizations.delegates,
             theme: nautermTheme(Brightness.light),
             darkTheme: nautermTheme(Brightness.dark),
             themeMode: mode.toFlutterThemeMode(),

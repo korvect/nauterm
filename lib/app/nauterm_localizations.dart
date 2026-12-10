@@ -3,6 +3,9 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart' show GlobalMaterialLocalizations;
+
+import 'nauterm_esperanto_localizations.dart';
 
 const nautermApplicationName = 'Nauterm';
 
@@ -13,7 +16,11 @@ enum AppLanguage {
   traditionalChinese,
   traditionalChineseTW,
   traditionalChineseHK,
-  traditionalChineseMO;
+  traditionalChineseMO,
+  spanish,
+  spanishSpain,
+  latinAmericanSpanish,
+  esperanto;
 
   static AppLanguage fromString(String? value) {
     return switch (value) {
@@ -23,6 +30,10 @@ enum AppLanguage {
       'zh-Hant-TW' => AppLanguage.traditionalChineseTW,
       'zh-Hant-HK' => AppLanguage.traditionalChineseHK,
       'zh-Hant-MO' => AppLanguage.traditionalChineseMO,
+      'es' => AppLanguage.spanish,
+      'es-ES' => AppLanguage.spanishSpain,
+      'es-419' => AppLanguage.latinAmericanSpanish,
+      'eo' => AppLanguage.esperanto,
       _ => AppLanguage.system,
     };
   }
@@ -35,6 +46,10 @@ enum AppLanguage {
     AppLanguage.traditionalChineseTW => 'zh-Hant-TW',
     AppLanguage.traditionalChineseHK => 'zh-Hant-HK',
     AppLanguage.traditionalChineseMO => 'zh-Hant-MO',
+    AppLanguage.spanish => 'es',
+    AppLanguage.spanishSpain => 'es-ES',
+    AppLanguage.latinAmericanSpanish => 'es-419',
+    AppLanguage.esperanto => 'eo',
   };
 
   Locale? get locale => switch (this) {
@@ -60,6 +75,10 @@ enum AppLanguage {
       scriptCode: 'Hant',
       countryCode: 'MO',
     ),
+    AppLanguage.spanish => const Locale('es'),
+    AppLanguage.spanishSpain => const Locale('es', 'ES'),
+    AppLanguage.latinAmericanSpanish => const Locale('es', '419'),
+    AppLanguage.esperanto => const Locale('eo'),
   };
 
   String displayName(NautermLocalizations localizations) => switch (this) {
@@ -83,6 +102,14 @@ enum AppLanguage {
     AppLanguage.traditionalChineseMO => localizations.tr(
       'language.traditionalChineseMO.autonym',
     ),
+    AppLanguage.spanish => localizations.tr('language.spanish.autonym'),
+    AppLanguage.spanishSpain => localizations.tr(
+      'language.spanishSpain.autonym',
+    ),
+    AppLanguage.latinAmericanSpanish => localizations.tr(
+      'language.latinAmericanSpanish.autonym',
+    ),
+    AppLanguage.esperanto => localizations.tr('language.esperanto.autonym'),
   };
 }
 
@@ -149,15 +176,84 @@ class NautermLocalizations {
       scriptCode: 'Hant',
       countryCode: 'MO',
     ),
+    Locale('es'),
+    Locale('es', 'ES'),
+    Locale('es', '419'),
+    Locale('eo'),
   ];
+
+  // The country locales that inherit from es-419 in CLDR.
+  static const _latinAmericanSpanishRegions = <String>{
+    '419',
+    'AR',
+    'BO',
+    'BR',
+    'BZ',
+    'CL',
+    'CO',
+    'CR',
+    'CU',
+    'DO',
+    'EC',
+    'GT',
+    'HN',
+    'JP',
+    'MX',
+    'NI',
+    'PA',
+    'PE',
+    'PR',
+    'PY',
+    'SV',
+    'US',
+    'UY',
+    'VE',
+  };
+
+  static String? _spanishRegion(Locale locale) {
+    final region = locale.countryCode?.toUpperCase();
+    if (region == 'ES') return region;
+    return _latinAmericanSpanishRegions.contains(region) ? '419' : null;
+  }
+
+  static Locale resolveLocales(
+    List<Locale>? preferred,
+    Iterable<Locale> supported,
+  ) {
+    return basicLocaleListResolution(
+      preferred
+          ?.map((locale) {
+            if (locale.languageCode != 'es') return locale;
+            return Locale('es', _spanishRegion(locale));
+          })
+          .toList(growable: false),
+      supported,
+    );
+  }
 
   static const LocalizationsDelegate<NautermLocalizations> delegate =
       _NautermLocalizationsDelegate();
+  static const delegates = <LocalizationsDelegate<dynamic>>[
+    delegate,
+    ...nautermEsperantoDelegates,
+    ...GlobalMaterialLocalizations.delegates,
+  ];
   static final Map<Locale, NautermLocalizations> _loaded = {};
 
   static const _englishAsset = 'assets/i18n/en.json';
 
   static List<String> _assetsFor(Locale locale) {
+    if (locale.languageCode == 'es') {
+      final region = _spanishRegion(locale);
+      return [
+        if (region != null) 'assets/i18n/es_$region.json',
+        'assets/i18n/es.json',
+        _englishAsset,
+      ];
+    }
+    if (locale.languageCode == 'eo') {
+      return const ['assets/i18n/eo.json', _englishAsset];
+    }
     if (locale.languageCode != 'zh') return const [_englishAsset];
     final script = locale.scriptCode?.toLowerCase();
     final region = locale.countryCode?.toLowerCase();
@@ -332,7 +428,7 @@ class _NautermLocalizationsDelegate
 
   @override
   bool isSupported(Locale locale) =>
-      locale.languageCode == 'en' || locale.languageCode == 'zh';
+      const {'en', 'zh', 'es', 'eo'}.contains(locale.languageCode);
 
   @override
   Future<NautermLocalizations> load(Locale locale) {

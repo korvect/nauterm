@@ -22,6 +22,14 @@ pub enum Language {
     TraditionalChineseHongKong,
     #[serde(rename = "zh-Hant-MO")]
     TraditionalChineseMacau,
+    #[serde(rename = "es")]
+    Spanish,
+    #[serde(rename = "es-ES")]
+    SpanishSpain,
+    #[serde(rename = "es-419")]
+    LatinAmericanSpanish,
+    #[serde(rename = "eo")]
+    Esperanto,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Locale {
@@ -31,9 +39,13 @@ enum Locale {
     TraditionalChineseTaiwan,
     TraditionalChineseHongKong,
     TraditionalChineseMacau,
+    Spanish,
+    SpanishSpain,
+    LatinAmericanSpanish,
+    Esperanto,
 }
 impl Language {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 11] = [
         Self::System,
         Self::English,
         Self::Chinese,
@@ -41,6 +53,10 @@ impl Language {
         Self::TraditionalChineseTaiwan,
         Self::TraditionalChineseHongKong,
         Self::TraditionalChineseMacau,
+        Self::Spanish,
+        Self::SpanishSpain,
+        Self::LatinAmericanSpanish,
+        Self::Esperanto,
     ];
     pub fn from_config(value: Option<&str>) -> Self {
         match value {
@@ -50,6 +66,10 @@ impl Language {
             Some("zh-Hant-TW") => Self::TraditionalChineseTaiwan,
             Some("zh-Hant-HK") => Self::TraditionalChineseHongKong,
             Some("zh-Hant-MO") => Self::TraditionalChineseMacau,
+            Some("es") => Self::Spanish,
+            Some("es-ES") => Self::SpanishSpain,
+            Some("es-419") => Self::LatinAmericanSpanish,
+            Some("eo") => Self::Esperanto,
             _ => Self::System,
         }
     }
@@ -61,6 +81,10 @@ impl Language {
             Self::TraditionalChineseTaiwan => Locale::TraditionalChineseTaiwan,
             Self::TraditionalChineseHongKong => Locale::TraditionalChineseHongKong,
             Self::TraditionalChineseMacau => Locale::TraditionalChineseMacau,
+            Self::Spanish => Locale::Spanish,
+            Self::SpanishSpain => Locale::SpanishSpain,
+            Self::LatinAmericanSpanish => Locale::LatinAmericanSpanish,
+            Self::Esperanto => Locale::Esperanto,
             Self::System => system_locale_for(system),
         }
     }
@@ -81,17 +105,42 @@ impl Language {
             Self::TraditionalChineseMacau => {
                 text_for(Self::English, "language.traditionalChineseMO.autonym")
             }
+            Self::Spanish => text_for(Self::English, "language.spanish.autonym"),
+            Self::SpanishSpain => text_for(Self::English, "language.spanishSpain.autonym"),
+            Self::LatinAmericanSpanish => {
+                text_for(Self::English, "language.latinAmericanSpanish.autonym")
+            }
+            Self::Esperanto => text_for(Self::English, "language.esperanto.autonym"),
         }
     }
 }
 /// Bare `zh` keeps the historical Simplified Chinese default; Traditional Chinese
 /// locales are only selected when the system reports a Hant script or a TW/HK/MO region.
 fn system_locale_for(system: &str) -> Locale {
-    let mut parts = system.split(['-', '_', '.', '@']);
-    if !parts
+    let mut parts = system
+        .split(['.', '@'])
         .next()
-        .is_some_and(|code| code.eq_ignore_ascii_case("zh"))
-    {
+        .unwrap_or_default()
+        .split(['-', '_']);
+    let language = parts.next().unwrap_or_default();
+    if language.eq_ignore_ascii_case("eo") {
+        return Locale::Esperanto;
+    }
+    if language.eq_ignore_ascii_case("es") {
+        // The country locales that inherit from es-419 in CLDR.
+        let region = parts.find(|tag| {
+            (tag.len() == 2 && tag.chars().all(|c| c.is_ascii_alphabetic())) || *tag == "419"
+        });
+        return match region.map(str::to_ascii_uppercase).as_deref() {
+            Some("ES") => Locale::SpanishSpain,
+            Some(
+                "419" | "AR" | "BO" | "BR" | "BZ" | "CL" | "CO" | "CR" | "CU" | "DO" | "EC" | "GT"
+                | "HN" | "JP" | "MX" | "NI" | "PA" | "PE" | "PR" | "PY" | "SV" | "US" | "UY" | "VE",
+            ) => Locale::LatinAmericanSpanish,
+            _ => Locale::Spanish,
+        };
+    }
+    if !language.eq_ignore_ascii_case("zh") {
         return Locale::English;
     }
     let tags: Vec<String> = parts.map(|tag| tag.to_ascii_lowercase()).collect();
@@ -231,6 +280,10 @@ struct Catalog {
     traditional: BTreeMap<String, String>,
     taiwan: BTreeMap<String, String>,
     hong_kong_macau: BTreeMap<String, String>,
+    spanish: BTreeMap<String, String>,
+    spanish_spain: BTreeMap<String, String>,
+    latin_american_spanish: BTreeMap<String, String>,
+    esperanto: BTreeMap<String, String>,
 }
 fn messages(value: &Value) -> BTreeMap<String, String> {
     value
@@ -249,6 +302,10 @@ fn resource(name: &str) -> BTreeMap<String, String> {
         "zh_Hant_HK_MO" => {
             serde_json::from_str(include_str!("../../assets/i18n/zh_Hant_HK_MO.json"))
         }
+        "es" => serde_json::from_str(include_str!("../../assets/i18n/es.json")),
+        "es_ES" => serde_json::from_str(include_str!("../../assets/i18n/es_ES.json")),
+        "es_419" => serde_json::from_str(include_str!("../../assets/i18n/es_419.json")),
+        "eo" => serde_json::from_str(include_str!("../../assets/i18n/eo.json")),
         other => panic!("unknown localization resource {other}"),
     }
     .expect("localization resource");
@@ -262,6 +319,10 @@ fn catalog() -> &'static Catalog {
         traditional: resource("zh_Hant"),
         taiwan: resource("zh_Hant_TW"),
         hong_kong_macau: resource("zh_Hant_HK_MO"),
+        spanish: resource("es"),
+        spanish_spain: resource("es_ES"),
+        latin_american_spanish: resource("es_419"),
+        esperanto: resource("eo"),
     })
 }
 impl Catalog {
@@ -282,6 +343,18 @@ impl Catalog {
                 .get(key)
                 .or_else(|| self.traditional.get(key))
                 .or_else(|| self.english.get(key)),
+            Locale::Spanish => self.spanish.get(key).or_else(|| self.english.get(key)),
+            Locale::SpanishSpain => self
+                .spanish_spain
+                .get(key)
+                .or_else(|| self.spanish.get(key))
+                .or_else(|| self.english.get(key)),
+            Locale::LatinAmericanSpanish => self
+                .latin_american_spanish
+                .get(key)
+                .or_else(|| self.spanish.get(key))
+                .or_else(|| self.english.get(key)),
+            Locale::Esperanto => self.esperanto.get(key).or_else(|| self.english.get(key)),
         }
         .map(String::as_str)
     }
@@ -301,6 +374,10 @@ mod tests {
             ("zh-Hant-TW", Language::TraditionalChineseTaiwan),
             ("zh-Hant-HK", Language::TraditionalChineseHongKong),
             ("zh-Hant-MO", Language::TraditionalChineseMacau),
+            ("es", Language::Spanish),
+            ("es-ES", Language::SpanishSpain),
+            ("es-419", Language::LatinAmericanSpanish),
+            ("eo", Language::Esperanto),
             ("system", Language::System),
             ("future", Language::System),
         ] {
@@ -317,6 +394,12 @@ mod tests {
             ("zh-Hant", Locale::TraditionalChinese),
             ("zh-Hant-TW", Locale::TraditionalChineseTaiwan),
             ("ZH-hant-hk", Locale::TraditionalChineseHongKong),
+            ("es", Locale::Spanish),
+            ("es-ES", Locale::SpanishSpain),
+            ("es-419", Locale::LatinAmericanSpanish),
+            ("es_MX.UTF-8", Locale::LatinAmericanSpanish),
+            ("es-AR", Locale::LatinAmericanSpanish),
+            ("eo-001", Locale::Esperanto),
         ] {
             assert_eq!(Language::System.resolve(locale), expected);
         }
@@ -359,6 +442,17 @@ mod tests {
             catalog.english.keys().collect::<Vec<_>>(),
             catalog.traditional.keys().collect::<Vec<_>>()
         );
+        for language in [&catalog.spanish, &catalog.esperanto] {
+            assert!(catalog.english.keys().eq(language.keys()));
+        }
+        for regional in [&catalog.spanish_spain, &catalog.latin_american_spanish] {
+            assert!(!regional.is_empty());
+            assert!(
+                regional
+                    .iter()
+                    .all(|(key, value)| catalog.spanish.get(key).is_some_and(|base| base != value))
+            );
+        }
         for regional in [&catalog.taiwan, &catalog.hong_kong_macau] {
             assert!(!regional.is_empty());
             assert!(
@@ -418,6 +512,36 @@ mod tests {
         assert_eq!(
             text_for(Language::TraditionalChinese, english_command),
             english_command
+        );
+    }
+
+    #[test]
+    fn spanish_regions_share_the_base_and_esperanto_has_its_own_catalog() {
+        let key = "common.label.addAndContinue";
+        assert_eq!(text_for(Language::Spanish, key), "Añadir y continuar");
+        assert_eq!(text_for(Language::SpanishSpain, key), "Añadir y continuar");
+        assert_eq!(
+            text_for(Language::Spanish, "common.label.settings"),
+            "Configuración"
+        );
+        assert_eq!(
+            text_for(Language::SpanishSpain, "common.label.settings"),
+            "Ajustes"
+        );
+        assert_eq!(
+            text_for(Language::LatinAmericanSpanish, key),
+            "Agregar y continuar"
+        );
+        assert_eq!(
+            text_for(
+                Language::LatinAmericanSpanish,
+                "common.label.verificationCode"
+            ),
+            "Código de verificación"
+        );
+        assert_eq!(
+            text_for(Language::Esperanto, "common.action.connect"),
+            "Konekti"
         );
     }
 

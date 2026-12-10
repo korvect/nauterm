@@ -9,6 +9,8 @@
 		<string>en</string>
 		<string>zh-Hans</string>
 		<string>zh-Hant</string>
+		<string>es</string>
+		<string>eo</string>
 	</array>
 	<key>CFBundleURLTypes</key>
 	<array>

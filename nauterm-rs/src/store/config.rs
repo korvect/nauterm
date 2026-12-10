@@ -390,6 +390,10 @@ impl Document {
                         | "zh-Hant-TW"
                         | "zh-Hant-HK"
                         | "zh-Hant-MO"
+                        | "es"
+                        | "es-ES"
+                        | "es-419"
+                        | "eo"
                 )
             })
             || previous.general.language != state.general.language
@@ -1050,6 +1054,10 @@ mod tests {
         use crate::localization::Language;
         for (source, expected, saved) in [
             ("en", Language::English, "en"),
+            ("es", Language::Spanish, "es"),
+            ("es-ES", Language::SpanishSpain, "es-ES"),
+            ("es-419", Language::LatinAmericanSpanish, "es-419"),
+            ("eo", Language::Esperanto, "eo"),
             ("zh-CN", Language::Chinese, "zh-CN"),
             ("zh", Language::Chinese, "zh-CN"),
             ("zh-Hant", Language::TraditionalChinese, "zh-Hant"),
