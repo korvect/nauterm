@@ -230,8 +230,7 @@ struct Catalog {
     chinese: BTreeMap<String, String>,
     traditional: BTreeMap<String, String>,
     taiwan: BTreeMap<String, String>,
-    hong_kong: BTreeMap<String, String>,
-    macau: BTreeMap<String, String>,
+    hong_kong_macau: BTreeMap<String, String>,
 }
 fn messages(value: &Value) -> BTreeMap<String, String> {
     value
@@ -247,8 +246,9 @@ fn resource(name: &str) -> BTreeMap<String, String> {
         "zh_CN" => serde_json::from_str(include_str!("../../assets/i18n/zh_CN.json")),
         "zh_Hant" => serde_json::from_str(include_str!("../../assets/i18n/zh_Hant.json")),
         "zh_Hant_TW" => serde_json::from_str(include_str!("../../assets/i18n/zh_Hant_TW.json")),
-        "zh_Hant_HK" => serde_json::from_str(include_str!("../../assets/i18n/zh_Hant_HK.json")),
-        "zh_Hant_MO" => serde_json::from_str(include_str!("../../assets/i18n/zh_Hant_MO.json")),
+        "zh_Hant_HK_MO" => {
+            serde_json::from_str(include_str!("../../assets/i18n/zh_Hant_HK_MO.json"))
+        }
         other => panic!("unknown localization resource {other}"),
     }
     .expect("localization resource");
@@ -261,8 +261,7 @@ fn catalog() -> &'static Catalog {
         chinese: resource("zh_CN"),
         traditional: resource("zh_Hant"),
         taiwan: resource("zh_Hant_TW"),
-        hong_kong: resource("zh_Hant_HK"),
-        macau: resource("zh_Hant_MO"),
+        hong_kong_macau: resource("zh_Hant_HK_MO"),
     })
 }
 impl Catalog {
@@ -278,13 +277,8 @@ impl Catalog {
                 .get(key)
                 .or_else(|| self.traditional.get(key))
                 .or_else(|| self.english.get(key)),
-            Locale::TraditionalChineseHongKong => self
-                .hong_kong
-                .get(key)
-                .or_else(|| self.traditional.get(key))
-                .or_else(|| self.english.get(key)),
-            Locale::TraditionalChineseMacau => self
-                .macau
+            Locale::TraditionalChineseHongKong | Locale::TraditionalChineseMacau => self
+                .hong_kong_macau
                 .get(key)
                 .or_else(|| self.traditional.get(key))
                 .or_else(|| self.english.get(key)),
@@ -365,7 +359,7 @@ mod tests {
             catalog.english.keys().collect::<Vec<_>>(),
             catalog.traditional.keys().collect::<Vec<_>>()
         );
-        for regional in [&catalog.taiwan, &catalog.hong_kong, &catalog.macau] {
+        for regional in [&catalog.taiwan, &catalog.hong_kong_macau] {
             assert!(!regional.is_empty());
             assert!(
                 regional.keys().all(|key| catalog.english.contains_key(key)),
@@ -449,13 +443,15 @@ mod tests {
             text_for(Language::TraditionalChineseMacau, regional),
             "忘記主密鑰"
         );
-        assert_eq!(
-            text_for(
-                Language::TraditionalChineseHongKong,
-                "workspace.label.connectWithSftp"
-            ),
-            "使用 SFTP 連綫"
-        );
+        for language in [
+            Language::TraditionalChineseHongKong,
+            Language::TraditionalChineseMacau,
+        ] {
+            assert_eq!(
+                text_for(language, "workspace.label.connectWithSftp"),
+                "使用 SFTP 連綫"
+            );
+        }
         assert_eq!(
             text_for(
                 Language::TraditionalChinese,

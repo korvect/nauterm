@@ -381,7 +381,7 @@ void main() {
           (pattern as Map<String, dynamic>)['pattern'] as String,
       };
 
-      for (final region in ['TW', 'HK', 'MO']) {
+      for (final region in ['TW', 'HK_MO']) {
         final overrides = jsonDecode(
           await rootBundle.loadString('assets/i18n/zh_Hant_$region.json'),
         ) as Map<String, dynamic>;
@@ -432,6 +432,11 @@ void main() {
       ),
     );
 
+    expect(hongKong.locale.countryCode, 'HK');
+    expect(macau.locale.countryCode, 'MO');
+    expect(NautermLocalizations.cached(hongKong.locale), same(hongKong));
+    expect(NautermLocalizations.cached(macau.locale), same(macau));
+
     expect(base.tr('common.label.privateKey'), '私鑰');
     expect(taiwan.tr('common.label.privateKey'), '私鑰');
     expect(hongKong.tr('common.label.privateKey'), '私鑰');
@@ -450,6 +455,47 @@ void main() {
         'Proxy reference cleanup failed: boom. Open Proxies and retry.';
     expect(base.tr(cleanupFailure), '代理引用清理失敗：boom。請開啟代理頁面後重試。');
     expect(hongKong.tr(cleanupFailure), '代理引用清理失敗：boom。請開啓代理頁面後重試。');
+    expect(macau.tr(cleanupFailure), hongKong.tr(cleanupFailure));
+  });
+
+  test('missing Traditional Chinese messages use the English catalog', () {
+    final localizations = NautermLocalizations.parse(
+      const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
+      '{"test.localized": "繁體中文"}',
+      englishJson: '''
+        {"test.localized": "English", "test.missing": "Open {name} in {appName}"}
+      ''',
+    );
+
+    expect(localizations.tr('test.localized'), '繁體中文');
+    expect(
+      localizations.tr('test.missing', args: const {'name': 'settings'}),
+      'Open settings in Nauterm',
+    );
+  });
+
+  test('regional pattern translations keep the base rule order', () {
+    final localizations = NautermLocalizations.parse(
+      const Locale.fromSubtags(
+        languageCode: 'zh',
+        scriptCode: 'Hant',
+        countryCode: 'TW',
+      ),
+      r'''
+        {"_patterns": [{"pattern": "^Open (.+)$", "replacement": "地區：{1}"}]}
+      ''',
+      fallbackJsons: const [
+        r'''
+          {"_patterns": [
+            {"pattern": "^Open Settings$", "replacement": "開啟設定"},
+            {"pattern": "^Open (.+)$", "replacement": "基礎：{1}"}
+          ]}
+        ''',
+      ],
+    );
+
+    expect(localizations.tr('Open Settings'), '開啟設定');
+    expect(localizations.tr('Open Terminal'), '地區：Terminal');
   });
 
   test('export and bulk deletion use the shared bilingual messages', () async {

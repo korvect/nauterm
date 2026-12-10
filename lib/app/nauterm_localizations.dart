@@ -153,7 +153,7 @@ class NautermLocalizations {
 
   static const LocalizationsDelegate<NautermLocalizations> delegate =
       _NautermLocalizationsDelegate();
-  static final Map<String, NautermLocalizations> _loaded = {};
+  static final Map<Locale, NautermLocalizations> _loaded = {};
 
   static const _englishAsset = 'assets/i18n/en.json';
 
@@ -166,18 +166,15 @@ class NautermLocalizations {
         (script != 'hans' &&
             (region == 'tw' || region == 'hk' || region == 'mo'));
     if (!isTraditional) return const ['assets/i18n/zh_CN.json', _englishAsset];
-    return [
-      if (region == 'tw' || region == 'hk' || region == 'mo')
-        'assets/i18n/zh_Hant_${region!.toUpperCase()}.json',
-      'assets/i18n/zh_Hant.json',
-      _englishAsset,
-    ];
+    final regionalAsset = switch (region) {
+      'tw' => 'assets/i18n/zh_Hant_TW.json',
+      'hk' || 'mo' => 'assets/i18n/zh_Hant_HK_MO.json',
+      _ => null,
+    };
+    return [?regionalAsset, 'assets/i18n/zh_Hant.json', _englishAsset];
   }
 
-  static String _cacheKey(Locale locale) => _assetsFor(locale).join('|');
-
-  static NautermLocalizations? cached(Locale locale) =>
-      _loaded[_cacheKey(locale)];
+  static NautermLocalizations? cached(Locale locale) => _loaded[locale];
 
   static NautermLocalizations of(BuildContext context) {
     return Localizations.of<NautermLocalizations>(
@@ -216,18 +213,15 @@ class NautermLocalizations {
   }
 
   static Future<NautermLocalizations> load(Locale locale) async {
-    final assets = _assetsFor(locale);
-    final loaded = await Future.wait(assets.map(rootBundle.loadString));
-    final englishIndex = assets.indexOf(_englishAsset);
-    final localized = <String>[
-      for (var index = 0; index < assets.length; index++)
-        if (index != englishIndex) loaded[index],
-    ];
+    final loaded = await Future.wait(
+      _assetsFor(locale).map(rootBundle.loadString),
+    );
+    if (loaded.length == 1) return parse(locale, loaded.single);
     return parse(
       locale,
-      localized.isEmpty ? loaded[englishIndex] : localized.first,
-      fallbackJsons: localized.skip(1).toList(growable: false),
-      englishJson: loaded[englishIndex],
+      loaded.first,
+      fallbackJsons: loaded.sublist(1, loaded.length - 1),
+      englishJson: loaded.last,
     );
   }
 
@@ -238,47 +232,52 @@ class NautermLocalizations {
     List<String> fallbackJsons = const [],
     String? englishJson,
   }) {
+    final localized = jsonDecode(localizedJson) as Map<String, dynamic>;
+    final english = englishJson == null
+        ? localized
+        : jsonDecode(englishJson) as Map<String, dynamic>;
     final messages = <String, String>{};
-    final patterns = <NautermLocalizationPattern>[];
-    final seenPatterns = <String>{};
-    for (final json in [localizedJson, ...fallbackJsons]) {
-      final decoded = jsonDecode(json) as Map<String, dynamic>;
-      for (final entry in decoded.entries) {
-        if (entry.key != '_patterns' && entry.value is String) {
-          messages.putIfAbsent(entry.key, () => entry.value as String);
+    final keysByEnglishFallback = <String, String>{};
+    for (final entry in english.entries) {
+      if (entry.value case final String message when entry.key != '_patterns') {
+        messages[entry.key] = message;
+        keysByEnglishFallback.putIfAbsent(message, () => entry.key);
+      }
+    }
+
+    // Add rules in base order. Replacing a translation keeps its position.
+    final patternTranslations = <String, String>{};
+    for (final catalog in [
+      ...fallbackJsons.reversed.map(
+        (json) => jsonDecode(json) as Map<String, dynamic>,
+      ),
+      localized,
+    ]) {
+      for (final entry in catalog.entries) {
+        if (entry.value case final String message
+            when entry.key != '_patterns') {
+          messages[entry.key] = message;
         }
       }
-      for (final value in decoded['_patterns'] as List<dynamic>? ?? const []) {
+      for (final value in catalog['_patterns'] as List<dynamic>? ?? const []) {
         if (value case {
           'pattern': final String pattern,
           'replacement': final String replacement,
         }) {
-          if (seenPatterns.add(pattern)) {
-            patterns.add(
-              NautermLocalizationPattern(RegExp(pattern), replacement),
-            );
-          }
+          patternTranslations[pattern] = replacement;
         }
-      }
-    }
-    final englishDecoded =
-        jsonDecode(englishJson ?? localizedJson) as Map<String, dynamic>;
-    final keysByEnglishFallback = <String, String>{};
-    for (final entry in englishDecoded.entries) {
-      if (entry.key != '_patterns' && entry.value is String) {
-        keysByEnglishFallback.putIfAbsent(
-          entry.value as String,
-          () => entry.key,
-        );
       }
     }
     final localizations = NautermLocalizations(
       locale,
       messages: Map.unmodifiable(messages),
-      patterns: List.unmodifiable(patterns),
+      patterns: List.unmodifiable([
+        for (final entry in patternTranslations.entries)
+          NautermLocalizationPattern(RegExp(entry.key), entry.value),
+      ]),
       keysByEnglishFallback: Map.unmodifiable(keysByEnglishFallback),
     );
-    _loaded[_cacheKey(locale)] = localizations;
+    _loaded[locale] = localizations;
     return localizations;
   }
 }
