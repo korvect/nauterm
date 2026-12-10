@@ -72,6 +72,8 @@
 		33CC10F52044A3C60003C045 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = Base.lproj/MainMenu.xib; sourceTree = "<group>"; };
 		A1B2C3D60000000000000001 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/MainMenu.strings"; sourceTree = "<group>"; };
 		A1B2C3D60000000000000002 /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/MainMenu.strings"; sourceTree = "<group>"; };
+		A1B2C3D60000000000000003 /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/MainMenu.strings; sourceTree = "<group>"; };
+		A1B2C3D60000000000000004 /* eo */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = eo; path = eo.lproj/MainMenu.strings; sourceTree = "<group>"; };
 		33CC10F72044A3C60003C045 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = Runner/Info.plist; sourceTree = "<group>"; };
 		A1B2C3D70000000000000001 /* Info-Intel.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = "Info-Intel.plist"; path = Runner/Info-Intel.plist; sourceTree = "<group>"; };
 		A1B2C3D50000000000000001 /* Nauterm.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; name = Nauterm.icon; path = Runner/Resources/Nauterm.icon; sourceTree = "<group>"; };
@@ -279,6 +281,8 @@
 				Base,
 				"zh-Hans",
 				"zh-Hant",
+				es,
+				eo,
 			);
 			mainGroup = 33CC10E42044A3C60003C045;
 			productRefGroup = 33CC10EE2044A3C60003C045 /* Products */;
@@ -420,6 +424,8 @@
 				33CC10F52044A3C60003C045 /* Base */,
 				A1B2C3D60000000000000001 /* zh-Hans */,
 				A1B2C3D60000000000000002 /* zh-Hant */,
+				A1B2C3D60000000000000003 /* es */,
+				A1B2C3D60000000000000004 /* eo */,
 			);
 			name = MainMenu.xib;
 			path = Runner;

@@ -1,0 +1,49 @@
+{
+  "common.label.settings": "Ajustes",
+  "common.label.terminalSettings": "Ajustes del terminal",
+  "connection.auth.securityKeyPin.description": "Introduzca el PIN del dispositivo para continuar la autenticación SSH.",
+  "settings.ai.provider.error.baseUrl": "Introduzca una URL base HTTP o HTTPS para el proveedor de IA.",
+  "settings.exit.finishing": "Finalizando los ajustes…",
+  "settings.label.resetSettings": "Restablecer los ajustes",
+  "settings.label.searchSettings": "Buscar en los ajustes",
+  "settings.reset.all.success": "Se han restablecido todos los ajustes predeterminados.",
+  "settings.search.settings.hint": "Buscar en los ajustes…",
+  "settings.shortcuts.action.openSettings": "Abrir los ajustes",
+  "settings.sync.error.githubTokenRequired": "Introduzca un GitHub PAT para guardar.",
+  "settings.sync.error.s3CredentialsRequired": "Introduzca tanto la clave de acceso S3 como la clave de acceso secreta.",
+  "settings.sync.forgetKey.description": "Introduzca la clave maestra de nuevo la próxima vez que se sincronice. Las credenciales del proveedor, los datos locales y los archivos de la nube se guardan.",
+  "settings.sync.masterKey.confirm.description": "Introduzca la misma clave maestra de nuevo.",
+  "settings.sync.masterKey.error.required": "Introduce la clave maestra.",
+  "settings.sync.providerForm.field.credentialPlaceholder": "Introduzca la credencial",
+  "settings.terminal.padding.description": "Espaciado interno alrededor del contenido del terminal. Introduzca de 1 a 4 valores separados por comas.",
+  "sftp.sudo.edit.dialog.description": "Introduzca su contraseña de sudo para guardar las ediciones pendientes. La versión remota se comprobará de nuevo antes de subirla. Cancelando deja intactos los cambios locales.",
+  "sftp.sudo.explicit.dialog.description": "Introduzca su contraseña de sudo para autorizar esta operación y otras Con acciones de sudo durante los próximos 15 minutos.",
+  "sftp.sudo.permissionDenied.dialog.description": "El servidor negó esta operación. Introduzca su contraseña de sudo para volver a probar la tarea original una vez. Algunos pasos pueden haber sido completados.",
+  "workspace.keys.export.invalidFilename": "Introduzca un nombre de archivo válido.",
+  "workspace.keys.fido2.pinRequired": "Introduzca el PIN de la llave de seguridad.",
+  "workspace.keys.fido2.unlockDevice.description": "Introduzca el PIN para desbloquear {device}.",
+  "workspace.label.enterKeyPassphrase": "Introduzca la frase de contraseña de la clave.",
+  "workspace.label.enterUsername": "Introduzca el nombre de usuario",
+  "workspace.serial.invalidSettings": "Introduzca un puerto serie y una tasa de baud positiva válida.",
+  "workspace.serial.empty.description": "No se han encontrado dispositivos serie. Introduzca una ruta manualmente.",
+  "workspace.sidebar.settings.label": "Ajustes",
+  "workspace.terminalTools.mode.settings": "Ajustes del terminal",
+  "_patterns": [
+    {
+      "pattern": "^Settings were saved, but a running terminal could not apply them: ([\\s\\S]*?)$",
+      "replacement": "Los ajustes se guardaron, pero un terminal en ejecución no pudo aplicarlos: {1}"
+    },
+    {
+      "pattern": "^Recording settings were saved, but could not be applied: ([\\s\\S]*?)$",
+      "replacement": "Los ajustes de grabación se guardaron, pero no se pudieron aplicar: {1}"
+    },
+    {
+      "pattern": "^Enter this code on GitHub\\. It expires after ([\\s\\S]*?) minutes\\.$",
+      "replacement": "Introduzca este código en GitHub. Expira después de {1} minutos."
+    },
+    {
+      "pattern": "^Enter this code on GitHub\\. It expires after (\\d+) minutes\\.$",
+      "replacement": "Introduzca este código en GitHub. Expira después de {1} minutos."
+    }
+  ]
+}

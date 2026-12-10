@@ -1,14 +1,17 @@
 import 'dart:convert';
 
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoLocalizations;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart'
+    show MaterialApp, MaterialLocalizations;
 import 'package:nauterm/app/nauterm_localizations.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('supports English, Simplified, and Traditional Chinese locales', () {
+  test('supports all application locales', () {
     expect(NautermLocalizations.supportedLocales, const [
       Locale('en'),
       Locale('zh', 'CN'),
@@ -28,7 +31,114 @@ void main() {
         scriptCode: 'Hant',
         countryCode: 'MO',
       ),
+      Locale('es'),
+      Locale('es', 'ES'),
+      Locale('es', '419'),
+      Locale('eo'),
     ]);
+  });
+
+  test('system Spanish selects the corresponding catalog', () {
+    for (final (requested, expected) in const [
+      (Locale('es'), Locale('es')),
+      (Locale('es', 'ES'), Locale('es', 'ES')),
+      (Locale('es', 'MX'), Locale('es', '419')),
+      (Locale('es', 'AR'), Locale('es', '419')),
+      (Locale('es', '419'), Locale('es', '419')),
+      (Locale('eo', '001'), Locale('eo')),
+    ]) {
+      expect(
+        NautermLocalizations.resolveLocales([
+          requested,
+        ], NautermLocalizations.supportedLocales),
+        expected,
+      );
+    }
+  });
+
+  test('Spanish and Esperanto catalogs cover the shared message keys', () async {
+    Future<Map<String, dynamic>> catalog(String name) async =>
+        jsonDecode(await rootBundle.loadString('assets/i18n/$name.json'))
+            as Map<String, dynamic>;
+
+    final english = await catalog('en');
+    final spanish = await catalog('es');
+    final esperanto = await catalog('eo');
+    for (final language in [spanish, esperanto]) {
+      expect(language.keys.where((key) => key != '_patterns'), english.keys);
+    }
+    for (final name in ['es_ES', 'es_419']) {
+      final overrides = await catalog(name);
+      expect(overrides, isNotEmpty);
+      for (final key in overrides.keys.where((key) => key != '_patterns')) {
+        expect(spanish, contains(key));
+        expect(overrides[key], isNot(spanish[key]));
+      }
+    }
+
+    final base = await NautermLocalizations.load(const Locale('es'));
+    final spain = await NautermLocalizations.load(const Locale('es', 'ES'));
+    final latinAmerica = await NautermLocalizations.load(
+      const Locale('es', '419'),
+    );
+    expect(base.tr('common.label.settings'), 'Configuración');
+    expect(spain.tr('common.label.settings'), 'Ajustes');
+    expect(spain.tr('common.label.addAndContinue'), 'Añadir y continuar');
+    expect(
+      latinAmerica.tr('common.label.addAndContinue'),
+      'Agregar y continuar',
+    );
+    expect(
+      latinAmerica.tr('common.label.verificationCode'),
+      'Código de verificación',
+    );
+    expect(AppLanguage.spanish.displayName(latinAmerica), 'Español');
+    expect(AppLanguage.spanishSpain.displayName(base), 'Español (España)');
+    expect(
+      AppLanguage.latinAmericanSpanish.displayName(spain),
+      'Español (Latinoamérica)',
+    );
+    expect(AppLanguage.esperanto.displayName(spain), 'Esperanto');
+
+    const original =
+        'Settings were saved, but a running terminal could not apply them: error';
+    expect(
+      base.tr(original),
+      'Se guardó la configuración, pero un terminal en ejecución no pudo aplicarla: error',
+    );
+    expect(
+      spain.tr(original),
+      'Los ajustes se guardaron, pero un terminal en ejecución no pudo aplicarlos: error',
+    );
+  });
+
+  testWidgets('Esperanto loads app messages and Material editing labels', (
+    tester,
+  ) async {
+    await tester.runAsync(() => NautermLocalizations.load(const Locale('eo')));
+    String? connect;
+    String? copy;
+    String? cupertinoCopy;
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: AppLanguage.esperanto.locale,
+        supportedLocales: NautermLocalizations.supportedLocales,
+        localizationsDelegates: NautermLocalizations.delegates,
+        home: Builder(
+          builder: (context) {
+            connect = context.tr('common.action.connect');
+            copy = MaterialLocalizations.of(context).copyButtonLabel;
+            cupertinoCopy = CupertinoLocalizations.of(context).copyButtonLabel;
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(connect, 'Konekti');
+    expect(copy, 'Kopii');
+    expect(cupertinoCopy, 'Kopii');
   });
 
   test('English delegate loads namespaced messages used by the UI', () async {
