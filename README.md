@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  English · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-Hant.md">繁體中文</a>
+  English · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-Hant.md">繁體中文</a> · <a href="README.es.md">Español</a> · <a href="README.eo.md">Esperanto</a>
 </p>
 
 Nauterm puts local shells, remote connections, file transfer, port forwarding,
