@@ -1,9 +1,9 @@
 use crate::components::ScrollbarsExt;
 use crate::components::menu::{ContextMenuExt, DropdownMenu, MenuItem};
 use crate::{
-    components::{Button, Field, SelectEvent, Spinner, WorkspaceSwitch},
+    components::{Button, Field, SelectEvent, SelectModel, Spinner, WorkspaceSwitch},
     key_export::{ExportClosed, KeyExport},
-    keygen::{self, KeyType, Parameters},
+    keygen::{self, DEFAULT_ROUNDS, KeyType, Parameters, PrivateKeyCipher, ROUNDS_RANGE},
     layout,
     model::{AppState, CredentialRef},
     native::Core,
@@ -67,6 +67,9 @@ struct Editor {
     username: Entity<InputState>,
     password: Entity<InputState>,
     passphrase: Entity<InputState>,
+    rounds: Entity<InputState>,
+    rounds_select: SelectModel<u32>,
+    had_passphrase: bool,
     private: Entity<TextareaState>,
     public: Entity<TextareaState>,
     certificate: Entity<TextareaState>,
@@ -96,7 +99,13 @@ impl Editor {
     }
     fn fingerprint(&self, cx: &App) -> u64 {
         let mut hash = DefaultHasher::new();
-        for field in [&self.name, &self.username, &self.password, &self.passphrase] {
+        for field in [
+            &self.name,
+            &self.username,
+            &self.password,
+            &self.passphrase,
+            &self.rounds,
+        ] {
             field.read(cx).value().hash(&mut hash);
         }
         for field in [&self.private, &self.public, &self.certificate] {
@@ -107,6 +116,7 @@ impl Editor {
         self.generation.kind.label().hash(&mut hash);
         self.generation.ecdsa_bits.hash(&mut hash);
         self.generation.rsa_bits.hash(&mut hash);
+        self.generation.cipher.hash(&mut hash);
         self.generation.save_passphrase.hash(&mut hash);
         hash.finish()
     }
@@ -753,6 +763,8 @@ impl Keychain {
             )
         });
         let automatic_name = id.is_none() && name.read(cx).value().trim().is_empty();
+        let rounds = input(DEFAULT_ROUNDS.to_string(), false, window, cx);
+        let rounds_select = keygen::rounds_select(&rounds, window, cx);
         let mut editor = Editor {
             baseline: 0,
             related_drafts: HashMap::new(),
@@ -780,6 +792,9 @@ impl Keychain {
                 window,
                 cx,
             ),
+            rounds,
+            rounds_select,
+            had_passphrase: false,
             private,
             public,
             certificate,
@@ -806,10 +821,25 @@ impl Keychain {
             related: None,
             _key_creation: key_creation,
         };
-        editor._draft_changes = [&editor.password, &editor.passphrase]
-            .into_iter()
-            .map(|field| cx.observe(field, |_, _, cx| cx.notify()))
-            .collect();
+        editor._draft_changes = vec![
+            cx.observe(&editor.password, |_, _, cx| cx.notify()),
+            cx.observe(&editor.rounds, |_, _, cx| cx.notify()),
+            cx.subscribe(&editor.passphrase, |this, state, event: &InputEvent, cx| {
+                if matches!(event, InputEvent::Change)
+                    && let Some(editor) = this
+                        .editor
+                        .as_mut()
+                        .filter(|editor| editor.passphrase == state)
+                {
+                    let has_passphrase = !state.read(cx).value().is_empty();
+                    if editor.id.is_none() && has_passphrase != editor.had_passphrase {
+                        editor.generation.save_passphrase = has_passphrase;
+                        editor.had_passphrase = has_passphrase;
+                    }
+                    cx.notify();
+                }
+            }),
+        ];
         if let Some(item) = editor.item() {
             self.selection = BTreeSet::from([item]);
         }
@@ -1017,7 +1047,7 @@ impl Keychain {
         {
             return;
         }
-        let parameters = editor.generation;
+        let mut parameters = editor.generation;
         let name = editor.name.read(cx).value().trim().to_owned();
         if name.is_empty() {
             editor.name_error = Some(crate::localization::text(
@@ -1030,6 +1060,25 @@ impl Keychain {
         }
         editor.name_error = None;
         let passphrase = zeroize::Zeroizing::new(editor.passphrase.read(cx).value().to_string());
+        if passphrase.is_empty() {
+            parameters.save_passphrase = false;
+        } else {
+            let Some(rounds) = editor
+                .rounds
+                .read(cx)
+                .value()
+                .parse::<u32>()
+                .ok()
+                .filter(|rounds| ROUNDS_RANGE.contains(rounds))
+            else {
+                editor.error = Some(
+                    crate::localization::text(cx, "workspace.keys.fido2.roundsRange").to_string(),
+                );
+                cx.notify();
+                return;
+            };
+            parameters.rounds = rounds;
+        }
         let certificate = editor.certificate.read(cx).value().trim().to_owned();
         editor.error = None;
         self.saving = true;
@@ -1087,7 +1136,7 @@ impl Keychain {
             editor.generation.kind = kind;
             if editor.automatic_name {
                 editor.name.update(cx, |field, cx| {
-                    field.set_value(kind.suggested_name(), window, cx)
+                    field.set_value(keygen::suggested_name(kind), window, cx)
                 });
             }
             editor.error = None;
@@ -1487,78 +1536,123 @@ impl Keychain {
             .into_any_element()
     }
 
-    fn generation_controls(&self, editor: &Editor, cx: &mut Context<Self>) -> AnyElement {
+    fn generation_controls(
+        &self,
+        editor: &Editor,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        use crate::components::motion::{self, Transition};
+        use std::time::Instant;
+
         let parameters = editor.generation;
-        let sizes = match parameters.kind {
-            KeyType::Ecdsa => [521, 384, 256],
-            KeyType::Rsa => [4096, 2048, 1024],
-            KeyType::Ed25519 => [0; 3],
-        };
-        let selected_size = if parameters.kind == KeyType::Ecdsa {
-            parameters.ecdsa_bits
-        } else {
-            parameters.rsa_bits
-        };
+        let size_kind =
+            matches!(parameters.kind, KeyType::Ecdsa | KeyType::Rsa).then_some(parameters.kind);
+        let reveal = window.use_keyed_state(
+            ("generate-size-reveal", editor.name.entity_id()),
+            cx,
+            |_, _| (Transition::new(f32::from(size_kind.is_some())), size_kind),
+        );
+        let reduced = cx.reduce_motion();
+        let (amount, moving, visible_size_kind) =
+            reveal.update(cx, |(transition, last_kind), _| {
+                if size_kind.is_some() {
+                    *last_kind = size_kind;
+                }
+                let (amount, moving) = transition.set(
+                    f32::from(size_kind.is_some()),
+                    Instant::now(),
+                    motion::SEGMENTED,
+                    reduced,
+                );
+                (amount, moving, last_kind.filter(|_| amount > 0.))
+            });
+        if moving {
+            window.request_animation_frame();
+        }
+
+        let heading = div().text_size(px(12.)).font_weight(FontWeights::MEDIUM);
+        let size_controls = visible_size_kind.map(|kind| {
+            let (label, selected_size, sizes) = match kind {
+                KeyType::Ecdsa => (
+                    "workspace.keys.field.curveSize",
+                    parameters.ecdsa_bits,
+                    [521, 384, 256],
+                ),
+                _ => (
+                    "workspace.keys.field.size",
+                    parameters.rsa_bits,
+                    [4096, 2048, 1024],
+                ),
+            };
+            const GAP: f32 = 7.;
+            const LABEL_HEIGHT: f32 = 16.;
+            const SELECT_HEIGHT: f32 = 26.;
+            const HEIGHT: f32 = GAP + LABEL_HEIGHT + GAP + SELECT_HEIGHT;
+            div().h(px(HEIGHT * amount)).overflow_hidden().child(
+                div()
+                    .pt(px(GAP))
+                    .h(px(HEIGHT))
+                    .w_full()
+                    .flex_shrink_0()
+                    .flex()
+                    .flex_col()
+                    .gap(px(GAP))
+                    .child(
+                        div()
+                            .text_size(px(12.))
+                            .line_height(px(LABEL_HEIGHT))
+                            .font_weight(FontWeights::MEDIUM)
+                            .child(crate::localization::view(label)),
+                    )
+                    .child(
+                        crate::components::Segmented::new(
+                            "generate-bits",
+                            selected_size,
+                            sizes.map(|bits| (bits, bits.to_string().into())),
+                        )
+                        .height(SELECT_HEIGHT)
+                        .disabled(self.saving || size_kind.is_none())
+                        .on_change(cx.listener(
+                            move |this, bits, _, cx| {
+                                if this.saving {
+                                    return;
+                                }
+                                if let Some(editor) = &mut this.editor {
+                                    if kind == KeyType::Ecdsa {
+                                        editor.generation.ecdsa_bits = *bits;
+                                    } else {
+                                        editor.generation.rsa_bits = *bits;
+                                    }
+                                    editor.error = None;
+                                }
+                                cx.notify();
+                            },
+                        )),
+                    ),
+            )
+        });
+
         div()
             .flex()
             .flex_col()
-            .gap(px(7.))
+            .child(heading.child(crate::localization::text(cx, "workspace.keys.field.type")))
             .child(
-                div()
-                    .text_size(px(12.))
-                    .font_weight(FontWeights::MEDIUM)
-                    .child(crate::localization::text(cx, "workspace.keys.field.type")),
-            )
-            .child(
-                crate::components::Segmented::new(
-                    "generate-type",
-                    parameters.kind,
-                    KeyType::ALL.map(|kind| (kind, kind.label().into())),
-                )
-                .height(26.)
-                .disabled(self.saving)
-                .on_change(
-                    cx.listener(|this, kind, window, cx| this.set_key_type(*kind, window, cx)),
-                ),
-            )
-            .when(parameters.kind != KeyType::Ed25519, |view| {
-                view.child(
-                    div()
-                        .mt(px(1.))
-                        .text_size(px(12.))
-                        .font_weight(FontWeights::MEDIUM)
-                        .child(crate::localization::view(
-                            if parameters.kind == KeyType::Ecdsa {
-                                "workspace.keys.field.curveSize"
-                            } else {
-                                "workspace.keys.field.size"
-                            },
-                        )),
-                )
-                .child(
+                div().mt(px(7.)).flex().flex_col().child(
                     crate::components::Segmented::new(
-                        "generate-bits",
-                        selected_size,
-                        sizes.map(|bits| (bits, bits.to_string().into())),
+                        "generate-type",
+                        parameters.kind,
+                        KeyType::ALL.map(|kind| (kind, keygen::display_label(kind).into())),
                     )
+                    .first_row_len(3)
                     .height(26.)
                     .disabled(self.saving)
-                    .on_change(cx.listener(|this, bits, _, cx| {
-                        if this.saving {
-                            return;
-                        }
-                        if let Some(editor) = &mut this.editor {
-                            if editor.generation.kind == KeyType::Ecdsa {
-                                editor.generation.ecdsa_bits = *bits;
-                            } else {
-                                editor.generation.rsa_bits = *bits;
-                            }
-                            editor.error = None;
-                        }
-                        cx.notify();
-                    })),
-                )
-            })
+                    .on_change(
+                        cx.listener(|this, kind, window, cx| this.set_key_type(*kind, window, cx)),
+                    ),
+                ),
+            )
+            .children(size_controls)
             .into_any_element()
     }
 
@@ -1713,7 +1807,7 @@ impl Keychain {
                 },
             )
             .when(editor.is_generating(), |view| {
-                view.child(self.generation_controls(editor, cx))
+                view.child(self.generation_controls(editor, window, cx))
             });
         let title = match (editor.kind, editor.id.is_some()) {
             (Kind::Generate, _) => "workspace.label.generateKey",
@@ -1743,6 +1837,7 @@ impl Keychain {
         }
         if editor.is_generating() {
             let save_passphrase = "workspace.keys.label.savePassphrase";
+            let has_passphrase = !editor.passphrase.read(cx).value().is_empty();
             sections.push(
                 div()
                     .p(px(16.))
@@ -1756,6 +1851,39 @@ impl Keychain {
                         "workspace.keys.section.security",
                     ))
                     .child(self.field("common.label.passphrase", &editor.passphrase, true))
+                    .when(has_passphrase, |view| {
+                        view.child(
+                            div()
+                                .text_size(px(12.))
+                                .font_weight(FontWeights::MEDIUM)
+                                .child(crate::localization::text(
+                                    cx,
+                                    "workspace.keys.fido2.cipher.label",
+                                )),
+                        )
+                        .child(
+                            crate::components::Segmented::new(
+                                "generate-key-cipher",
+                                editor.generation.cipher,
+                                PrivateKeyCipher::ALL.map(|(cipher, label)| (cipher, label.into())),
+                            )
+                            .height(26.)
+                            .disabled(self.saving)
+                            .on_change(cx.listener(
+                                |this, cipher, _, cx| {
+                                    if let Some(editor) = &mut this.editor {
+                                        editor.generation.cipher = *cipher;
+                                        cx.notify();
+                                    }
+                                },
+                            )),
+                        )
+                        .child(
+                            editor
+                                .rounds_select
+                                .digits_field("workspace.keys.field.rounds", self.saving),
+                        )
+                    })
                     .child(
                         div()
                             .flex()
@@ -1767,12 +1895,14 @@ impl Keychain {
                                 WorkspaceSwitch::new(
                                     "save-generated-key-passphrase",
                                     save_passphrase,
-                                    editor.generation.save_passphrase,
+                                    has_passphrase && editor.generation.save_passphrase,
                                 )
-                                .disabled(self.saving)
+                                .disabled(self.saving || !has_passphrase)
                                 .on_change(cx.listener(
                                     |this, value, _, cx| {
-                                        if let Some(editor) = &mut this.editor {
+                                        if let Some(editor) = &mut this.editor
+                                            && !editor.passphrase.read(cx).value().is_empty()
+                                        {
                                             editor.generation.save_passphrase = *value;
                                             cx.notify();
                                         }

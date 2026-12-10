@@ -1,41 +1,22 @@
 //! Key generation is CPU work, called off the UI and database threads.
 //! Private material and passphrases stay in memory: no subprocess arguments,
 //! temporary key files, OS agent, or reference application storage are involved.
-use crate::vault::KeyRecord;
-use anyhow::{Context, Result, ensure};
-use rand::{
-    SeedableRng,
-    rngs::{StdRng, SysRng},
+use crate::{
+    components::{SelectModel, SelectOption},
+    vault::KeyRecord,
 };
-use ssh_key::{Algorithm, EcdsaCurve, LineEnding, PrivateKey, private::RsaKeypair};
+use anyhow::Result;
+use gpui_kit::{App, Entity, Window, base::input::InputState};
+pub use nauterm_core::ssh::keygen::{DEFAULT_ROUNDS, KeyType, PrivateKeyCipher, ROUNDS_RANGE};
 use zeroize::Zeroizing;
-
-#[derive(Clone, Copy, Default, Debug, PartialEq, Eq)]
-pub enum KeyType {
-    Ed25519,
-    #[default]
-    Ecdsa,
-    Rsa,
-}
-impl KeyType {
-    pub const ALL: [Self; 3] = [Self::Ed25519, Self::Ecdsa, Self::Rsa];
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::Ed25519 => "ED25519",
-            Self::Ecdsa => "ECDSA",
-            Self::Rsa => "RSA",
-        }
-    }
-    pub fn suggested_name(self) -> String {
-        format!("{} key", self.label())
-    }
-}
 
 #[derive(Clone, Copy, Debug)]
 pub struct Parameters {
     pub kind: KeyType,
     pub ecdsa_bits: usize,
     pub rsa_bits: usize,
+    pub cipher: PrivateKeyCipher,
+    pub rounds: u32,
     pub save_passphrase: bool,
 }
 impl Default for Parameters {
@@ -44,9 +25,39 @@ impl Default for Parameters {
             kind: KeyType::Ecdsa,
             ecdsa_bits: 521,
             rsa_bits: 4096,
+            cipher: PrivateKeyCipher::default(),
+            rounds: DEFAULT_ROUNDS,
             save_passphrase: false,
         }
     }
+}
+
+pub fn display_label(kind: KeyType) -> &'static str {
+    match kind {
+        KeyType::Mldsa44Ed25519 => "ML-DSA-44 + ED25519",
+        _ => kind.label(),
+    }
+}
+
+pub fn suggested_name(kind: KeyType) -> String {
+    format!("{} key", display_label(kind))
+}
+
+pub fn rounds_select(
+    input: &Entity<InputState>,
+    window: &mut Window,
+    cx: &mut App,
+) -> SelectModel<u32> {
+    SelectModel::editable(
+        [16, 64, DEFAULT_ROUNDS, 1000]
+            .into_iter()
+            .map(|rounds| SelectOption::new(rounds, rounds.to_string()))
+            .collect(),
+        Some(DEFAULT_ROUNDS),
+        input,
+        window,
+        cx,
+    )
 }
 
 pub fn generate(
@@ -54,50 +65,25 @@ pub fn generate(
     name: String,
     passphrase: Zeroizing<String>,
 ) -> Result<KeyRecord> {
-    let name = name.trim().to_owned();
-    ensure!(!name.is_empty(), "Name is required.");
-    ensure!(
-        !name.contains(['\r', '\n', '\0']),
-        "Name must be a single line."
-    );
-    // Seed once through the fallible OS API so entropy errors become a visible
-    // generation error, rather than an UnwrapErr panic on the background task.
-    let mut rng = StdRng::try_from_rng(&mut SysRng).context("System randomness is unavailable")?;
-    let mut key = match parameters.kind {
-        KeyType::Ed25519 => PrivateKey::random(&mut rng, Algorithm::Ed25519)?,
-        KeyType::Ecdsa => {
-            let curve = match parameters.ecdsa_bits {
-                256 => EcdsaCurve::NistP256,
-                384 => EcdsaCurve::NistP384,
-                521 => EcdsaCurve::NistP521,
-                _ => anyhow::bail!("Unsupported ECDSA curve size."),
-            };
-            PrivateKey::random(&mut rng, Algorithm::Ecdsa { curve })?
-        }
-        KeyType::Rsa => {
-            ensure!(
-                [1024, 2048, 4096].contains(&parameters.rsa_bits),
-                "Unsupported RSA key size."
-            );
-            PrivateKey::new(
-                RsaKeypair::random(&mut rng, parameters.rsa_bits)?.into(),
-                name.clone(),
-            )?
-        }
+    let bits = match parameters.kind {
+        KeyType::Ecdsa => Some(parameters.ecdsa_bits),
+        KeyType::Rsa => Some(parameters.rsa_bits),
+        _ => None,
     };
-    key.set_comment(name.clone());
-    let public = key.public_key().to_openssh()?;
-    if !passphrase.is_empty() {
-        key = key
-            .encrypt(&mut rng, passphrase.as_bytes())
-            .context("Could not encrypt the generated key")?;
-    }
-    let private = key.to_openssh(LineEnding::LF)?;
+    let generated = nauterm_core::ssh::keygen::generate(
+        parameters.kind,
+        bits,
+        &name,
+        &passphrase,
+        parameters.cipher,
+        parameters.rounds,
+    )
+    .map_err(anyhow::Error::msg)?;
     Ok(KeyRecord {
         id: None,
-        name,
-        private_key: Some(private.to_string()),
-        public_key: Some(public),
+        name: name.trim().to_owned(),
+        private_key: Some(generated.private_key),
+        public_key: Some(generated.public_key),
         certificate: None,
         passphrase: (parameters.save_passphrase && !passphrase.is_empty())
             .then(|| passphrase.to_string()),
@@ -107,6 +93,7 @@ pub fn generate(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use russh::keys::ssh_key::{self, Algorithm, EcdsaCurve, Kdf, PrivateKey};
 
     fn assert_pair(record: &KeyRecord, algorithm: Algorithm) {
         let private = PrivateKey::from_openssh(record.private_key.as_deref().unwrap()).unwrap();
@@ -147,6 +134,21 @@ mod tests {
         .unwrap();
         assert_eq!(ed25519.name, "Test key");
         assert_pair(&ed25519, Algorithm::Ed25519);
+    }
+
+    #[test]
+    fn generates_mldsa44_ed25519_in_process() {
+        let kind = KeyType::Mldsa44Ed25519;
+        let record = generate(
+            Parameters {
+                kind,
+                ..Parameters::default()
+            },
+            kind.suggested_name(),
+            Zeroizing::new(String::new()),
+        )
+        .unwrap();
+        assert_pair(&record, Algorithm::MlDsa44Ed25519);
     }
 
     #[test]
@@ -200,6 +202,7 @@ mod tests {
             let encrypted =
                 PrivateKey::from_openssh(record.private_key.as_deref().unwrap()).unwrap();
             assert!(encrypted.is_encrypted());
+            assert!(matches!(encrypted.kdf(), Kdf::Bcrypt { rounds: 100, .. }));
             assert!(encrypted.decrypt("wrong-passphrase").is_err());
             let decrypted = encrypted.decrypt(passphrase).unwrap();
             assert_eq!(

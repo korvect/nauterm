@@ -200,6 +200,8 @@ String _keyTypeLabelFromWireName(String type) {
     'sk-ecdsa-sha2-nistp256' ||
     'sk-ecdsa-sha2-nistp256@openssh.com' => 'FIDO2 ECDSA 256',
     'ssh-dss' => 'DSA',
+    'ssh-mldsa44-ed25519' => 'ML-DSA-44 + ED25519',
+    'ssh-mldsa87-p384' => 'ML-DSA-87 + P-384',
     _ when type.contains('mldsa44') || type.contains('ml-dsa44') => 'ML-DSA 44',
     _ when type.contains('mldsa65') || type.contains('ml-dsa65') => 'ML-DSA 65',
     _ when type.contains('mldsa87') || type.contains('ml-dsa87') => 'ML-DSA 87',

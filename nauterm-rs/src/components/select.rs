@@ -204,6 +204,7 @@ pub struct SelectEdited;
 #[derive(Clone, Default, PartialEq)]
 struct Presentation {
     label: SharedString,
+    error: Option<SharedString>,
     terminal_palette: Option<Palette>,
     terminal_form: bool,
     digits_only: bool,
@@ -1315,7 +1316,7 @@ impl<V: Clone + PartialEq + 'static> SelectState<V> {
             .when(!self.is_editable(), |v| v.caret_color(rgba(0)))
             .focused(self.open)
             .disabled(self.presentation.disabled)
-            .invalid(missing)
+            .invalid(missing || self.presentation.error.is_some())
             .when_some(notch, |input, notch| input.label_notch(notch))
             .when_some(
                 selected.and_then(SelectOption::leading),
@@ -1560,7 +1561,11 @@ impl<V: Clone + PartialEq + 'static> Render for SelectState<V> {
                 field.with_size(Size::Size(px(30.)))
             })
             .disabled(self.presentation.disabled)
-            .error(missing.then(|| "The selected item is no longer available.".into()))
+            .error(
+                self.presentation.error.clone().or_else(|| {
+                    missing.then(|| "The selected item is no longer available.".into())
+                }),
+            )
             .into_any_element()
         } else {
             root.into_any_element()
@@ -1648,10 +1653,19 @@ impl<V: Clone + PartialEq + 'static> SelectModel<V> {
     }
     /// Editable numeric choices retain the same input filtering as a port field.
     pub fn digits_field(&self, label: &'static str, disabled: bool) -> AnyElement {
+        self.digits_field_with_error(label, disabled, None)
+    }
+    pub fn digits_field_with_error(
+        &self,
+        label: &'static str,
+        disabled: bool,
+        error: Option<SharedString>,
+    ) -> AnyElement {
         SelectView {
             state: self.state.clone(),
             presentation: Presentation {
                 label: label.into(),
+                error,
                 disabled,
                 cleanable: true,
                 digits_only: true,

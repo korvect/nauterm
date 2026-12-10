@@ -20,7 +20,7 @@ use encoding_rs::{Decoder, Encoding, UTF_8};
 use russh::client::{self, AuthResult};
 use russh::keys::agent::client::{AgentClient, AgentStream};
 use russh::keys::known_hosts;
-use russh::keys::{decode_secret_key, Error as KeyError, HashAlg};
+use russh::keys::{Error as KeyError, HashAlg};
 use russh::ChannelMsg;
 use serde::Deserialize;
 use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
@@ -30,6 +30,9 @@ mod auth;
 mod auth_interactive;
 #[cfg(test)]
 mod compatibility_tests;
+pub mod keygen;
+#[cfg(test)]
+mod pqc_tests;
 mod probe;
 mod proxy;
 mod sftp;
@@ -1296,6 +1299,13 @@ pub(crate) fn ssh_client_config_with_keepalive(
     if compatibility_mode {
         apply_ssh_compatibility_crypto(&mut config);
     }
+    // russh's ML-DSA feature enables both hybrids. Advertise the OpenSSH
+    // release-compatible variant while P-384 is available in development.
+    config
+        .preferred
+        .key
+        .to_mut()
+        .retain(|algorithm| *algorithm != russh::keys::Algorithm::MlDsa87P384);
     config
 }
 

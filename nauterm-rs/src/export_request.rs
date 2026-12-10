@@ -1,4 +1,5 @@
 use anyhow::{Result, ensure};
+use russh::keys::ssh_key;
 use serde::Serialize;
 
 pub const DEFAULT_SCRIPT: &str = r#"if test ! -e "$1"; then

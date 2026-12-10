@@ -12,6 +12,7 @@ mod sftp;
 mod shell_integration;
 mod snapshot;
 mod ssh_fs;
+mod ssh_key;
 mod terminal;
 
 pub use capture::*;
@@ -25,4 +26,5 @@ pub use sftp::*;
 pub use shell_integration::*;
 pub use snapshot::{FfiTerminalCell, FfiTerminalSnapshot};
 pub use ssh_fs::*;
+pub use ssh_key::*;
 pub use terminal::*;

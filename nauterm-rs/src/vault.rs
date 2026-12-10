@@ -49,12 +49,14 @@ pub(crate) fn derive_public_key(key: &mut KeyRecord) {
         .is_none_or(|value| value.trim().is_empty())
     {
         let text = key.private_key.as_deref().unwrap_or_default();
-        let decoded = russh::keys::ssh_key::PrivateKey::from_openssh(text)
+        use nauterm_core::ssh::keygen::{decode_private_key, public_key_from_openssh};
+        key.public_key = public_key_from_openssh(text)
+            .or_else(|_| {
+                decode_private_key(text, key.passphrase.as_deref())
+                    .map(russh::keys::ssh_key::PublicKey::from)
+            })
             .ok()
-            .or_else(|| russh::keys::decode_secret_key(text, key.passphrase.as_deref()).ok());
-        if let Some(private) = decoded {
-            key.public_key = private.public_key().to_openssh().ok();
-        }
+            .and_then(|public| public.to_openssh().ok());
     }
 }
 impl Drop for KeyRecord {
@@ -507,7 +509,11 @@ fn key_algorithm(public_key: Option<&str>, certificate: Option<&str>) -> String 
         .split_whitespace()
         .next()
         .unwrap_or_default();
-    let algorithm = if kind.contains("ed25519") {
+    let algorithm = if kind.starts_with("ssh-mldsa44-ed25519") {
+        "ML-DSA-44 + ED25519"
+    } else if kind.starts_with("ssh-mldsa87-p384") {
+        "ML-DSA-87 + P-384"
+    } else if kind.contains("ed25519") {
         "ED25519"
     } else if kind.contains("ecdsa") {
         "ECDSA"

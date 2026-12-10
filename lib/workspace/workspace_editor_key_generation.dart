@@ -13,6 +13,8 @@ Widget buildKeyEditorForTesting({
     required String type,
     required String comment,
     required String passphrase,
+    required String cipher,
+    required int rounds,
     int? bits,
   }) async {
     if (generateKey == null) {
@@ -20,6 +22,8 @@ Widget buildKeyEditorForTesting({
         type: type,
         comment: comment,
         passphrase: passphrase,
+        cipher: cipher,
+        rounds: rounds,
         bits: bits,
       );
     }
@@ -78,10 +82,7 @@ class _GenerateKeyEditorContentState extends State<_GenerateKeyEditorContent>
     'keyType': _draftValue(() => _keyType, (value) => _keyType = value),
     'ecdsaBits': _draftValue(() => _ecdsaBits, (value) => _ecdsaBits = value),
     'rsaBits': _draftValue(() => _rsaBits, (value) => _rsaBits = value),
-    'savePassphrase': _draftValue(
-      () => _savePassphrase,
-      (value) => _savePassphrase = value,
-    ),
+    ..._protection.draftFields,
     'nameIsAutomatic': _draftViewValue(
       () => _nameIsAutomatic,
       (value) => _nameIsAutomatic = value,
@@ -94,7 +95,7 @@ class _GenerateKeyEditorContentState extends State<_GenerateKeyEditorContent>
   int _ecdsaBits = 521;
   int _rsaBits = 4096;
   bool _passphraseVisible = false;
-  bool _savePassphrase = false;
+  final _protection = _GeneratedKeyProtection();
   bool _generating = false;
   String? _error;
   late bool _nameIsAutomatic;
@@ -114,7 +115,8 @@ class _GenerateKeyEditorContentState extends State<_GenerateKeyEditorContent>
     _nameController = TextEditingController();
     _nameIsAutomatic = true;
     _nameController.addListener(_handleNameChanged);
-    _passphraseController = TextEditingController();
+    _passphraseController = TextEditingController()
+      ..addListener(_handlePassphraseChanged);
     _refreshAutomaticName();
   }
 
@@ -123,7 +125,15 @@ class _GenerateKeyEditorContentState extends State<_GenerateKeyEditorContent>
     _nameController.removeListener(_handleNameChanged);
     _nameController.dispose();
     _passphraseController.dispose();
+    _protection.dispose();
     super.dispose();
+  }
+
+  void _handlePassphraseChanged() {
+    if (!restoringEditorDraft &&
+        _protection.updatePassphrase(_passphraseController.text)) {
+      setState(() {});
+    }
   }
 
   void _handleNameChanged() {
@@ -156,20 +166,29 @@ class _GenerateKeyEditorContentState extends State<_GenerateKeyEditorContent>
       return;
     }
 
+    final passphrase = _passphraseController.text;
+    final rounds = _protection.roundsFor(passphrase);
+    if (rounds == null) {
+      setState(() => _error = tr('workspace.keys.fido2.roundsRange'));
+      return;
+    }
+
     setState(() {
       _generating = true;
       _error = null;
     });
 
     try {
-      final passphrase = _passphraseController.text;
-      final savedPassphrase = _savePassphrase && passphrase.isNotEmpty
+      final savedPassphrase =
+          _protection.savePassphrase && passphrase.isNotEmpty
           ? passphrase
           : null;
       final generated = await widget.generateKey(
         type: _keyType,
         comment: name,
         passphrase: passphrase,
+        cipher: _protection.cipher,
+        rounds: rounds,
         bits: _selectedKeySize,
       );
       if (!mounted) return;
@@ -218,54 +237,23 @@ class _GenerateKeyEditorContentState extends State<_GenerateKeyEditorContent>
               autofocus: true,
             ),
             SizedBox(height: _workspaceFormFieldGap),
-            _GenerateKeyFieldLabel(
-              tr('workspace.keys.field.type', fallback: 'Key type'),
-            ),
-            SizedBox(height: 8),
-            _WorkspaceSegmentedControl<String>(
-              value: _keyType,
-              // OpenSSH-current only defines the composite
-              // mldsa44-ed25519 key, which the current russh backend cannot
-              // decode or authenticate with yet.
-              values: const ['ed25519', 'ecdsa', 'rsa'],
-              labels: const {
-                'ed25519': 'ED25519',
-                'ecdsa': 'ECDSA',
-                'rsa': 'RSA',
-              },
-              onChanged: (value) {
+            _GeneratedKeyTypeFields(
+              type: _keyType,
+              size: _selectedKeySize,
+              onTypeChanged: (value) {
                 setState(() => _keyType = value);
                 _refreshAutomaticName();
               },
+              onSizeChanged: (value) {
+                setState(() {
+                  if (_keyType == 'ecdsa') {
+                    _ecdsaBits = value;
+                  } else {
+                    _rsaBits = value;
+                  }
+                });
+              },
             ),
-            if (_keyType == 'ecdsa') ...[
-              SizedBox(height: _workspaceFormFieldGap),
-              _GenerateKeyFieldLabel(
-                tr(
-                  'workspace.keys.field.curveSize',
-                  fallback: 'Elliptic curve size (bits)',
-                ),
-              ),
-              SizedBox(height: 8),
-              _WorkspaceSegmentedControl<int>(
-                value: _ecdsaBits,
-                values: const [521, 384, 256],
-                labels: const {521: '521', 384: '384', 256: '256'},
-                onChanged: (value) => setState(() => _ecdsaBits = value),
-              ),
-            ] else if (_keyType == 'rsa') ...[
-              SizedBox(height: _workspaceFormFieldGap),
-              _GenerateKeyFieldLabel(
-                tr('workspace.keys.field.size', fallback: 'Key size (bits)'),
-              ),
-              SizedBox(height: 8),
-              _WorkspaceSegmentedControl<int>(
-                value: _rsaBits,
-                values: const [4096, 2048, 1024],
-                labels: const {4096: '4096', 2048: '2048', 1024: '1024'},
-                onChanged: (value) => setState(() => _rsaBits = value),
-              ),
-            ],
           ],
         ),
         SizedBox(height: 14),
@@ -297,15 +285,7 @@ class _GenerateKeyEditorContentState extends State<_GenerateKeyEditorContent>
                 minWidth: 28,
               ),
             ),
-            SizedBox(height: _workspaceFormFieldGap),
-            _WorkspaceToggleRow(
-              label: tr(
-                'workspace.keys.label.savePassphrase',
-                fallback: 'Save passphrase',
-              ),
-              value: _savePassphrase,
-              onChanged: (value) => setState(() => _savePassphrase = value),
-            ),
+            ..._buildGeneratedKeyProtectionFields(_protection, setState),
           ],
         ),
       ],
@@ -334,87 +314,129 @@ class _GenerateKeyFieldLabel extends StatelessWidget {
 
 class _WorkspaceSegmentedControl<T> extends StatelessWidget {
   const _WorkspaceSegmentedControl({
+    super.key,
     required this.value,
     required this.values,
     required this.labels,
     required this.onChanged,
+    this.secondRow = const [],
     this.fontWeight = NautermFontWeights.medium,
   }) : assert(values.length > 0);
 
+  static const double _rowHeight = 26;
+
   final T value;
   final List<T> values;
+  final List<T> secondRow;
   final Map<T, String> labels;
   final ValueChanged<T> onChanged;
   final FontWeight fontWeight;
 
   @override
   Widget build(BuildContext context) {
-    final selectedIndex = values.indexOf(value).clamp(0, values.length - 1);
-    final selectedAlignment = values.length == 1
-        ? Alignment.center
-        : Alignment(-1 + (selectedIndex / (values.length - 1)) * 2, 0);
+    final rows = [values, if (secondRow.isNotEmpty) secondRow];
+    final activeRow = secondRow.contains(value) ? 1 : 0;
+    final activeValues = rows[activeRow];
+    final activeIndex = activeValues
+        .indexOf(value)
+        .clamp(0, activeValues.length - 1);
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 180);
     return Container(
-      height: 26,
+      height: _rowHeight * rows.length,
       decoration: BoxDecoration(
         color: _sidebarHover,
         border: Border.all(color: _sidebarDivider),
         borderRadius: BorderRadius.circular(7),
       ),
       clipBehavior: Clip.antiAlias,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Row(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final cellWidth = constraints.maxWidth / activeValues.length;
+          final rowHeight = constraints.maxHeight / rows.length;
+          return Stack(
+            fit: StackFit.expand,
             children: [
-              for (var index = 0; index < values.length; index++)
-                Expanded(
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: index == values.length - 1
-                        ? null
-                        : Container(
-                            width: 1,
-                            height: 14,
-                            color: _sidebarDivider,
-                          ),
-                  ),
+              Column(
+                children: [
+                  for (final row in rows)
+                    Expanded(
+                      child: Row(
+                        children: [
+                          for (var index = 0; index < row.length; index++)
+                            Expanded(
+                              child: Align(
+                                alignment: Alignment.centerRight,
+                                child: index == row.length - 1
+                                    ? null
+                                    : Container(
+                                        width: 1,
+                                        height: 14,
+                                        color: _sidebarDivider,
+                                      ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+              if (rows.length > 1)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: rowHeight,
+                  child: Container(height: 1, color: _sidebarDivider),
                 ),
-            ],
-          ),
-          AnimatedAlign(
-            alignment: selectedAlignment,
-            duration: const Duration(milliseconds: 180),
-            curve: Curves.easeOutCubic,
-            child: FractionallySizedBox(
-              widthFactor: 1 / values.length,
-              heightFactor: 1,
-              child: Padding(
-                padding: const EdgeInsets.all(1),
-                child: DecoratedBox(
-                  key: const ValueKey('generate-key-segment-indicator'),
-                  decoration: BoxDecoration(
-                    color: _blue,
-                    borderRadius: BorderRadius.circular(6),
+              AnimatedPositioned(
+                left: activeIndex * cellWidth,
+                top: activeRow * rowHeight,
+                width: cellWidth,
+                height: rowHeight,
+                duration: duration,
+                curve: Curves.easeOutCubic,
+                child: Padding(
+                  padding: const EdgeInsets.all(1),
+                  child: DecoratedBox(
+                    key: const ValueKey('generate-key-segment-indicator'),
+                    decoration: BoxDecoration(
+                      color: _blue,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
                   ),
                 ),
               ),
-            ),
-          ),
-          Row(
-            children: [
-              for (final item in values)
-                Expanded(
-                  child: _WorkspaceSegment<T>(
-                    value: item,
-                    label: labels[item] ?? '$item',
-                    selected: item == value,
-                    onChanged: onChanged,
-                    fontWeight: fontWeight,
-                  ),
-                ),
+              Column(
+                children: [
+                  for (final row in rows)
+                    Expanded(
+                      child: Row(
+                        children: [
+                          for (final item in row)
+                            Expanded(
+                              // Keep hover and ink inside the divider lines,
+                              // with the same inset as the animated indicator.
+                              child: Padding(
+                                padding: const EdgeInsets.all(1),
+                                child: _WorkspaceSegment<T>(
+                                  key: ValueKey(item),
+                                  value: item,
+                                  label: labels[item] ?? '$item',
+                                  selected: item == value,
+                                  onChanged: onChanged,
+                                  fontWeight: fontWeight,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
             ],
-          ),
-        ],
+          );
+        },
       ),
     );
   }
@@ -422,6 +444,7 @@ class _WorkspaceSegmentedControl<T> extends StatelessWidget {
 
 class _WorkspaceSegment<T> extends StatefulWidget {
   const _WorkspaceSegment({
+    super.key,
     required this.value,
     required this.label,
     required this.selected,
@@ -477,6 +500,8 @@ class _WorkspaceSegmentState<T> extends State<_WorkspaceSegment<T>> {
         }),
         child: Material(
           color: _background,
+          borderRadius: BorderRadius.circular(6),
+          clipBehavior: Clip.antiAlias,
           animationDuration: const Duration(milliseconds: 90),
           child: InkWell(
             hoverColor: Colors.transparent,
@@ -569,10 +594,7 @@ class _KeyEditorContentState extends State<_KeyEditorContent>
     'public': _WorkspaceDraftField.text(_publicController),
     'certificate': _WorkspaceDraftField.text(_certificateController),
     'passphrase': _WorkspaceDraftField.text(_passphraseController),
-    'savePassphrase': _draftValue(
-      () => _savePassphrase,
-      (value) => _savePassphrase = value,
-    ),
+    ..._protection.draftFields,
     'creationMethod': _draftViewValue(
       () => _creationMethod,
       (value) => _creationMethod = value,
@@ -602,7 +624,7 @@ class _KeyEditorContentState extends State<_KeyEditorContent>
   bool _pickerLaunchPending = false;
   bool _dropHovered = false;
   bool _passphraseVisible = false;
-  bool _savePassphrase = false;
+  final _protection = _GeneratedKeyProtection();
   _CredentialCreationMethod _creationMethod = _CredentialCreationMethod.paste;
   String _generatedKeyType = 'ecdsa';
   int _ecdsaBits = 521;
@@ -627,7 +649,7 @@ class _KeyEditorContentState extends State<_KeyEditorContent>
     );
     _passphraseController = TextEditingController(
       text: initial?.passphrase ?? '',
-    );
+    )..addListener(_handlePassphraseChanged);
     _nameIsAutomatic = _nameController.text.trim().isEmpty;
     _nameController.addListener(_handleNameChanged);
     _privateController.addListener(_handlePrivateKeyChanged);
@@ -660,7 +682,15 @@ class _KeyEditorContentState extends State<_KeyEditorContent>
     _publicController.dispose();
     _certificateController.dispose();
     _passphraseController.dispose();
+    _protection.dispose();
     super.dispose();
+  }
+
+  void _handlePassphraseChanged() {
+    if (!restoringEditorDraft &&
+        _protection.updatePassphrase(_passphraseController.text)) {
+      setState(() {});
+    }
   }
 
   void _handleNameChanged() {
@@ -897,19 +927,28 @@ class _KeyEditorContentState extends State<_KeyEditorContent>
       return;
     }
 
+    final passphrase = _passphraseController.text;
+    final rounds = _protection.roundsFor(passphrase);
+    if (rounds == null) {
+      setState(() => _error = tr('workspace.keys.fido2.roundsRange'));
+      return;
+    }
+
     setState(() {
       _generating = true;
       _error = null;
     });
     try {
-      final passphrase = _passphraseController.text;
-      final savedPassphrase = _savePassphrase && passphrase.isNotEmpty
+      final savedPassphrase =
+          _protection.savePassphrase && passphrase.isNotEmpty
           ? passphrase
           : null;
       final generated = await widget.generateKey(
         type: _generatedKeyType,
         comment: name,
         passphrase: passphrase,
+        cipher: _protection.cipher,
+        rounds: rounds,
         bits: _selectedGeneratedKeySize,
       );
       if (!mounted) return;
@@ -1186,51 +1225,23 @@ class _KeyEditorContentState extends State<_KeyEditorContent>
             children: [
               _buildCredentialNameInput(),
               SizedBox(height: _workspaceFormFieldGap),
-              _GenerateKeyFieldLabel(
-                tr('workspace.keys.field.type', fallback: 'Key type'),
-              ),
-              SizedBox(height: 8),
-              _WorkspaceSegmentedControl<String>(
-                value: _generatedKeyType,
-                values: const ['ed25519', 'ecdsa', 'rsa'],
-                labels: const {
-                  'ed25519': 'ED25519',
-                  'ecdsa': 'ECDSA',
-                  'rsa': 'RSA',
-                },
-                onChanged: (value) {
+              _GeneratedKeyTypeFields(
+                type: _generatedKeyType,
+                size: _selectedGeneratedKeySize,
+                onTypeChanged: (value) {
                   setState(() => _generatedKeyType = value);
                   _refreshAutomaticName();
                 },
+                onSizeChanged: (value) {
+                  setState(() {
+                    if (_generatedKeyType == 'ecdsa') {
+                      _ecdsaBits = value;
+                    } else {
+                      _rsaBits = value;
+                    }
+                  });
+                },
               ),
-              if (_generatedKeyType == 'ecdsa') ...[
-                SizedBox(height: _workspaceFormFieldGap),
-                _GenerateKeyFieldLabel(
-                  tr(
-                    'workspace.keys.field.curveSize',
-                    fallback: 'Elliptic curve size (bits)',
-                  ),
-                ),
-                SizedBox(height: 8),
-                _WorkspaceSegmentedControl<int>(
-                  value: _ecdsaBits,
-                  values: const [521, 384, 256],
-                  labels: const {521: '521', 384: '384', 256: '256'},
-                  onChanged: (value) => setState(() => _ecdsaBits = value),
-                ),
-              ] else if (_generatedKeyType == 'rsa') ...[
-                SizedBox(height: _workspaceFormFieldGap),
-                _GenerateKeyFieldLabel(
-                  tr('workspace.keys.field.size', fallback: 'Key size (bits)'),
-                ),
-                SizedBox(height: 8),
-                _WorkspaceSegmentedControl<int>(
-                  value: _rsaBits,
-                  values: const [4096, 2048, 1024],
-                  labels: const {4096: '4096', 2048: '2048', 1024: '1024'},
-                  onChanged: (value) => setState(() => _rsaBits = value),
-                ),
-              ],
             ],
           ),
         ],
@@ -1240,17 +1251,7 @@ class _KeyEditorContentState extends State<_KeyEditorContent>
             title: tr('workspace.keys.section.security', fallback: 'Security'),
             children: [
               _buildPassphraseInput(),
-              if (_isGenerating) ...[
-                SizedBox(height: _workspaceFormFieldGap),
-                _WorkspaceToggleRow(
-                  label: tr(
-                    'workspace.keys.label.savePassphrase',
-                    fallback: 'Save passphrase',
-                  ),
-                  value: _savePassphrase,
-                  onChanged: (value) => setState(() => _savePassphrase = value),
-                ),
-              ],
+              ..._buildGeneratedKeyProtectionFields(_protection, setState),
             ],
           ),
         ],
@@ -1548,11 +1549,79 @@ bool _looksLikeSshPrivateKey(String value) {
       firstLine.startsWith('PuTTY-User-Key-File-');
 }
 
+class _GeneratedKeyTypeFields extends StatelessWidget {
+  const _GeneratedKeyTypeFields({
+    required this.type,
+    required this.size,
+    required this.onTypeChanged,
+    required this.onSizeChanged,
+  });
+
+  final String type;
+  final int? size;
+  final ValueChanged<String> onTypeChanged;
+  final ValueChanged<int> onSizeChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final selectedSize = size;
+    final (sizeLabel, sizes) = switch (type) {
+      'ecdsa' => ('workspace.keys.field.curveSize', const [521, 384, 256]),
+      'rsa' => ('workspace.keys.field.size', const [4096, 2048, 1024]),
+      _ => (null, const <int>[]),
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _GenerateKeyFieldLabel(tr('workspace.keys.field.type')),
+        const SizedBox(height: 8),
+        _WorkspaceSegmentedControl<String>(
+          key: const ValueKey('generate-key-type-segments'),
+          value: type,
+          values: const ['ed25519', 'ecdsa', 'rsa'],
+          secondRow: const ['mldsa44-ed25519'],
+          labels: const {
+            'ed25519': 'ED25519',
+            'ecdsa': 'ECDSA',
+            'rsa': 'RSA',
+            'mldsa44-ed25519': 'ML-DSA-44 + ED25519',
+          },
+          onChanged: onTypeChanged,
+        ),
+        AnimatedSize(
+          alignment: Alignment.topCenter,
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          child: sizeLabel == null || selectedSize == null
+              ? const SizedBox.shrink()
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: _workspaceFormFieldGap),
+                    _GenerateKeyFieldLabel(tr(sizeLabel)),
+                    const SizedBox(height: 8),
+                    _WorkspaceSegmentedControl<int>(
+                      value: selectedSize,
+                      values: sizes,
+                      labels: {for (final size in sizes) size: '$size'},
+                      onChanged: onSizeChanged,
+                    ),
+                  ],
+                ),
+        ),
+      ],
+    );
+  }
+}
+
 String _generatedKeyTypeLabel(String type) {
   return switch (type) {
     'ed25519' => 'ED25519',
     'ecdsa' => 'ECDSA',
     'rsa' => 'RSA',
+    'mldsa44-ed25519' => 'ML-DSA-44 + ED25519',
     _ => 'SSH',
   };
 }
@@ -1570,6 +1639,8 @@ String _sshCredentialDisplayType({
   final type = switch (true) {
     _ when material.contains('sk-ssh-ed25519') => 'FIDO2 ED25519',
     _ when material.contains('sk-ecdsa') => 'FIDO2 ECDSA',
+    _ when material.contains('ssh-mldsa44-ed25519') => 'ML-DSA-44 + ED25519',
+    _ when material.contains('ssh-mldsa87-p384') => 'ML-DSA-87 + P-384',
     _ when material.contains('ed25519') => 'ED25519',
     _ when material.contains('ecdsa') || material.contains('begin ec ') =>
       'ECDSA',
@@ -1596,6 +1667,8 @@ typedef _SshKeyGenerator = Future<_GeneratedSshKeyPair> Function({
   required String type,
   required String comment,
   required String passphrase,
+  required String cipher,
+  required int rounds,
   int? bits,
 });
 
@@ -1613,50 +1686,120 @@ Future<_GeneratedSshKeyPair> _generateSshKeyPair({
   required String type,
   required String comment,
   required String passphrase,
+  required String cipher,
+  required int rounds,
   int? bits,
 }) async {
-  final tempDir = await io.Directory.systemTemp.createTemp('nauterm-key-');
-  final keyPath = '${tempDir.path}${io.Platform.pathSeparator}id_$type';
-
-  try {
-    final args = <String>[
-      '-q',
-      '-t',
-      type,
-      if (bits != null) ...['-b', '$bits'],
-      '-N',
-      passphrase,
-      '-C',
-      comment,
-      '-f',
-      keyPath,
-    ];
-    final result = await io.Process.run('ssh-keygen', args);
-    if (result.exitCode != 0) {
-      final stderr = result.stderr.toString().trim();
-      final stdout = result.stdout.toString().trim();
-      final message = [
-        stderr,
-        stdout,
-      ].where((part) => part.isNotEmpty).join('\n').trim();
-      throw Exception(
-        message.isEmpty ? 'ssh-keygen failed for key type "$type".' : message,
-      );
-    }
-
-    final privateKey = await io.File(keyPath).readAsString();
-    final publicKey = await io.File('$keyPath.pub').readAsString();
-    return _GeneratedSshKeyPair(
-      privateKey: privateKey.trimRight(),
-      publicKey: publicKey.trimRight(),
-    );
-  } on io.ProcessException catch (error) {
-    throw Exception('ssh-keygen is not available: ${error.message}');
-  } finally {
-    try {
-      await tempDir.delete(recursive: true);
-    } on Object {
-      // Best effort cleanup for temporary key files.
-    }
-  }
+  final key = await generateNativeSshKey(
+    kind: type,
+    name: comment,
+    passphrase: passphrase,
+    cipher: cipher,
+    rounds: rounds,
+    bits: bits,
+  );
+  return _GeneratedSshKeyPair(
+    privateKey: key.privateKey.trimRight(),
+    publicKey: key.publicKey,
+  );
 }
+
+const _defaultKeyRounds = 100;
+const _keyRoundPresets = [16, 64, _defaultKeyRounds, 1000];
+
+int? _parseKeyRounds(String text, String passphrase) {
+  if (passphrase.isEmpty) return _defaultKeyRounds;
+  final value = int.tryParse(text);
+  return value != null && value >= 16 && value <= 2000 ? value : null;
+}
+
+class _KeyRoundsField extends StatelessWidget {
+  const _KeyRoundsField({required this.controller});
+
+  final TextEditingController controller;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: controller,
+    builder: (context, value, _) => _WorkspaceSelect<int>(
+      label: context.tr('workspace.keys.field.rounds'),
+      value: int.tryParse(value.text) ?? 0,
+      editable: true,
+      digitsOnly: true,
+      inputController: controller,
+      items: [
+        for (final rounds in _keyRoundPresets)
+          DropdownMenuItem(value: rounds, child: Text('$rounds')),
+      ],
+      onChanged: (rounds) {
+        if (rounds != null) controller.text = '$rounds';
+      },
+    ),
+  );
+}
+
+class _GeneratedKeyProtection {
+  final rounds = TextEditingController(text: '$_defaultKeyRounds');
+  String cipher = 'aes256-ctr';
+  bool savePassphrase = false;
+  bool hasPassphrase = false;
+
+  Map<String, _WorkspaceDraftField> get draftFields => {
+    'rounds': _WorkspaceDraftField.text(rounds),
+    'cipher': _draftValue(() => cipher, (value) => cipher = value),
+    'savePassphrase': _draftValue(
+      () => savePassphrase,
+      (value) => savePassphrase = value,
+    ),
+    'hasPassphrase': _draftViewValue(
+      () => hasPassphrase,
+      (value) => hasPassphrase = value,
+    ),
+  };
+
+  bool updatePassphrase(String value) {
+    if (value.isNotEmpty == hasPassphrase) return false;
+    hasPassphrase = value.isNotEmpty;
+    savePassphrase = hasPassphrase;
+    return true;
+  }
+
+  int? roundsFor(String passphrase) => _parseKeyRounds(rounds.text, passphrase);
+
+  void dispose() => rounds.dispose();
+}
+
+List<Widget> _buildGeneratedKeyProtectionFields(
+  _GeneratedKeyProtection protection,
+  void Function(VoidCallback) setState,
+) => [
+  if (protection.hasPassphrase) ...[
+    const SizedBox(height: _workspaceFormFieldGap),
+    _GenerateKeyFieldLabel(tr('workspace.keys.fido2.cipher.label')),
+    const SizedBox(height: 8),
+    _WorkspaceSegmentedControl<String>(
+      value: protection.cipher,
+      values: const ['aes256-ctr', 'aes128-ctr', '3des-cbc', 'des-cbc'],
+      labels: const {
+        'aes256-ctr': 'AES-256',
+        'aes128-ctr': 'AES-128',
+        '3des-cbc': '3DES',
+        'des-cbc': 'DES',
+      },
+      onChanged: (value) => setState(() => protection.cipher = value),
+    ),
+    const SizedBox(height: _workspaceFormFieldGap),
+    _KeyRoundsField(controller: protection.rounds),
+  ],
+  const SizedBox(height: _workspaceFormFieldGap),
+  _WorkspaceToggleRow(
+    label: tr(
+      'workspace.keys.label.savePassphrase',
+      fallback: 'Save passphrase',
+    ),
+    value: protection.hasPassphrase && protection.savePassphrase,
+    onChanged: protection.hasPassphrase
+        ? (value) => setState(() => protection.savePassphrase = value)
+        : null,
+  ),
+];

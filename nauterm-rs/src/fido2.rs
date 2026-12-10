@@ -9,6 +9,7 @@ use zeroize::Zeroizing;
 pub mod editor;
 
 pub use nauterm_core::fido2::Fido2Device as Device;
+use nauterm_core::ssh::keygen::{ROUNDS_RANGE, ROUNDS_RANGE_ERROR};
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 pub enum KeyType {
@@ -45,7 +46,7 @@ impl ValidationError {
             Self::Device => "Select a FIDO2 device.",
             Self::Label => "Label is required.",
             Self::Pin => "Enter the security key PIN.",
-            Self::Rounds => "Rounds must be between 1 and 1000000.",
+            Self::Rounds => ROUNDS_RANGE_ERROR,
             Self::Cipher => "Unsupported private key cipher.",
         }
     }
@@ -80,7 +81,7 @@ impl Generate {
         if self.require_pin && self.pin.is_empty() {
             return Err(ValidationError::Pin);
         }
-        if !self.passphrase.is_empty() && !(1..=1_000_000).contains(&self.rounds) {
+        if !self.passphrase.is_empty() && !ROUNDS_RANGE.contains(&self.rounds) {
             return Err(ValidationError::Rounds);
         }
         if !matches!(self.cipher, "aes256-ctr" | "aes128-ctr") {
@@ -209,8 +210,14 @@ mod tests {
         request.pin.clear();
         assert_eq!(request.validate(), Err(ValidationError::Pin));
         request.require_pin = false;
-        request.rounds = 0;
-        assert_eq!(request.validate(), Err(ValidationError::Rounds));
+        for rounds in [0, 15, 2001] {
+            request.rounds = rounds;
+            assert_eq!(request.validate(), Err(ValidationError::Rounds));
+        }
+        for rounds in [16, 2000] {
+            request.rounds = rounds;
+            assert_eq!(request.validate(), Ok(()));
+        }
         request.passphrase.clear();
         request.pin.push_str("ignored-unless-required");
         request.key_type = KeyType::Ed25519;

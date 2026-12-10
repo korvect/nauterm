@@ -304,12 +304,11 @@ impl Wizard {
                             cx.notify();
                         })),
                     )
-                    .child(
-                        Field::input(&self.rounds, "Rounds")
-                            .digits_only()
-                            .disabled(disabled)
-                            .error(self.validation_hint(ValidationError::Rounds)),
-                    )
+                    .child(self.rounds_select.digits_field_with_error(
+                        "workspace.keys.field.rounds",
+                        disabled,
+                        self.validation_hint(ValidationError::Rounds),
+                    ))
                     .child(div().text_size(px(11.)).text_color(p.muted).child(
                         crate::localization::text(
                             cx,

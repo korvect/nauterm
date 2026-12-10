@@ -25,7 +25,6 @@ base64.workspace = true
 chrono = "0.4"
 zeroize.workspace = true
 russh.workspace = true
-ssh-key = { version = "=0.7.0-rc.12", features = ["crypto", "encryption", "getrandom"] }
 rand = "0.10"
 tempfile.workspace = true
 libc.workspace = true
