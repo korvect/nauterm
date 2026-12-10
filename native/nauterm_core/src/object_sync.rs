@@ -117,7 +117,7 @@ impl OpenDalSyncTransport {
         opendal::install_default();
 
         let capability = operator.info().capability();
-        if !capability.read || !capability.stat || !capability.write {
+        if !capability.read() || !capability.stat() || !capability.write() {
             return Err(ObjectSyncError::new(
                 "This storage backend does not support the object operations required for sync.",
             ));
@@ -151,7 +151,7 @@ impl OpenDalSyncTransport {
             let version_id = metadata.version().map(str::to_string);
             let request = self.operator.read_with(&self.object_path);
             let bytes = match provider_etag {
-                Some(etag) if self.operator.info().capability().read_with_if_match => {
+                Some(etag) if self.operator.info().capability().read_with_if_match() => {
                     request.if_match(etag).await
                 }
                 _ => request.await,
@@ -185,8 +185,8 @@ impl OpenDalSyncTransport {
             let request = self.operator.write_with(&self.object_path, bytes.to_vec());
             let metadata = match (
                 expected_etag,
-                capability.write_with_if_match,
-                capability.write_with_if_not_exists,
+                capability.write_with_if_match(),
+                capability.write_with_if_not_exists(),
             ) {
                 (Some(etag), true, _) if !is_content_token(etag) => request.if_match(etag).await,
                 (None, _, true) => request.if_not_exists(true).await,
@@ -239,7 +239,7 @@ impl OpenDalSyncTransport {
             return Err(ObjectSyncError::new("Choose a storage version to restore."));
         }
         let capability = self.operator.info().capability();
-        if !capability.read_with_version {
+        if !capability.read_with_version() {
             return Err(ObjectSyncError::new(
                 "This storage backend does not support restoring object versions.",
             ));
@@ -264,7 +264,7 @@ impl OpenDalSyncTransport {
         limit: usize,
     ) -> Result<Vec<ObjectVersionSummary>, ObjectSyncError> {
         let capability = self.operator.info().capability();
-        if !capability.list || !capability.list_with_versions {
+        if !capability.list() || !capability.list_with_versions() {
             return Err(ObjectSyncError::new(
                 "This storage backend does not support object version history.",
             ));
