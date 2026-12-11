@@ -43,9 +43,12 @@ if ((Test-Path -LiteralPath $archive -PathType Leaf) -and
 
 Expand-Archive -LiteralPath $archive -DestinationPath $env:RUNNER_TEMP -Force
 $packageDir = Join-Path $env:RUNNER_TEMP $package
-$dllPath = Join-Path $packageDir "bin\ghostty-vt.dll"
+$binDir = Join-Path $packageDir "bin"
+$dllPath = Join-Path $binDir "ghostty-vt.dll"
 if (-not (Test-Path $dllPath -PathType Leaf)) {
   throw "libghostty-vt DLL not found: $dllPath"
 }
 $libDir = Join-Path $packageDir "lib"
 Add-Content -Path $env:GITHUB_ENV -Value "NAUTERM_GHOSTTY_VT_LIB_DIR=$libDir"
+# Flutter tests run outside Cargo and need to find the Ghostty DLL when loading nauterm_core.dll.
+Add-Content -LiteralPath $env:GITHUB_PATH -Value $binDir
