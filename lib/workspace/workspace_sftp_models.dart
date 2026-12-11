@@ -1165,19 +1165,6 @@ String _formatSftpModified(DateTime date) {
   );
 }
 
-String _formatSftpSize(int size) {
-  if (size < 1024) {
-    return '$size B';
-  }
-  if (size < 1024 * 1024) {
-    return '${(size / 1024).toStringAsFixed(1)} KB';
-  }
-  if (size < 1024 * 1024 * 1024) {
-    return '${(size / (1024 * 1024)).toStringAsFixed(1)} MB';
-  }
-  return '${(size / (1024 * 1024 * 1024)).toStringAsFixed(1)} GB';
-}
-
 String _sftpTaskSubtitle(_SftpTask task, {int? queuePosition}) {
   final status = switch (task.status) {
     _SftpTaskStatus.queued =>
@@ -1216,9 +1203,9 @@ String _sftpTaskSubtitle(_SftpTask task, {int? queuePosition}) {
   }
   final total = task.totalBytes;
   if (total > 0) {
-    return '$timestamp  $status  ${_formatSftpSize(task.bytes)} / ${_formatSftpSize(total)}';
+    return '$timestamp  $status  ${formatByteSize(task.bytes)} / ${formatByteSize(total)}';
   }
-  final bytes = task.bytes > 0 ? '  ${_formatSftpSize(task.bytes)}' : '';
+  final bytes = task.bytes > 0 ? '  ${formatByteSize(task.bytes)}' : '';
   return '$timestamp  $status$bytes';
 }
 

@@ -1,6 +1,9 @@
 //! Recording settings use the Settings skin and the existing typed Select.
 use super::*;
-use crate::recordings::Preferences;
+use crate::{
+    byte_size::{GIBIBYTE, MEBIBYTE, format_byte_size},
+    recordings::Preferences,
+};
 use gpui_kit::component::Disableable;
 
 fn prepare_location(path: &std::path::Path) -> anyhow::Result<()> {
@@ -57,23 +60,24 @@ impl Limit {
         }
     }
     fn options(self, language: crate::localization::Language) -> Vec<SelectOption<u64>> {
-        let (values, multiplier, unit) = match self {
-            Self::Retention => (Preferences::DAYS, 1, "days"),
-            Self::Session => (Preferences::SESSION_MIB, 1024 * 1024, "MB"),
-            Self::Total => (Preferences::TOTAL_GIB, 1024 * 1024 * 1024, "GB"),
+        let (values, multiplier) = match self {
+            Self::Retention => (Preferences::DAYS, 1),
+            Self::Session => (Preferences::SESSION_MIB, MEBIBYTE),
+            Self::Total => (Preferences::TOTAL_GIB, GIBIBYTE),
         };
         values
             .into_iter()
             .map(|value| {
+                let option_value = value * multiplier;
                 let label = match self {
                     Self::Retention => crate::localization::format_for(
                         language,
                         "common.duration.days",
                         &[("count", &value.to_string())],
                     ),
-                    _ => format!("{value} {unit}").into(),
+                    _ => format_byte_size(option_value).into(),
                 };
-                SelectOption::new(value * multiplier, label)
+                SelectOption::new(option_value, label)
             })
             .collect()
     }

@@ -1,5 +1,6 @@
 use super::{Catalog, Deletion, Entry, Event, Service, presentation};
 use crate::{
+    byte_size::format_byte_size,
     components::{
         Button, ButtonCustomVariant, DialogColors, DialogFrame, Modal,
         menu::{ContextMenuExt, DropdownMenu, Menu, MenuItem},
@@ -107,15 +108,6 @@ fn date(time: i64) -> String {
                 .to_string()
         })
         .unwrap_or_else(|| "Unknown time".into())
-}
-fn bytes(count: u64) -> String {
-    if count >= 1024 * 1024 {
-        format!("{:.1} MiB", count as f64 / 1048576.)
-    } else if count >= 1024 {
-        format!("{:.1} KiB", count as f64 / 1024.)
-    } else {
-        format!("{count} B")
-    }
 }
 impl Logs {
     pub(crate) fn feedback(&self) -> Vec<(&'static str, crate::components::message::Message)> {
@@ -911,7 +903,7 @@ impl Render for Logs {
         let total = self
             .catalog
             .storage_bytes
-            .map(bytes)
+            .map(format_byte_size)
             .unwrap_or_else(|| "Unavailable".into());
         let owner = cx.weak_entity();
         let can_load = self.catalog.has_more

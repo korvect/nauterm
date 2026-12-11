@@ -1155,14 +1155,16 @@ Widget _buildSettingsTerminalContent(_SettingsPanelState state) {
                     label: 'settings.terminal.recording.sessionLimit.label',
                     showLabel: false,
                     value:
-                        '${terminalRecordingConfig.maxSessionBytes ~/ (1024 * 1024)}',
+                        '${terminalRecordingConfig.maxSessionBytes ~/ mebibyte}',
                     values: const ['25', '50', '100', '250', '500'],
-                    format: (value) => '$value MB',
+                    format: (value) =>
+                        formatByteSize(int.parse(value) * mebibyte),
+                    localizeOptions: false,
                     onChanged: (value) {
                       state._mutate(() {
                         terminalRecordingConfig = terminalRecordingConfig
                             .copyWith(
-                              maxSessionBytes: int.parse(value) * 1024 * 1024,
+                              maxSessionBytes: int.parse(value) * mebibyte,
                             );
                       });
                       state._persistRuntimeSettings();
@@ -1179,15 +1181,16 @@ Widget _buildSettingsTerminalContent(_SettingsPanelState state) {
                     label: 'settings.terminal.recording.storageLimit.label',
                     showLabel: false,
                     value:
-                        '${terminalRecordingConfig.maxTotalBytes ~/ (1024 * 1024 * 1024)}',
+                        '${terminalRecordingConfig.maxTotalBytes ~/ gibibyte}',
                     values: const ['1', '2', '5', '10', '20'],
-                    format: (value) => '$value GB',
+                    format: (value) =>
+                        formatByteSize(int.parse(value) * gibibyte),
+                    localizeOptions: false,
                     onChanged: (value) {
                       state._mutate(() {
                         terminalRecordingConfig = terminalRecordingConfig
                             .copyWith(
-                              maxTotalBytes:
-                                  int.parse(value) * 1024 * 1024 * 1024,
+                              maxTotalBytes: int.parse(value) * gibibyte,
                             );
                       });
                       state._persistRuntimeSettings();

@@ -1521,7 +1521,7 @@ void main() {
 
     await tester.tap(totalLimit);
     await tester.pump();
-    await tester.tap(find.text('5 GB'));
+    await tester.tap(find.text('5 GiB'));
     await tester.pump();
     expect(terminalRecordingConfig.maxTotalBytes, 5 * 1024 * 1024 * 1024);
 

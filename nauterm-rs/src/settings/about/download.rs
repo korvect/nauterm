@@ -1,6 +1,7 @@
 use super::*;
 use crate::{
     about::download::{self as transfer, Event, Plan, Verified},
+    byte_size::format_byte_size,
     cancel::Cancel,
 };
 
@@ -245,9 +246,9 @@ impl Panel {
                         ),
                     )
                     .child(div().text_size(px(11.)).text_color(p.muted).child(format!(
-                        "{:.1} / {:.1} MB",
-                        download.received as f64 / 1048576.,
-                        download.total as f64 / 1048576.
+                        "{} / {}",
+                        format_byte_size(download.received),
+                        format_byte_size(download.total)
                     )));
             }
             body = body.child(

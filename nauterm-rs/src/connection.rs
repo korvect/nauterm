@@ -1433,16 +1433,23 @@ impl Render for Connection {
 }
 
 pub(crate) fn read_key_file(path: PathBuf) -> anyhow::Result<Zeroizing<String>> {
+    use crate::byte_size::{MEBIBYTE, format_byte_size};
     use std::io::Read;
+    const MAX_KEY_BYTES: u64 = 4 * MEBIBYTE;
     let file = std::fs::File::open(path)?;
     let metadata = file.metadata()?;
     anyhow::ensure!(
-        metadata.is_file() && metadata.len() <= 4 * 1024 * 1024,
-        "Choose a key/certificate file smaller than 4 MB"
+        metadata.is_file() && metadata.len() <= MAX_KEY_BYTES,
+        "Choose a regular key or certificate file of at most {}.",
+        format_byte_size(MAX_KEY_BYTES)
     );
     let mut text = Zeroizing::new(String::new());
-    file.take(4 * 1024 * 1024 + 1).read_to_string(&mut text)?;
-    anyhow::ensure!(text.len() <= 4 * 1024 * 1024, "Key file exceeds 4 MB");
+    file.take(MAX_KEY_BYTES + 1).read_to_string(&mut text)?;
+    anyhow::ensure!(
+        text.len() as u64 <= MAX_KEY_BYTES,
+        "Key file exceeds {}.",
+        format_byte_size(MAX_KEY_BYTES)
+    );
     anyhow::ensure!(
         !text.as_bytes().contains(&0),
         "The key file contains binary data"

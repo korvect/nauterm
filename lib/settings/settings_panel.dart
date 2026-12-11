@@ -19,6 +19,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import '../ai/ai_config.dart';
 import '../ai/ai_preset_store.dart';
 import '../ai/ai_provider_preset.dart';
+import '../app/nauterm_byte_size.dart';
 import '../app/nauterm_localizations.dart';
 import '../app/nauterm_log.dart';
 import '../app/nauterm_theme.dart';

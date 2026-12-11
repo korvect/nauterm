@@ -47,6 +47,7 @@ import '../data/shell_history_file_store.dart';
 import '../data/terminal_recording_store.dart';
 import '../data/terminal_retention_policy.dart';
 import '../data/terminal_theme_store.dart';
+import '../app/nauterm_byte_size.dart';
 import '../app/nauterm_localizations.dart';
 import '../app/nauterm_log.dart';
 import '../app/nauterm_theme.dart';

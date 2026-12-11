@@ -1,4 +1,5 @@
 //! Public, transient samples only. Never persist these or authentication data.
+use crate::byte_size::format_byte_size;
 use serde::Deserialize;
 use std::time::Instant;
 
@@ -171,23 +172,9 @@ pub fn usage(used: Option<u64>, total: Option<u64>) -> Option<f32> {
         .filter(|(_, total)| *total > 0)
         .map(|(used, total)| (used as f64 / total as f64).clamp(0., 1.) as f32)
 }
-pub fn bytes(value: u64) -> String {
-    let mut number = value as f64;
-    let units = ["B", "KB", "MB", "GB", "TB", "PB", "EB"];
-    let mut unit = 0;
-    while number >= 1024. && unit + 1 < units.len() {
-        number /= 1024.;
-        unit += 1;
-    }
-    if unit == 0 {
-        format!("{value} B")
-    } else {
-        format!("{number:.1} {}", units[unit])
-    }
-}
 pub fn used_total(used: Option<u64>, total: Option<u64>) -> String {
     used.zip(total)
-        .map(|(used, total)| format!("{} / {}", bytes(used), bytes(total)))
+        .map(|(used, total)| format!("{} / {}", format_byte_size(used), format_byte_size(total)))
         .unwrap_or_else(|| "—".into())
 }
 pub fn uptime(value: u64) -> String {

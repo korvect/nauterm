@@ -3794,7 +3794,7 @@ class _LocalSyncBackupCard extends StatelessWidget {
                 ),
                 SizedBox(height: 2),
                 Text(
-                  '${_localSyncBackupDate(context, backup)} · ${_formatLocalBackupBytes(bytes)}',
+                  '${_localSyncBackupDate(context, backup)} · ${formatByteSize(bytes)}',
                   style: TextStyle(color: _mutedText, fontSize: 10),
                 ),
               ],
@@ -3824,12 +3824,6 @@ String _localSyncBackupDate(BuildContext context, Map<String, dynamic> backup) {
   final localization = MaterialLocalizations.of(context);
   final time = localization.formatTimeOfDay(TimeOfDay.fromDateTime(date));
   return '${localization.formatShortDate(date)} $time';
-}
-
-String _formatLocalBackupBytes(int bytes) {
-  if (bytes < 1024) return '$bytes B';
-  if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
-  return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
 }
 
 typedef _SyncHistoryResult = ({

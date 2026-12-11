@@ -535,7 +535,7 @@ class _TerminalSystemProcessesState extends State<_TerminalSystemProcesses> {
           for (final process in _sortedProcesses)
             _TerminalSystemTableRow(
               cells: [
-                _formatBytes(process.memoryBytes),
+                formatByteSize(process.memoryBytes),
                 '${process.cpuUsagePercent.toStringAsFixed(1)}%',
                 process.command,
               ],
@@ -1116,7 +1116,7 @@ class _TerminalSystemTrendPainter extends CustomPainter {
 }
 
 String _formatRate(double bytesPerSecond) {
-  return '${_formatBytes(bytesPerSecond.round())}/s';
+  return '${formatByteSize(bytesPerSecond.round())}/s';
 }
 
 class _TerminalToolSectionHeader extends StatelessWidget {
@@ -1409,27 +1409,15 @@ String _usedOfTotal(int? used, int? total) {
   if (used == null || total == null || total <= 0) {
     return '';
   }
-  return '${_formatBytes(used)} / ${_formatBytes(total)}';
+  return '${formatByteSize(used)} / ${formatByteSize(total)}';
 }
 
 String _availableOfTotal(BuildContext context, int used, int total) {
   final available = math.max(0, total - used);
   return context.tr(
     'terminal.systemInfo.disk.free',
-    args: {'free': _formatBytes(available), 'total': _formatBytes(total)},
+    args: {'free': formatByteSize(available), 'total': formatByteSize(total)},
   );
-}
-
-String _formatBytes(int bytes) {
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  var value = bytes.toDouble();
-  var unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit += 1;
-  }
-  final digits = value >= 100 || unit == 0 ? 0 : 1;
-  return '${value.toStringAsFixed(digits)} ${units[unit]}';
 }
 
 String _formatUptime(int seconds) {

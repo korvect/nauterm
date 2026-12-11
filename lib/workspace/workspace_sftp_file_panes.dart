@@ -2029,7 +2029,7 @@ class _SftpFileRowState extends State<_SftpFileRow> {
                           ? ''
                           : widget.entry.isDirectory
                           ? '- -'
-                          : _formatSftpSize(widget.entry.size),
+                          : formatByteSize(widget.entry.size),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: NautermTextStyles.body.copyWith(

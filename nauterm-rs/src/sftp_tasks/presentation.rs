@@ -1,5 +1,8 @@
 //! Both task panels use the reference's ordering and task metadata.
-use crate::transfer_queue::{Kind, Snapshot, Status};
+use crate::{
+    byte_size::format_byte_size,
+    transfer_queue::{Kind, Snapshot, Status},
+};
 use std::collections::HashMap;
 
 pub(super) fn queue_positions(jobs: &[Snapshot]) -> HashMap<u64, usize> {
@@ -57,11 +60,11 @@ pub(super) fn subtitle(
     } else if job.progress.total > 0 {
         format!(
             "  {} / {}",
-            size(job.progress.bytes),
-            size(job.progress.total)
+            format_byte_size(job.progress.bytes),
+            format_byte_size(job.progress.total)
         )
     } else if job.progress.bytes > 0 {
-        format!("  {}", size(job.progress.bytes))
+        format!("  {}", format_byte_size(job.progress.bytes))
     } else {
         String::new()
     };
@@ -69,22 +72,6 @@ pub(super) fn subtitle(
         .trim_start()
         .into()
 }
-fn size(bytes: u64) -> String {
-    // Match Flutter task subtitles, independently of file-table compact sizes.
-    let units = ["B", "KB", "MB", "GB"];
-    let mut size = bytes as f64;
-    let mut unit = 0;
-    while size >= 1024. && unit < units.len() - 1 {
-        size /= 1024.;
-        unit += 1;
-    }
-    if unit == 0 {
-        format!("{bytes} B")
-    } else {
-        format!("{size:.1} {}", units[unit])
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -172,7 +159,7 @@ mod tests {
         assert_eq!(primary_path(&task), "/local/file");
         assert!(
             subtitle(&task, None, crate::localization::Language::English)
-                .ends_with("Completed  1.0 KB / 2.0 KB")
+                .ends_with("Completed  1 KiB / 2 KiB")
         );
         for kind in [Kind::Download, Kind::Edit, Kind::Move, Kind::Copy] {
             task.kind = kind;

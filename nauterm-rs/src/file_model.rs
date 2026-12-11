@@ -1,22 +1,11 @@
 //! File-browser data, navigation and selection independent of rendering.
+use crate::byte_size::format_byte_size;
 use anyhow::{Context, Result, ensure};
 use std::{
     collections::BTreeSet,
     path::{Path, PathBuf},
     time::UNIX_EPOCH,
 };
-pub fn format_size(bytes: u64) -> String {
-    let units = ["B", "KB", "MB", "GB", "TB"];
-    let mut value = bytes as f64;
-    let mut unit = 0;
-    while value >= 1024. && unit < units.len() - 1 {
-        value /= 1024.;
-        unit += 1;
-    }
-    let digits = usize::from(unit != 0 && value < 100.);
-    format!("{value:.digits$} {}", units[unit])
-}
-
 #[derive(Clone, Debug)]
 pub struct Entry {
     /// Exact local path; display text is never used as a lossy filesystem path.
@@ -47,7 +36,7 @@ impl Entry {
             parts.push(permissions);
         }
         if !self.directory {
-            parts.push(format_size(self.size));
+            parts.push(format_byte_size(self.size));
         }
         if let Some(modified) = modified {
             parts.push(modified.to_owned());
@@ -507,14 +496,12 @@ mod tests {
     }
     #[test]
     fn compact_metadata_keeps_permissions_and_omits_directory_size_and_parent_metadata() {
-        assert_eq!(format_size(1024 * 1024 * 1024), "1.0 GB");
-        assert_eq!(format_size(100 * 1024), "100 KB");
         let mut file = entry("notes.txt", false);
         file.mode = Some(0o100644);
         file.size = 1536;
         assert_eq!(
             file.compact_subtitle_with_modified(None),
-            "-rw-r--r-- · 1.5 KB"
+            "-rw-r--r-- · 1.5 KiB"
         );
         file.directory = true;
         file.mode = Some(0o041775);

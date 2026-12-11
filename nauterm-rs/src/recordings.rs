@@ -7,6 +7,7 @@ mod retention;
 mod sanitizer;
 mod view;
 use crate::{
+    byte_size::{GIBIBYTE, MEBIBYTE},
     native::{Core, SessionEvent},
     vault::Vault,
 };
@@ -48,8 +49,8 @@ impl Default for Preferences {
             enabled: true,
             capture: false,
             retention_days: 30,
-            max_session_bytes: 100 * 1024 * 1024,
-            max_total_bytes: 2 * 1024 * 1024 * 1024,
+            max_session_bytes: 100 * MEBIBYTE,
+            max_total_bytes: 2 * GIBIBYTE,
         }
     }
 }
@@ -65,13 +66,13 @@ impl Preferences {
         ensure!(
             Self::SESSION_MIB
                 .iter()
-                .any(|value| value * 1024 * 1024 == self.max_session_bytes),
+                .any(|value| value * MEBIBYTE == self.max_session_bytes),
             "Invalid per-session recording limit."
         );
         ensure!(
             Self::TOTAL_GIB
                 .iter()
-                .any(|value| value * 1024 * 1024 * 1024 == self.max_total_bytes),
+                .any(|value| value * GIBIBYTE == self.max_total_bytes),
             "Invalid total recording storage limit."
         );
         Ok(())

@@ -5,6 +5,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/foundation.dart';
 import 'package:mime/mime.dart';
 
+import '../app/nauterm_byte_size.dart';
 import 'ai_context.dart';
 
 enum AiAttachmentKind { image, text }
@@ -23,8 +24,8 @@ class AiAttachment {
   });
 
   static const int maximumCount = 5;
-  static const int maximumImageBytes = 5 * 1024 * 1024;
-  static const int maximumTextBytes = 512 * 1024;
+  static const int maximumImageBytes = 5 * mebibyte;
+  static const int maximumTextBytes = 512 * kibibyte;
   static const int maximumTextCharacters = 50000;
 
   final String id;
@@ -59,7 +60,7 @@ class AiAttachment {
     if (_supportedImageTypes.contains(mimeType)) {
       if (size > maximumImageBytes) {
         throw AiAttachmentException(
-          '${file.name} is larger than the 5 MB image limit.',
+          '${file.name} exceeds the ${formatByteSize(maximumImageBytes)} image limit.',
         );
       }
       return AiAttachment(
@@ -75,7 +76,7 @@ class AiAttachment {
     if (_isTextFile(file.name, mimeType)) {
       if (size > maximumTextBytes) {
         throw AiAttachmentException(
-          '${file.name} is larger than the 512 KB text limit.',
+          '${file.name} exceeds the ${formatByteSize(maximumTextBytes)} text limit.',
         );
       }
       final decoded = utf8.decode(

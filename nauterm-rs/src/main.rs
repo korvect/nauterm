@@ -8,6 +8,7 @@ mod analytics;
 mod app_menu;
 mod assets;
 mod avatar;
+mod byte_size;
 mod cancel;
 mod components;
 mod composer_completion;

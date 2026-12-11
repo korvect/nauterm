@@ -1,5 +1,6 @@
 //! The reference attachment payload, without local paths or an additional store.
 use super::context;
+use crate::byte_size::{KIBIBYTE, MEBIBYTE, format_byte_size};
 use anyhow::{Context, Result, ensure};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize};
@@ -7,8 +8,8 @@ use serde_json::{Value, json};
 use std::{fs::File, io::Read, path::Path};
 
 pub const MAX_COUNT: usize = 5;
-pub const MAX_IMAGE: usize = 5 * 1024 * 1024;
-pub const MAX_TEXT: usize = 512 * 1024;
+pub const MAX_IMAGE: usize = 5 * MEBIBYTE as usize;
+pub const MAX_TEXT: usize = 512 * KIBIBYTE as usize;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -59,7 +60,8 @@ impl Attachment {
         ensure!(metadata.is_file(), "Choose a regular image or text file.");
         ensure!(
             metadata.len() <= MAX_IMAGE as u64,
-            "{name} exceeds the 5 MB image limit."
+            "{name} exceeds the {} image limit.",
+            format_byte_size(MAX_IMAGE as u64)
         );
         let mut header = [0_u8; 16];
         let length = (metadata.len() as usize).min(header.len());
@@ -69,7 +71,8 @@ impl Attachment {
         let limit = if image.is_some() { MAX_IMAGE } else { MAX_TEXT };
         ensure!(
             metadata.len() <= limit as u64,
-            "{name} exceeds the 512 KB text limit."
+            "{name} exceeds the {} text limit.",
+            format_byte_size(MAX_TEXT as u64)
         );
         ensure!(
             image.is_some() || text_type.is_some(),
@@ -122,18 +125,24 @@ impl Attachment {
             Kind::Text => {
                 ensure!(
                     self.size <= MAX_TEXT as u64,
-                    "A text attachment exceeds 512 KB."
+                    "A text attachment exceeds {}.",
+                    format_byte_size(MAX_TEXT as u64)
                 );
                 let text = self
                     .text
                     .as_deref()
                     .context("A text attachment is missing its content.")?;
-                ensure!(text.len() <= MAX_TEXT, "A text attachment exceeds 512 KB.");
+                ensure!(
+                    text.len() <= MAX_TEXT,
+                    "A text attachment exceeds {}.",
+                    format_byte_size(MAX_TEXT as u64)
+                );
             }
             Kind::Image => {
                 ensure!(
                     self.size <= MAX_IMAGE as u64,
-                    "An image attachment exceeds 5 MB."
+                    "An image attachment exceeds {}.",
+                    format_byte_size(MAX_IMAGE as u64)
                 );
                 let bytes = self
                     .bytes
@@ -141,7 +150,8 @@ impl Attachment {
                     .context("An image attachment is missing its content.")?;
                 ensure!(
                     bytes.len() <= MAX_IMAGE.div_ceil(3) * 4,
-                    "An image attachment exceeds 5 MB."
+                    "An image attachment exceeds {}.",
+                    format_byte_size(MAX_IMAGE as u64)
                 );
                 let decoded = STANDARD
                     .decode(bytes)

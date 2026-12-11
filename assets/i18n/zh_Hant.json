@@ -1910,8 +1910,8 @@
       "replacement": "更新下載失敗（HTTP {1}）。"
     },
     {
-      "pattern": "^([\\s\\S]*?) exceeds the 512 KB text limit\\.$",
-      "replacement": "{1} 超過文字大小上限 512 KB。"
+      "pattern": "^([\\s\\S]*?) exceeds the 512 KiB text limit\\.$",
+      "replacement": "{1} 超過文字大小上限 512 KiB。"
     },
     {
       "pattern": "^Set environment variables for ([\\s\\S]*?)\\.$",
@@ -1930,8 +1930,8 @@
       "replacement": "無法儲存終端字體：{1}"
     },
     {
-      "pattern": "^([\\s\\S]*?) exceeds the 5 MB image limit\\.$",
-      "replacement": "{1} 超過圖片大小上限 5 MB。"
+      "pattern": "^([\\s\\S]*?) exceeds the 5 MiB image limit\\.$",
+      "replacement": "{1} 超過圖片大小上限 5 MiB。"
     },
     {
       "pattern": "^Could not save shell history: ([\\s\\S]*?)$",
@@ -2452,14 +2452,6 @@
     {
       "pattern": "^(.+) ms$",
       "replacement": "{1} 毫秒"
-    },
-    {
-      "pattern": "^(\\d+) MB$",
-      "replacement": "{1} MB"
-    },
-    {
-      "pattern": "^(\\d+) GB$",
-      "replacement": "{1} GB"
     }
   ]
 }

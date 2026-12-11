@@ -2,6 +2,7 @@
 //! provider/key/backup operations use the original encrypted shared database.
 use super::*;
 use crate::{
+    byte_size::format_byte_size,
     components::{Dialog, DialogColors, DialogFrame, Modal, Spinner},
     localization::Language,
     sync::{Backup, Overview, Preferences, Service, Strategy, SyncPlan},
@@ -646,7 +647,7 @@ impl Panel {
                                     div()
                                         .text_size(px(11.))
                                         .text_color(p.muted)
-                                        .child(format!("{:.1} KB", backup.bytes as f64 / 1024.)),
+                                        .child(format_byte_size(backup.bytes)),
                                 ),
                         )
                         .child(

@@ -4,11 +4,12 @@
 use crate::components::ScrollbarsExt;
 use crate::components::menu::{ContextMenuExt, DropdownMenu, MenuItem};
 use crate::{
+    byte_size::format_byte_size,
     components::overlay::Overlay,
     components::{Button, Input, Spinner, message::Message},
     connection::{Connection, ConnectionEvent},
     connection_state::Phase,
-    file_model::{self, Entry, History, Navigation, Selection, Sort, format_size},
+    file_model::{self, Entry, History, Navigation, Selection, Sort},
     host_picker::{HostPicker, PickerEvent},
     model::{AppState, Id},
     native::{Core, SshOptions},
@@ -1375,7 +1376,7 @@ impl FilePane {
                                 .child(if entry.directory {
                                     "—".into()
                                 } else {
-                                    format_size(entry.size)
+                                    format_byte_size(entry.size)
                                 }),
                         )
                         .child(

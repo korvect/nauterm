@@ -176,7 +176,7 @@ impl Panel {
                 let snapshot = snapshot.clone();
                 let mut details = model::date(&version);
                 if let Some(bytes) = version.bytes {
-                    details.push_str(&format!(" · {:.1} KB", bytes as f64 / 1024.));
+                    details.push_str(&format!(" · {}", format_byte_size(bytes)));
                 }
                 if !version.author.is_empty() {
                     details.push_str(&format!(" · {}", version.author));

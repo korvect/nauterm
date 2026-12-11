@@ -1381,7 +1381,7 @@ class _CloudObjectVersionCard extends StatelessWidget {
                 ],
                 SizedBox(height: 2),
                 Text(
-                  tr('${_formatCloudObjectBytes(bytes)} · ETag $shortEtag'),
+                  '${formatByteSize(bytes)} · ETag $shortEtag',
                   style: TextStyle(color: _mutedText, fontSize: 10),
                 ),
               ],
@@ -1411,12 +1411,4 @@ class _CloudObjectVersionCard extends StatelessWidget {
       ),
     );
   }
-}
-
-String _formatCloudObjectBytes(int bytes) {
-  if (bytes < 1024) return '$bytes B';
-  final kib = bytes / 1024;
-  if (kib < 1024) return '${kib.toStringAsFixed(kib < 10 ? 1 : 0)} KiB';
-  final mib = kib / 1024;
-  return '${mib.toStringAsFixed(mib < 10 ? 1 : 0)} MiB';
 }

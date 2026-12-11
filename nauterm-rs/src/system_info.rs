@@ -1,6 +1,7 @@
 //! Terminal-bound, transient system monitoring. Native I/O stays off the UI.
 pub(crate) mod data;
 use crate::{
+    byte_size::format_byte_size,
     components::{
         Button, ButtonCustomVariant, ScrollbarsExt, Spinner,
         menu::{DropdownMenu, MenuItem},
@@ -11,7 +12,7 @@ use crate::{
     terminal_appearance::{Palette as TerminalPalette, platform_family},
     typography::FontWeights,
 };
-use data::{Samples, Snapshot, Sort, bytes, usage, used_total};
+use data::{Samples, Snapshot, Sort, usage, used_total};
 use gpui_kit::{
     assets::IconName,
     component::{Disableable, Sizable},
@@ -334,7 +335,7 @@ impl SystemTool {
                     .children(self.samples.processes().iter().map(|process| {
                         table_row(
                             [
-                                bytes(process.memory_bytes),
+                                format_byte_size(process.memory_bytes),
                                 format!("{:.1}%", process.cpu_usage_percent),
                                 process.command.clone(),
                             ],
@@ -389,11 +390,11 @@ impl SystemTool {
                         .gap(px(12.))
                         .child(div().text_color(p.accent).child(format!(
                             "↓ {}/s",
-                            bytes(self.samples.download.round().max(0.) as u64)
+                            format_byte_size(self.samples.download.round().max(0.) as u64)
                         )))
                         .child(div().text_color(p.muted).child(format!(
                             "↑ {}/s",
-                            bytes(self.samples.upload.round().max(0.) as u64)
+                            format_byte_size(self.samples.upload.round().max(0.) as u64)
                         ))),
                 )
                 .child(div().px(px(10.)).pb(px(10.)).child(trend(
@@ -451,11 +452,11 @@ impl SystemTool {
                                         &[
                                             (
                                                 "free",
-                                                &bytes(
+                                                &format_byte_size(
                                                     fs.total_bytes.saturating_sub(fs.used_bytes),
                                                 ),
                                             ),
-                                            ("total", &bytes(fs.total_bytes)),
+                                            ("total", &format_byte_size(fs.total_bytes)),
                                         ],
                                     ),
                                 )),

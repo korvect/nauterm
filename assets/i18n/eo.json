@@ -1910,8 +1910,8 @@
       "replacement": "Ĝisdatigita elŝuto malsukcesis (HTTP {1})."
     },
     {
-      "pattern": "^([\\s\\S]*?) exceeds the 512 KB text limit\\.$",
-      "replacement": "{1} superas la 512 KB-tekstlimon."
+      "pattern": "^([\\s\\S]*?) exceeds the 512 KiB text limit\\.$",
+      "replacement": "{1} superas la 512 KiB-tekstlimon."
     },
     {
       "pattern": "^Set environment variables for ([\\s\\S]*?)\\.$",
@@ -1930,8 +1930,8 @@
       "replacement": "Ne povis savi terminalfonton: {1}"
     },
     {
-      "pattern": "^([\\s\\S]*?) exceeds the 5 MB image limit\\.$",
-      "replacement": "{1} superas la 5 MB-bildan limon."
+      "pattern": "^([\\s\\S]*?) exceeds the 5 MiB image limit\\.$",
+      "replacement": "{1} superas la 5 MiB-bildan limon."
     },
     {
       "pattern": "^Could not save shell history: ([\\s\\S]*?)$",
@@ -2452,14 +2452,6 @@
     {
       "pattern": "^(.+) ms$",
       "replacement": "{1} ms"
-    },
-    {
-      "pattern": "^(\\d+) MB$",
-      "replacement": "{1} MB"
-    },
-    {
-      "pattern": "^(\\d+) GB$",
-      "replacement": "{1} GB"
     }
   ]
 }
