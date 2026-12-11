@@ -591,7 +591,8 @@ class _WindowDragHandleState extends State<_WindowDragHandle> {
   @override
   Widget build(BuildContext context) {
     return Listener(
-      behavior: HitTestBehavior.translucent,
+      // The right-side handle overlaps the full-width handle in the stack.
+      behavior: HitTestBehavior.opaque,
       onPointerDown: widget.onStartWindowDrag == null
           ? null
           : _handlePointerDown,
