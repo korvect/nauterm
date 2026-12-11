@@ -247,6 +247,24 @@ pub fn format_for(language: Language, key: &str, args: &[(&str, &str)]) -> Share
 pub fn format(cx: &App, key: &str, args: &[(&str, &str)]) -> SharedString {
     format_for(language(cx), key, args)
 }
+pub(crate) fn host_search_hint(language: Language, key: &str) -> SharedString {
+    use crate::model::{
+        HOST_SEARCH_GROUP_FIELD, HOST_SEARCH_HOST_FIELD, HOST_SEARCH_TAG_FIELD,
+        HOST_SEARCH_USERNAME_FIELD,
+    };
+
+    format_for(
+        language,
+        key,
+        &[
+            ("hostFilter", &format!("{HOST_SEARCH_HOST_FIELD}:")),
+            ("groupFilter", &format!("{HOST_SEARCH_GROUP_FIELD}:")),
+            ("usernameFilter", &format!("{HOST_SEARCH_USERNAME_FIELD}:")),
+            ("tagFilter", &format!("{HOST_SEARCH_TAG_FIELD}:")),
+            ("addressExample", "user@example.com"),
+        ],
+    )
+}
 fn interpolate(template: &str, args: &[(&str, &str)], app_name: Option<&str>) -> String {
     if args.is_empty() && (app_name.is_none() || !template.contains("{appName}")) {
         return template.to_owned();
@@ -543,6 +561,25 @@ mod tests {
             text_for(Language::Esperanto, "common.action.connect"),
             "Konekti"
         );
+    }
+
+    #[test]
+    fn host_search_hints_keep_the_query_syntax_in_each_language() {
+        for (language, prefix, conjunction) in [
+            (Language::Spanish, "Buscar por", "o"),
+            (Language::SpanishSpain, "Buscar por", "o"),
+            (Language::LatinAmericanSpanish, "Buscar por", "o"),
+            (Language::Esperanto, "Serĉu laŭ", "aŭ"),
+        ] {
+            assert_eq!(
+                host_search_hint(language, "workspace.search.hosts.placeholder").as_ref(),
+                format!("{prefix} host:, group:, username:, tag: {conjunction} user@example.com")
+            );
+            assert_eq!(
+                host_search_hint(language, "workspace.search.quickConnect.placeholder").as_ref(),
+                format!("{prefix} host:, group:, tag: {conjunction} user@example.com")
+            );
+        }
     }
 
     #[test]

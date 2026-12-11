@@ -5,42 +5,41 @@
   "settings.ai.provider.deletion.lastProvider": "Este es su único proveedor. El asistente no estará disponible hasta que agregue otro.",
   "settings.ai.provider.error.baseUrl": "Ingrese una URL base HTTP o HTTPS para el proveedor de IA.",
   "settings.ai.providers.empty": "Todavía no hay proveedores de IA. Agregue uno para usar el asistente.",
-  "settings.ai.recentOutput.description": "Incluya la salida reciente de la terminal activo.",
-  "settings.exit.finishing": "Configuración de acabado",
+  "settings.ai.recentOutput.description": "Incluya la salida reciente de la terminal activa.",
+  "settings.ai.terminalSelection.label": "Selección de la terminal",
+  "settings.ai.terminalSelection.description": "Incluye en el asistente de IA el texto seleccionado en la terminal.",
   "settings.label.addAiProvider": "Agregar proveedor de IA",
   "settings.label.addProvider": "Agregar proveedor",
   "settings.label.addSyncProvider": "Agregar proveedor de sincronización",
-  "settings.label.resetSettings": "Reiniciar los configuración",
   "settings.pages.shortcuts.description": "Personalice los atajos de teclado para el espacio de trabajo y la terminal.",
-  "settings.reset.all.success": "Todos los configuración se restablecen a valores predeterminados.",
-  "settings.sync.error.githubTokenRequired": "Ingrese un GitHub PAT para guardar.",
-  "settings.sync.error.s3CredentialsRequired": "Ingrese tanto la clave de acceso S3 como la clave de acceso secreta.",
+  "settings.sync.error.githubTokenRequired": "Ingrese un token de acceso personal de GitHub (PAT) para guardar los cambios.",
+  "settings.sync.error.s3CredentialsRequired": "Ingrese el ID de la clave de acceso de S3 y la clave de acceso secreta.",
   "settings.sync.forgetKey.description": "Ingrese la clave maestra de nuevo la próxima vez que se sincronice. Las credenciales del proveedor, los datos locales y los archivos de la nube se guardan.",
   "settings.sync.masterKey.confirm.description": "Ingrese la misma clave maestra de nuevo.",
-  "settings.sync.masterKey.error.required": "Ingresa la clave maestra.",
+  "settings.sync.masterKey.error.required": "Ingrese la clave maestra.",
   "settings.sync.providerForm.field.credentialPlaceholder": "Ingrese la credencial",
-  "settings.sync.status.addOrActivateProvider": "Agregar o activar un proveedor de abajo",
+  "settings.sync.status.addOrActivateProvider": "Agregar o activar uno de los proveedores de abajo",
   "settings.terminal.bell.title": "Aviso de la terminal",
-  "settings.terminal.bell.visual.description": "Brevemente parpadear la terminal cuando se recibe una campana.",
-  "settings.terminal.copyOnSelect.summary": "Copiar automáticamente el texto de la terminal seleccionado.",
+  "settings.terminal.bell.visual.description": "Hace parpadear brevemente la terminal cuando se recibe una señal de aviso.",
+  "settings.terminal.copyOnSelect.summary": "Copia automáticamente el texto seleccionado en la terminal.",
   "settings.terminal.cursorShape.description": "Apariencia del cursor en la terminal.",
   "settings.terminal.padding.description": "Espaciado interno alrededor del contenido de la terminal. Ingrese de 1 a 4 valores separados por comas.",
   "sftp.format.modifiedDateTime": "{day}/{month}/{year}, {hour12}:{minute} {period}",
-  "sftp.sudo.edit.dialog.description": "Ingrese su contraseña de sudo para guardar las ediciones pendientes. La versión remota se comprobará de nuevo antes de subirla. Cancelando deja intactos los cambios locales.",
-  "sftp.sudo.explicit.dialog.description": "Ingrese su contraseña de sudo para autorizar esta operación y otras Con acciones de sudo durante los próximos 15 minutos.",
-  "sftp.sudo.permissionDenied.dialog.description": "El servidor negó esta operación. Ingrese su contraseña de sudo para volver a probar la tarea original una vez. Algunos pasos pueden haber sido completados.",
+  "sftp.sudo.edit.dialog.description": "Ingrese su contraseña de sudo para guardar los cambios pendientes. La versión remota se volverá a comprobar antes de subir el archivo. Si cancela, los cambios locales se conservarán.",
+  "sftp.sudo.explicit.dialog.description": "Ingrese su contraseña de sudo para autorizar esta operación y otras operaciones con sudo durante los próximos 15 minutos.",
+  "sftp.sudo.permissionDenied.dialog.description": "El servidor denegó esta operación. Ingrese su contraseña de sudo para volver a intentar la tarea original una vez. Es posible que algunos pasos ya se hayan completado.",
   "terminal.description.localTerminalIsReady": "La terminal local está lista.",
   "workspace.action.selectTerminalTheme": "Seleccionar el tema de la terminal",
   "workspace.empty.forwarding.description": "Agregue una regla de reenvío para enrutar el tráfico local, remoto o dinámico a través de SSH.",
-  "workspace.empty.hosts.description": "Agregar un equipo para guardar los detalles de la conexión y abrir sesiones remotas rápidamente.",
-  "workspace.empty.keychain.description": "Agrega claves e identidades una vez, luego reutilízalas a través de tus equipos guardados.",
-  "workspace.empty.proxies.description": "Agregar un proxy una vez y reutilizarlo a través de equipos que comparten la misma ruta.",
+  "workspace.empty.hosts.description": "Agregue un equipo para guardar los detalles de la conexión y abrir sesiones remotas rápidamente.",
+  "workspace.empty.keychain.description": "Agregue claves e identidades una vez y reutilícelas en sus equipos guardados.",
+  "workspace.empty.proxies.description": "Agregue un proxy una vez y reutilícelo en los equipos que comparten la misma ruta.",
   "workspace.host.protocol.add": "Agregar protocolo",
   "workspace.keys.export.invalidFilename": "Ingrese un nombre de archivo válido.",
   "workspace.keys.fido2.pinRequired": "Ingrese el PIN de la llave de seguridad.",
   "workspace.keys.fido2.unlockDevice.description": "Ingrese el PIN para desbloquear {device}.",
   "workspace.label.addForwarding": "Agregar reenvío",
-  "workspace.label.addHost": "Agregar máquina",
+  "workspace.label.addHost": "Agregar equipo",
   "workspace.label.addKey": "Agregar clave",
   "workspace.label.addProxy": "Agregar proxy",
   "workspace.label.addSnippet": "Agregar fragmento",
@@ -48,26 +47,27 @@
   "workspace.label.enterKeyPassphrase": "Ingrese la frase de contraseña de la clave.",
   "workspace.label.enterUsername": "Ingrese el nombre de usuario",
   "workspace.label.terminalAppearance": "Apariencia de la terminal",
-  "workspace.serial.invalidSettings": "Ingrese un puerto serie y una tasa de baud positiva válida.",
+  "workspace.serial.invalidSettings": "Ingrese un puerto serie y una velocidad en baudios válida y mayor que cero.",
   "workspace.serial.empty.description": "No se han encontrado dispositivos serie. Ingrese una ruta manualmente.",
-  "workspace.terminalTools.ai.waiting.description": "AI Assistant está disponible después de abrir una terminal.",
+  "workspace.terminalTools.ai.waiting.description": "El asistente de IA está disponible después de abrir una terminal.",
+  "workspace.terminalTools.shellHistory.empty": "Esta terminal no tiene historial de comandos.",
   "workspace.terminalTools.mode.settings": "Configuración de la terminal",
   "_patterns": [
     {
       "pattern": "^Settings were saved, but a running terminal could not apply them: ([\\s\\S]*?)$",
-      "replacement": "Los configuración se guardaron, pero una terminal en ejecución no pudo aplicarlos: {1}"
+      "replacement": "Se guardó la configuración, pero una terminal en ejecución no pudo aplicarla: {1}"
     },
     {
       "pattern": "^Recording settings were saved, but could not be applied: ([\\s\\S]*?)$",
-      "replacement": "Los configuración de grabación se guardaron, pero no se pudieron aplicar: {1}"
+      "replacement": "Se guardó la configuración de grabación, pero no se pudo aplicar: {1}"
     },
     {
       "pattern": "^Enter this code on GitHub\\. It expires after ([\\s\\S]*?) minutes\\.$",
-      "replacement": "Ingrese este código en GitHub. Expira después de {1} minutos."
+      "replacement": "Ingrese este código en GitHub. El código vence en {1} min."
     },
     {
       "pattern": "^Enter this code on GitHub\\. It expires after (\\d+) minutes\\.$",
-      "replacement": "Ingrese este código en GitHub. Expira después de {1} minutos."
+      "replacement": "Ingrese este código en GitHub. El código vence en {1} min."
     }
   ]
 }

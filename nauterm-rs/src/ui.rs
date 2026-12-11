@@ -475,14 +475,11 @@ fn item_icon(kind: ItemKind) -> IconName {
 }
 
 fn search_hint(page: Page, language: crate::localization::Language) -> SharedString {
-    crate::localization::text_for(
-        language,
-        if page == Page::Hosts {
-            "workspace.search.hosts.placeholder"
-        } else {
-            "common.action.search"
-        },
-    )
+    if page == Page::Hosts {
+        crate::localization::host_search_hint(language, "workspace.search.hosts.placeholder")
+    } else {
+        crate::localization::text_for(language, "common.action.search")
+    }
 }
 
 #[derive(PartialEq, Eq, Hash)]

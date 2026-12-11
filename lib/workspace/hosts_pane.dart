@@ -630,10 +630,7 @@ class _HostSearchBar extends StatelessWidget {
                         isDense: true,
                         contentPadding: EdgeInsets.zero,
                         border: InputBorder.none,
-                        hintText: tr(
-                          'workspace.search.hosts.placeholder',
-                          fallback: 'Search host:, group:, username:, tag:, or user@host',
-                        ),
+                        hintText: _HostSearchQuery.placeholder(context),
                         hintStyle: TextStyle(
                           color: _text.withValues(alpha: 0.66),
                           fontSize: _WorkspaceControlSize.medium.inputFontSize,
@@ -667,6 +664,11 @@ class _HostSearchBar extends StatelessWidget {
 }
 
 class _HostSearchQuery {
+  static const _hostField = 'host';
+  static const _groupField = 'group';
+  static const _usernameField = 'username';
+  static const _tagField = 'tag';
+
   const _HostSearchQuery({
     required this.terms,
     required this.hosts,
@@ -688,6 +690,24 @@ class _HostSearchQuery {
       usernames.isEmpty &&
       tags.isEmpty;
 
+  static String placeholder(BuildContext context, {bool quickConnect = false}) {
+    return context.tr(
+      quickConnect
+          ? 'workspace.search.quickConnect.placeholder'
+          : 'workspace.search.hosts.placeholder',
+      fallback: quickConnect
+          ? 'Search {hostFilter}, {groupFilter}, {tagFilter}, or {addressExample}'
+          : 'Search {hostFilter}, {groupFilter}, {usernameFilter}, {tagFilter}, or {addressExample}',
+      args: const {
+        'hostFilter': '$_hostField:',
+        'groupFilter': '$_groupField:',
+        'usernameFilter': '$_usernameField:',
+        'tagFilter': '$_tagField:',
+        'addressExample': 'user@example.com',
+      },
+    );
+  }
+
   static _HostSearchQuery parse(String input) {
     final terms = <String>[];
     final hosts = <String>[];
@@ -706,17 +726,17 @@ class _HostSearchQuery {
         final value = token.substring(separator + 1).trim();
         if (value.isNotEmpty) {
           switch (key) {
-            case 'host':
+            case _hostField:
               hosts.add(value);
               continue;
-            case 'group':
+            case _groupField:
               groups.add(value);
               continue;
-            case 'username':
+            case _usernameField:
             case 'user':
               usernames.add(value);
               continue;
-            case 'tag':
+            case _tagField:
               tags.add(value);
               continue;
           }

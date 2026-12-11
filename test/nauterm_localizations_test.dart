@@ -141,6 +141,34 @@ void main() {
     expect(cupertinoCopy, 'Kopii');
   });
 
+  test('translated instructions preserve technical syntax', () async {
+    const instructions = {
+      'settings.terminal.wordBoundaries.description': [r'\t', r'\\'],
+      'settings.terminal.ligatures.description': ['->', '=>', '!='],
+      'settings.sync.s3.customEndpoint.description': ['HTTP', 'HTTPS'],
+      'workspace.import.source.putty.description': ['.reg'],
+      'workspace.keys.import.certificateFilenameRequired': ['-cert.pub'],
+      'terminal.composer.send.hint': ['Shift+Enter'],
+    };
+    for (final locale in [
+      const Locale('es'),
+      const Locale('es', 'ES'),
+      const Locale('es', '419'),
+      const Locale('eo'),
+    ]) {
+      final localizations = await NautermLocalizations.load(locale);
+      for (final entry in instructions.entries) {
+        for (final syntax in entry.value) {
+          expect(
+            localizations.tr(entry.key),
+            contains(syntax),
+            reason: '${locale.toLanguageTag()} ${entry.key}',
+          );
+        }
+      }
+    }
+  });
+
   test('English delegate loads namespaced messages used by the UI', () async {
     final previousLanguage = appLanguage;
     addTearDown(() => setAppLanguage(previousLanguage));
@@ -318,10 +346,6 @@ void main() {
         '排序：从新到旧',
       );
       expect(chinese.tr('No hosts yet'), '暂无主机');
-      expect(
-        chinese.tr('Search host:, group:, username:, tag:, or user@host'),
-        '搜索 host:、group:、username:、tag: 或 user@host',
-      );
       expect(chinese.tr('Saving…'), '正在保存…');
       expect(
         chinese.tr('Untranslated future text'),

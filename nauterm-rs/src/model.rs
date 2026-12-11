@@ -3,6 +3,10 @@ use std::collections::BTreeSet;
 
 pub type Id = u64;
 pub const GROUP_DEPTH_ERROR: &str = "Groups can only be nested two levels deep.";
+pub(crate) const HOST_SEARCH_HOST_FIELD: &str = "host";
+pub(crate) const HOST_SEARCH_GROUP_FIELD: &str = "group";
+pub(crate) const HOST_SEARCH_USERNAME_FIELD: &str = "username";
+pub(crate) const HOST_SEARCH_TAG_FIELD: &str = "tag";
 
 fn group_can_be_nested(groups: &[Group], group: Option<Id>) -> bool {
     group.is_none_or(|id| {
@@ -933,11 +937,11 @@ impl AppState {
             }
             match field {
                 "type" => contains(host.kind.label()),
-                "host" => contains(&host.address) || contains(&host.name),
-                "username" | "user" => contains(&host.username),
+                HOST_SEARCH_HOST_FIELD => contains(&host.address) || contains(&host.name),
+                HOST_SEARCH_USERNAME_FIELD | "user" => contains(&host.username),
                 "protocol" => contains(&host.protocol_summary()),
-                "group" => contains(group),
-                "tag" => host.tags.iter().any(|tag| contains(tag)),
+                HOST_SEARCH_GROUP_FIELD => contains(group),
+                HOST_SEARCH_TAG_FIELD => host.tags.iter().any(|tag| contains(tag)),
                 _ => format!(
                     "{} {} {} {} {} {} {} {} {} {}",
                     host.name,
@@ -1274,7 +1278,8 @@ mod tests {
 
     #[test]
     fn scoped_search_combines_fields_and_is_case_insensitive() {
-        let state = AppState::default();
+        let mut state = AppState::default();
+        state.groups.push(hierarchy_group(1, None));
         let host = Host {
             serial: None,
             icon: None,
@@ -1291,13 +1296,15 @@ mod tests {
             address: "10.0.0.4".into(),
             port: 22,
             username: "admin".into(),
-            group_id: None,
+            group_id: Some(1),
             tags: vec!["Linux".into()],
             credential: None,
             proxy_id: None,
             theme: None,
         };
         assert!(state.host_matches(&host, "host:10.0 user:ADMIN tag:linux"));
+        assert!(state.host_matches(&host, "host:10.0 group:group username:ADMIN tag:linux"));
+        assert!(!state.host_matches(&host, "group:missing"));
         assert!(state.host_matches(&host, "admin@10.0.0"));
         assert!(!state.host_matches(&host, "root@10.0.0"));
         assert!(!state.host_matches(&host, "user:root"));

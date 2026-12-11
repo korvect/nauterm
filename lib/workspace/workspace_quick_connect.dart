@@ -464,10 +464,9 @@ class _QuickConnectHeader extends StatelessWidget {
                             border: InputBorder.none,
                             isDense: true,
                             contentPadding: EdgeInsets.zero,
-                            hintText: tr(
-                              'workspace.search.quickConnect.placeholder',
-                              fallback:
-                                  'Search host:, group:, tag:, or user@host',
+                            hintText: _HostSearchQuery.placeholder(
+                              context,
+                              quickConnect: true,
                             ),
                             hintStyle: TextStyle(
                               color: _text.withValues(alpha: 0.66),

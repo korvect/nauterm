@@ -705,6 +705,120 @@ void main() {
     );
   });
 
+  testWidgets('localized host search hints use working filter syntax', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final previousLanguage = appLanguage;
+    final previousLocalizations = NautermLocalizations.current;
+    final directory = Directory.systemTemp.createTempSync(
+      'nauterm-host-search-',
+    );
+    final paths = NautermPaths(
+      configDirectory: directory,
+      dataDirectory: directory,
+    );
+    File(nautermLinuxDefaultConfigAsset).copySync(paths.configFile.path);
+    addTearDown(() => directory.deleteSync(recursive: true));
+    final controller = NautermWorkspaceController(
+      dataPaths: paths,
+      dataLoader: (_, _) async => const NautermWorkspaceData(
+        groups: [HostGroup(id: 21, name: 'Production')],
+        tags: [TagEntry(id: 31, uuid: 'test-tag', name: 'Linux')],
+        hosts: [
+          HostEntry(
+            id: 41,
+            name: 'Search target',
+            type: NautermHostType.remote,
+            host: 'example.com',
+            username: 'user',
+            groupId: 21,
+            tagUuids: ['test-tag'],
+          ),
+          HostEntry(
+            id: 42,
+            name: 'Other search target',
+            type: NautermHostType.remote,
+            host: 'example.net',
+          ),
+        ],
+      ),
+    );
+    addTearDown(() {
+      controller.dispose();
+      setAppLanguage(previousLanguage);
+      NautermLocalizations.current = previousLocalizations;
+    });
+    await tester.pumpWidget(
+      NautermApp(onOpenSettings: () {}, workspaceController: controller),
+    );
+    await _pumpUntil(
+      tester,
+      () => find.text('Search target').evaluate().isNotEmpty,
+    );
+    final hostSearch = find.descendant(
+      of: find.byKey(const ValueKey('host-search-input')),
+      matching: find.byType(TextField),
+    );
+    for (final (language, prefix, conjunction) in const [
+      (AppLanguage.spanish, 'Buscar por', 'o'),
+      (AppLanguage.spanishSpain, 'Buscar por', 'o'),
+      (AppLanguage.latinAmericanSpanish, 'Buscar por', 'o'),
+      (AppLanguage.esperanto, 'Serĉu laŭ', 'aŭ'),
+    ]) {
+      final localizations = await tester.runAsync(
+        () => NautermLocalizations.load(language.locale!),
+      );
+      setAppLanguage(language);
+      await tester.pump();
+      expect(
+        tester.widget<TextField>(hostSearch).decoration!.hintText,
+        '$prefix host:, group:, username:, tag: $conjunction user@example.com',
+      );
+      await tester.enterText(
+        hostSearch,
+        'host:example.com group:Production username:user tag:Linux',
+      );
+      await tester.pump();
+      expect(find.text('Search target'), findsOneWidget);
+      expect(find.text('Other search target'), findsNothing);
+
+      await tester.tap(
+        find.byTooltip(localizations!.tr('common.label.quickConnect')),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      final quickSearch = find.descendant(
+        of: find.byKey(const ValueKey('quick-connect-direct-row')),
+        matching: find.byType(TextField),
+      );
+      expect(
+        tester.widget<TextField>(quickSearch).decoration!.hintText,
+        '$prefix host:, group:, tag: $conjunction user@example.com',
+      );
+      expect(find.text('Other search target'), findsOneWidget);
+      await tester.enterText(
+        quickSearch,
+        'host:example.com group:Production tag:Linux',
+      );
+      await tester.pump();
+      expect(find.text('Other search target'), findsNothing);
+      await tester.enterText(quickSearch, 'user@example.com');
+      await tester.pump();
+      expect(
+        find.byWidgetPredicate(
+          (widget) => widget is Text && widget.data == 'user@example.com',
+        ),
+        findsOneWidget,
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('workspace toolbar searches can focus and show empty results', (
     tester,
   ) async {

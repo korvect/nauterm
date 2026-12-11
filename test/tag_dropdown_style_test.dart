@@ -108,7 +108,7 @@ void main() {
     await tester.pump();
 
     expect(
-      find.text('Search host:, group:, tag:, or user@host'),
+      find.text('Search host:, group:, tag:, or user@example.com'),
       findsOneWidget,
     );
 

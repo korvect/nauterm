@@ -338,7 +338,10 @@ fn empty_state(message: &'static str, p: Palette, cx: &App) -> Div {
 impl QuickConnect {
     pub fn new(data: AppState, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let search = cx.new(|cx| {
-            InputState::new(window, cx).placeholder("workspace.search.quickConnect.placeholder")
+            InputState::new(window, cx).placeholder(crate::localization::host_search_hint(
+                data.general.language,
+                "workspace.search.quickConnect.placeholder",
+            ))
         });
         let events = cx.subscribe_in(&search, window, |this, _, event: &InputEvent, _, cx| {
             if matches!(event, InputEvent::Change) {
@@ -601,6 +604,15 @@ impl QuickConnect {
 impl Render for QuickConnect {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = Palette::new(self.data.dark);
+        let search_hint = crate::localization::host_search_hint(
+            crate::localization::language(cx),
+            "workspace.search.quickConnect.placeholder",
+        );
+        if self.search.read(cx).presentation().placeholder() != &search_hint {
+            self.search.update(cx, |input, cx| {
+                input.set_placeholder(search_hint.clone(), window, cx);
+            });
+        }
         let query = self.search.read(cx).value();
         let target = typed_target(&query, false);
         let width = (f32::from(window.viewport_size().width) - PANEL_INSET * 2.).clamp(0., 500.);
@@ -728,10 +740,7 @@ impl Render for QuickConnect {
                                     .with_size(px(16.))
                                     .text_color(p.muted),
                             )
-                            .aria_label(crate::localization::text(
-                                cx,
-                                "workspace.search.quickConnect.placeholder",
-                            )),
+                            .aria_label(search_hint),
                     ),
             )
             .child(
