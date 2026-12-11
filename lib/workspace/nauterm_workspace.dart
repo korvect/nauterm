@@ -53,6 +53,7 @@ import '../app/nauterm_theme.dart';
 import '../ui/nauterm_context_menu.dart';
 import '../ui/terminal_theme_preview.dart';
 import '../ui/nauterm_overlay.dart';
+import '../ui/nauterm_tab_strip_scroll.dart';
 import '../ui/nauterm_typography.dart';
 import '../terminal/terminal_config.dart';
 import '../terminal/terminal_controller.dart';

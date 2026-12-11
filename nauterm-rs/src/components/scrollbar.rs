@@ -74,6 +74,7 @@ impl<E: Element + StatefulInteractiveElement> ScrollbarsExt for E {
             handle: None,
             show_bars: true,
             hover_only: false,
+            horizontal_edge_fade: None,
         }
     }
     fn scrollbars_with(self, handle: &ScrollHandle) -> ScrollArea<Self> {
@@ -82,6 +83,7 @@ impl<E: Element + StatefulInteractiveElement> ScrollbarsExt for E {
             handle: Some(handle.clone()),
             show_bars: true,
             hover_only: false,
+            horizontal_edge_fade: None,
         }
     }
     fn scrollbars_hidden(self) -> ScrollArea<Self> {
@@ -90,6 +92,7 @@ impl<E: Element + StatefulInteractiveElement> ScrollbarsExt for E {
             handle: None,
             show_bars: false,
             hover_only: false,
+            horizontal_edge_fade: None,
         }
     }
 }
@@ -100,11 +103,17 @@ pub struct ScrollArea<E: Element + StatefulInteractiveElement> {
     handle: Option<ScrollHandle>,
     show_bars: bool,
     hover_only: bool,
+    horizontal_edge_fade: Option<(Rgba, Pixels)>,
 }
 impl<E: Element + StatefulInteractiveElement> ScrollArea<E> {
     /// Reveal on pointer hover, including while resting over a child option.
     pub fn hover_only(mut self) -> Self {
         self.hover_only = true;
+        self
+    }
+
+    pub fn horizontal_edge_fade(mut self, background: Rgba, width: Pixels) -> Self {
+        self.horizontal_edge_fade = Some((background, width));
         self
     }
 }
@@ -141,6 +150,7 @@ impl<E: Element + StatefulInteractiveElement> RenderOnce for ScrollArea<E> {
             show_bars: self.show_bars,
             hover_only: self.hover_only,
             axes,
+            horizontal_edge_fade: self.horizontal_edge_fade,
         }
     }
 }
@@ -184,6 +194,7 @@ impl RenderOnce for UniformScrollbar {
             show_bars: true,
             hover_only: self.hover_only,
             axes: point(false, true),
+            horizontal_edge_fade: None,
         }
     }
 }
@@ -200,6 +211,7 @@ struct ScrollElement<E: Element> {
     show_bars: bool,
     hover_only: bool,
     axes: Point<bool>,
+    horizontal_edge_fade: Option<(Rgba, Pixels)>,
 }
 fn scroll_maximum(handle: &ScrollHandle, axes: Point<bool>) -> Point<Pixels> {
     let maximum = handle.max_offset();
@@ -208,6 +220,39 @@ fn scroll_maximum(handle: &ScrollHandle, axes: Point<bool>) -> Point<Pixels> {
         if axes.y { maximum.y } else { px(0.) },
     )
 }
+
+fn paint_horizontal_edge_fade(
+    window: &mut Window,
+    bounds: Bounds<Pixels>,
+    handle: &ScrollHandle,
+    background: Rgba,
+    width: Pixels,
+) {
+    let width = width.min(bounds.size.width / 2.);
+    if width <= px(0.) {
+        return;
+    }
+    let before = -handle.offset().x;
+    let after = handle.max_offset().x - before;
+    for (left, distance, angle) in [
+        (bounds.left(), before, 90.),
+        (bounds.right() - width, after, 270.),
+    ] {
+        if distance <= px(0.) {
+            continue;
+        }
+        let opacity = (distance / width).clamp(0., 1.);
+        window.paint_quad(fill(
+            Bounds::new(point(left, bounds.top()), size(width, bounds.size.height)),
+            linear_gradient(
+                angle,
+                linear_color_stop(background.alpha(background.a * opacity), 0.),
+                linear_color_stop(background.alpha(0.), 1.),
+            ),
+        ));
+    }
+}
+
 impl<E: Element> Element for ScrollElement<E> {
     type RequestLayoutState = E::RequestLayoutState;
     type PrepaintState = (E::PrepaintState, Vec<Bar>, Hitbox);
@@ -356,6 +401,17 @@ impl<E: Element> Element for ScrollElement<E> {
         });
         self.content
             .paint(id, inspector, bounds, layout, &mut prepaint.0, window, cx);
+        if self.axes.x
+            && let Some((background, width)) = self.horizontal_edge_fade
+        {
+            paint_horizontal_edge_fade(
+                window,
+                bounds,
+                &self.state.read(cx).handle,
+                background,
+                width,
+            );
+        }
         let viewport = prepaint.2.clone();
         // Aggregate pointer presence for the viewport, independently of GPUI's
         // keyboard modality and child BlockMouseExceptScroll hitboxes. A real

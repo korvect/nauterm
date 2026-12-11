@@ -649,6 +649,7 @@ impl Nauterm {
                                 .when(show_tabs, |view| view.overflow_x_scroll())
                                 .when(!show_tabs, |view| view.overflow_hidden())
                                 .scrollbars_hidden()
+                                .horizontal_edge_fade(p.surface, px(16.))
                                 .flex()
                                 .items_center()
                                 .px(px(6.))

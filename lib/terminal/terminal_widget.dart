@@ -26,6 +26,7 @@ import 'terminal_theme.dart';
 import 'terminal_text_width.dart';
 import '../ui/nauterm_context_menu.dart';
 import '../ui/nauterm_overlay.dart';
+import '../ui/nauterm_tab_strip_scroll.dart';
 
 part 'terminal_view_toolbar.dart';
 part 'terminal_context_menu.dart';

@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -146,6 +147,35 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('the right edge fades even without trailing controls', (
+    tester,
+  ) async {
+    await _pumpApp(tester);
+    final fade = find.byKey(const ValueKey('topbar-right-fade'));
+    final assistant = find.byIcon(LucideIcons.sparkles);
+
+    void expectFade() {
+      final decoration =
+          tester.widget<AnimatedContainer>(fade).decoration! as BoxDecoration;
+      final gradient = decoration.gradient! as LinearGradient;
+      expect(gradient.colors.first.a, 0);
+      expect(gradient.colors.last.a, 1);
+      expect(
+        tester.getSize(fade).width * gradient.stops![1],
+        closeTo(24, 0.01),
+      );
+    }
+
+    expect(assistant, findsNothing);
+    expectFade();
+    await tester.tap(_tab('workspace'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(assistant, findsOneWidget);
+    expectFade();
+    await tester.pumpWidget(const SizedBox.shrink());
+  }, variant: TargetPlatformVariant({TargetPlatform.macOS}));
+
   testWidgets(
     'terminal tabs retain their icon, title and close-button layout',
     (tester) async {
@@ -196,6 +226,56 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  testWidgets('terminal tabs scroll while pinned top tabs stay in place', (
+    tester,
+  ) async {
+    await _pumpApp(tester);
+    for (var index = 0; index < 7; index++) {
+      if (index > 0) {
+        await tester.tap(_tab('vaults'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 280));
+      }
+      await tester.tap(find.text('Terminal'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 280));
+    }
+
+    final strip = find.byKey(const ValueKey('workspace-top-tab-strip'));
+    final scrollable = find.descendant(
+      of: strip,
+      matching: find.byType(Scrollable),
+    );
+    final position = tester.state<ScrollableState>(scrollable).position;
+    expect(position.maxScrollExtent, greaterThan(0));
+    expect(position.pixels, 0);
+    final pinnedTabs = [_tab('vaults'), _tab('sftp'), _tab('workspace')];
+    final pinnedRects = pinnedTabs.map(tester.getRect).toList();
+    expect(tester.getTopLeft(strip).dx - pinnedRects.last.right, 6);
+
+    await tester.sendEventToBinding(
+      PointerScrollEvent(
+        kind: PointerDeviceKind.mouse,
+        position: tester.getCenter(strip),
+        scrollDelta: const Offset(0, 120),
+      ),
+    );
+    await tester.pump();
+    expect(position.pixels, greaterThan(0));
+    expect(pinnedTabs.map(tester.getRect), orderedEquals(pinnedRects));
+    expect(tester.getTopLeft(strip).dx - pinnedRects.last.right, 6);
+    expect(
+      find.descendant(of: strip, matching: find.byType(Scrollbar)),
+      findsNothing,
+    );
+    expect(
+      find.descendant(of: strip, matching: find.byType(RawScrollbar)),
+      findsNothing,
+    );
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  }, variant: TargetPlatformVariant({TargetPlatform.macOS}));
 }
 
 Future<void> _pumpApp(WidgetTester tester) async {

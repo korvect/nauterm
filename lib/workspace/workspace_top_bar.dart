@@ -97,12 +97,8 @@ class _TopBar extends StatelessWidget {
         (usesCustomWindowControls
             ? _topBarControlGap + _linuxWindowControlsWidth
             : _topBarControlGap);
-    final rightOverlayFadeWidth =
-        aiAssistantAvailable || usesCustomWindowControls
-        ? _topBarOverlayFadeWidth
-        : 0.0;
-    final rightOverlayWidth = rightControlAreaWidth + rightOverlayFadeWidth;
-    final rightOverlayFadeStop = rightOverlayFadeWidth / rightOverlayWidth;
+    final rightOverlayWidth = rightControlAreaWidth + _topBarOverlayFadeWidth;
+    final rightOverlayFadeStop = _topBarOverlayFadeWidth / rightOverlayWidth;
 
     return AnimatedContainer(
       duration: _topBarMotionDuration(context, _topBarColorTransitionDuration),
@@ -118,103 +114,123 @@ class _TopBar extends StatelessWidget {
             ),
           ),
           Positioned.fill(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              hitTestBehavior: HitTestBehavior.deferToChild,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SizedBox(
-                    width: isMacOS
-                        ? (isFullscreen ? 14 : _macTrafficLightInset)
-                        : 8,
-                  ),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: isMacOS
+                      ? (isFullscreen ? 14 : _macTrafficLightInset)
+                      : 8,
+                ),
+                _WorkspaceTabButton(
+                  key: const ValueKey('workspace-top-tab:vaults'),
+                  label: _WorkspaceTab.vaults.label,
+                  icon: _WorkspaceTab.vaults.icon,
+                  selected: selectedTab == _WorkspaceTab.vaults,
+                  terminalChrome: terminalChrome,
+                  connectionPageChrome: connectionPageChrome,
+                  terminalTheme: terminalTheme,
+                  onTap: () => onTabSelected(_WorkspaceTab.vaults),
+                  collapseToIconWhenInactive: true,
+                  constrainWidth: false,
+                ),
+                if (sftpTabEnabled) ...[
+                  SizedBox(width: 6),
                   _WorkspaceTabButton(
-                    key: const ValueKey('workspace-top-tab:vaults'),
-                    label: _WorkspaceTab.vaults.label,
-                    icon: _WorkspaceTab.vaults.icon,
-                    selected: selectedTab == _WorkspaceTab.vaults,
+                    key: const ValueKey('workspace-top-tab:sftp'),
+                    label: _WorkspaceTab.sftp.label,
+                    icon: _WorkspaceTab.sftp.icon,
+                    selected: selectedTab == _WorkspaceTab.sftp,
                     terminalChrome: terminalChrome,
                     connectionPageChrome: connectionPageChrome,
                     terminalTheme: terminalTheme,
-                    onTap: () => onTabSelected(_WorkspaceTab.vaults),
+                    onTap: () => onTabSelected(_WorkspaceTab.sftp),
                     collapseToIconWhenInactive: true,
                     constrainWidth: false,
                   ),
-                  if (sftpTabEnabled) ...[
-                    SizedBox(width: 6),
-                    _WorkspaceTabButton(
-                      key: const ValueKey('workspace-top-tab:sftp'),
-                      label: _WorkspaceTab.sftp.label,
-                      icon: _WorkspaceTab.sftp.icon,
-                      selected: selectedTab == _WorkspaceTab.sftp,
-                      terminalChrome: terminalChrome,
-                      connectionPageChrome: connectionPageChrome,
-                      terminalTheme: terminalTheme,
-                      onTap: () => onTabSelected(_WorkspaceTab.sftp),
-                      collapseToIconWhenInactive: true,
-                      constrainWidth: false,
-                    ),
-                  ],
-                  if (workspacePageEnabled) ...[
-                    SizedBox(width: 6),
-                    SizedBox(
-                      width: workspaceTabWidth,
-                      child: _WorkspaceTabButton(
-                        key: const ValueKey('workspace-top-tab:workspace'),
-                        label: currentWorkspace.name,
-                        icon: currentWorkspace.icon,
-                        selected:
-                            selectedTab == _WorkspaceTab.sessions &&
-                            workspacePageActive,
-                        terminalChrome: terminalChrome,
-                        connectionPageChrome: connectionPageChrome,
-                        terminalTheme: terminalTheme,
-                        onTap: onWorkspaceSelected,
-                        constrainWidth: false,
-                      ),
-                    ),
-                  ],
-                  for (final terminalTab in terminalTabs) ...[
-                    SizedBox(width: 6),
-                    _WorkspaceTabButton(
-                      key: ValueKey('terminal-top-tab:${terminalTab.id}'),
-                      label: terminalTab.displayTitle(
-                        selectedViewId: selectedTerminalId == terminalTab.id
-                            ? selectedTerminalViewId
-                            : null,
-                      ),
-                      icon: LucideIcons.squareTerminal,
+                ],
+                if (workspacePageEnabled) ...[
+                  SizedBox(width: 6),
+                  SizedBox(
+                    width: workspaceTabWidth,
+                    child: _WorkspaceTabButton(
+                      key: const ValueKey('workspace-top-tab:workspace'),
+                      label: currentWorkspace.name,
+                      icon: currentWorkspace.icon,
                       selected:
                           selectedTab == _WorkspaceTab.sessions &&
-                          !workspacePageActive &&
-                          selectedTerminalId == terminalTab.id,
+                          workspacePageActive,
                       terminalChrome: terminalChrome,
                       connectionPageChrome: connectionPageChrome,
                       terminalTheme: terminalTheme,
-                      onTap: () => onTerminalTabSelected(terminalTab.id),
-                      onClose: () => onTerminalTabClosed(terminalTab.id),
-                      showBellIndicator:
-                          terminalBellConfig.tabIndicator &&
-                          terminalTab.bellIndicator &&
-                          !(selectedTab == _WorkspaceTab.sessions &&
-                              !workspacePageActive &&
-                              selectedTerminalId == terminalTab.id),
+                      onTap: onWorkspaceSelected,
+                      constrainWidth: false,
                     ),
-                  ],
-                  _TopBarIconButton(
-                    tooltip: tr(
-                      'common.label.quickConnect',
-                      fallback: 'Quick Connect',
-                    ),
-                    onPressed: onQuickConnect,
-                    icon: Icons.add_rounded,
-                    color: foreground,
-                    background: background,
                   ),
-                  SizedBox(width: rightOverlayWidth),
                 ],
-              ),
+                if (terminalTabs.isNotEmpty) const SizedBox(width: 6),
+                Expanded(
+                  child: SizedBox(
+                    height: _topBarHeight,
+                    child: NautermTabStripScroll(
+                      key: const ValueKey('workspace-top-tab-strip'),
+                      builder: (controller) => SingleChildScrollView(
+                        controller: controller,
+                        scrollDirection: Axis.horizontal,
+                        hitTestBehavior: HitTestBehavior.deferToChild,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            for (final (index, terminalTab)
+                                in terminalTabs.indexed) ...[
+                              if (index > 0) const SizedBox(width: 6),
+                              _WorkspaceTabButton(
+                                key: ValueKey(
+                                  'terminal-top-tab:${terminalTab.id}',
+                                ),
+                                label: terminalTab.displayTitle(
+                                  selectedViewId:
+                                      selectedTerminalId == terminalTab.id
+                                      ? selectedTerminalViewId
+                                      : null,
+                                ),
+                                icon: LucideIcons.squareTerminal,
+                                selected:
+                                    selectedTab == _WorkspaceTab.sessions &&
+                                    !workspacePageActive &&
+                                    selectedTerminalId == terminalTab.id,
+                                terminalChrome: terminalChrome,
+                                connectionPageChrome: connectionPageChrome,
+                                terminalTheme: terminalTheme,
+                                onTap: () =>
+                                    onTerminalTabSelected(terminalTab.id),
+                                onClose: () =>
+                                    onTerminalTabClosed(terminalTab.id),
+                                showBellIndicator:
+                                    terminalBellConfig.tabIndicator &&
+                                    terminalTab.bellIndicator &&
+                                    !(selectedTab == _WorkspaceTab.sessions &&
+                                        !workspacePageActive &&
+                                        selectedTerminalId == terminalTab.id),
+                              ),
+                            ],
+                            _TopBarIconButton(
+                              tooltip: tr(
+                                'common.label.quickConnect',
+                                fallback: 'Quick Connect',
+                              ),
+                              onPressed: onQuickConnect,
+                              icon: Icons.add_rounded,
+                              color: foreground,
+                              background: background,
+                            ),
+                            SizedBox(width: rightOverlayWidth),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
           Positioned(
@@ -222,80 +238,83 @@ class _TopBar extends StatelessWidget {
             right: 0,
             bottom: 0,
             width: rightOverlayWidth,
-            child: AnimatedContainer(
-              duration: _topBarMotionDuration(
-                context,
-                _topBarColorTransitionDuration,
-              ),
-              curve: _topBarColorTransitionCurve,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: rightOverlayFadeWidth > 0
-                      ? [
-                          background.withValues(alpha: 0),
-                          background,
-                          background,
-                        ]
-                      : [background, background, background],
-                  stops: [0, rightOverlayFadeStop, 1],
+            child: IgnorePointer(
+              child: AnimatedContainer(
+                key: const ValueKey('topbar-right-fade'),
+                duration: _topBarMotionDuration(
+                  context,
+                  _topBarColorTransitionDuration,
+                ),
+                curve: _topBarColorTransitionCurve,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      background.withValues(alpha: 0),
+                      background,
+                      background,
+                    ],
+                    stops: [0, rightOverlayFadeStop, 1],
+                  ),
                 ),
               ),
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: _WindowDragHandle(
-                      onStartWindowDrag: isFullscreen
-                          ? null
-                          : onStartWindowDrag,
-                      onDoubleTap: isFullscreen
-                          ? null
-                          : onToggleWindowMaximized,
-                    ),
+            ),
+          ),
+          Positioned(
+            top: 0,
+            right: 0,
+            bottom: 0,
+            width: rightControlAreaWidth,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: _WindowDragHandle(
+                    onStartWindowDrag: isFullscreen ? null : onStartWindowDrag,
+                    onDoubleTap: isFullscreen ? null : onToggleWindowMaximized,
                   ),
-                  Positioned.fill(
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        if (aiAssistantAvailable)
-                          _TopBarIconButton(
-                            tooltip: context.tr(
-                              aiAssistantOpen
-                                  ? 'terminal.action.hideAiAssistant'
-                                  : 'terminal.action.showAiAssistant',
-                            ),
-                            onPressed: onAiAssistant,
-                            icon: LucideIcons.sparkles,
-                            color: aiAssistantOpen
-                                ? terminalTheme.primary.accent
-                                : foreground,
-                            background: background,
+                ),
+                Positioned.fill(
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      if (aiAssistantAvailable)
+                        _TopBarIconButton(
+                          tooltip: context.tr(
+                            aiAssistantOpen
+                                ? 'terminal.action.hideAiAssistant'
+                                : 'terminal.action.showAiAssistant',
                           ),
-                        if (terminalToolsAvailable)
-                          _TopBarIconButton(
-                            tooltip: context.tr(
-                              terminalToolsOpen
-                                  ? 'terminal.action.hideTools'
-                                  : 'terminal.action.showTools',
-                            ),
-                            onPressed: onTerminalTools,
-                            icon: LucideIcons.panelRight,
-                            color: terminalToolsOpen
-                                ? terminalTheme.primary.accent
-                                : foreground,
-                            background: background,
+                          onPressed: onAiAssistant,
+                          icon: LucideIcons.sparkles,
+                          color: aiAssistantOpen
+                              ? terminalTheme.primary.accent
+                              : foreground,
+                          background: background,
+                        ),
+                      if (terminalToolsAvailable)
+                        _TopBarIconButton(
+                          tooltip: context.tr(
+                            terminalToolsOpen
+                                ? 'terminal.action.hideTools'
+                                : 'terminal.action.showTools',
                           ),
-                        if (usesCustomWindowControls) ...[
-                          SizedBox(width: _topBarControlGap),
-                          _TopBarInteractiveRegion(
-                            child: _LinuxWindowControls(foreground: foreground),
-                          ),
-                        ] else
-                          SizedBox(width: _topBarControlGap),
-                      ],
-                    ),
+                          onPressed: onTerminalTools,
+                          icon: LucideIcons.panelRight,
+                          color: terminalToolsOpen
+                              ? terminalTheme.primary.accent
+                              : foreground,
+                          background: background,
+                        ),
+                      if (usesCustomWindowControls) ...[
+                        SizedBox(width: _topBarControlGap),
+                        _TopBarInteractiveRegion(
+                          child: _LinuxWindowControls(foreground: foreground),
+                        ),
+                      ] else
+                        SizedBox(width: _topBarControlGap),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ],

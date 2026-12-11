@@ -2575,6 +2575,89 @@ void main() {
     expect(find.text('updated shell title'), findsOneWidget);
   });
 
+  testWidgets('overflowing pane tabs scroll and fade at the clipped edges', (
+    tester,
+  ) async {
+    final controller = TerminalController(
+      driver: MemoryTerminalDriver(columns: 80, rows: 8),
+    );
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        scrollBehavior: const ScrollBehavior().copyWith(
+          platform: TargetPlatform.macOS,
+        ),
+        home: TerminalView(
+          controller: controller,
+          config: defaultTerminalConfig,
+          tabToolbar: TerminalViewTabToolbar(
+            tabs: List.generate(
+              12,
+              (index) => TerminalViewTabToolbarTab(
+                title:
+                    'Terminal session ${(index + 1).toString().padLeft(2, '0')}',
+                selected: index == 0,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final strip = find.byKey(const ValueKey('terminal-view-tab-strip'));
+    final scrollable = find.descendant(
+      of: strip,
+      matching: find.byType(Scrollable),
+    );
+    final position = tester.state<ScrollableState>(scrollable).position;
+    expect(position.maxScrollExtent, greaterThan(0));
+    expect(position.pixels, 0);
+    final fade = find.descendant(
+      of: strip,
+      matching: find.byKey(const ValueKey('tab-strip-edge-fade')),
+    );
+    final size = tester.getSize(fade);
+    final left = Rect.fromLTWH(0, 0, 16, size.height);
+    final right = Rect.fromLTWH(size.width - 16, 0, 16, size.height);
+    void expectFades(List<Rect> edges) {
+      final canvas = TestRecordingCanvas();
+      tester.widget<CustomPaint>(fade).foregroundPainter!.paint(canvas, size);
+      expect(
+        canvas.invocations.map(
+          (call) => call.invocation.positionalArguments.first,
+        ),
+        orderedEquals(edges),
+      );
+    }
+
+    expectFades([right]);
+    for (final (kind, delta) in [
+      (PointerDeviceKind.mouse, const Offset(0, 120)),
+      (PointerDeviceKind.trackpad, const Offset(120, 0)),
+    ]) {
+      final before = position.pixels;
+      await tester.sendEventToBinding(
+        PointerScrollEvent(
+          kind: kind,
+          position: tester.getCenter(strip),
+          scrollDelta: delta,
+        ),
+      );
+      await tester.pump();
+      expect(position.pixels, greaterThan(before));
+    }
+    expectFades([left, right]);
+    position.jumpTo(position.maxScrollExtent);
+    await tester.pump();
+    expectFades([left]);
+
+    expect(
+      find.descendant(of: strip, matching: find.byType(RawScrollbar)),
+      findsNothing,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('composer accepts suggestion with second tab', (tester) async {
     final inputs = <String>[];
     final driver = MemoryTerminalDriver(columns: 80, rows: 8);

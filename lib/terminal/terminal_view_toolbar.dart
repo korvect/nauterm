@@ -42,18 +42,21 @@ class _TerminalViewTabToolbar extends StatelessWidget {
               children: [
                 Expanded(
                   child: showTabStrip
-                      ? ListView.separated(
-                          scrollDirection: Axis.horizontal,
-                          padding: const EdgeInsets.only(left: 6, right: 10),
-                          itemCount: toolbar.tabs.length,
-                          separatorBuilder: (context, index) =>
-                              const SizedBox(width: 4),
-                          itemBuilder: (context, index) {
-                            return _TerminalViewTab(
+                      ? NautermTabStripScroll(
+                          key: const ValueKey('terminal-view-tab-strip'),
+                          edgeFadeColor: theme.primary.background,
+                          builder: (controller) => ListView.separated(
+                            controller: controller,
+                            scrollDirection: Axis.horizontal,
+                            padding: const EdgeInsets.only(left: 6, right: 10),
+                            itemCount: toolbar.tabs.length,
+                            separatorBuilder: (context, index) =>
+                                const SizedBox(width: 4),
+                            itemBuilder: (context, index) => _TerminalViewTab(
                               tab: toolbar.tabs[index],
                               theme: theme,
-                            );
-                          },
+                            ),
+                          ),
                         )
                       : _TerminalViewSessionTitle(
                           fallbackTitle: activeTab?.title ?? '',

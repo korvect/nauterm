@@ -2603,6 +2603,7 @@ impl Nauterm {
     }
 
     fn topbar(&self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let tab_fade_width = px(24.);
         let fullscreen = window.is_fullscreen();
         let palette = Palette::new(self.data.dark);
         let session_page = self.page == Page::Sessions && !self.overview;
@@ -2812,77 +2813,96 @@ impl Nauterm {
             )
             .child(
                 div()
-                    .id("topbar-session-tabs")
+                    .relative()
                     .flex_1()
                     .min_w_0()
                     .h_full()
-                    .overflow_x_scroll()
-                    .scrollbars_hidden()
-                    .flex()
-                    .items_center()
-                    .gap(px(6.))
-                    .role(Role::TabList)
-                    .children(
-                        self.terminals
-                            .in_workspace(self.data.selected_workspace)
-                            .map(|tab| {
-                                let id = tab.id;
-                                let title = tab.title(cx);
-                                let selected = self.page == Page::Sessions
-                                    && !self.overview
-                                    && self.active_terminal() == Some(id);
-                                Tab::new(
-                                    SharedString::from(format!("terminal-tab-{id}")),
-                                    title,
-                                    if tab.show_sftp {
-                                        IconName::Folder
-                                    } else {
-                                        IconName::Terminal
-                                    },
-                                )
-                                .width(if selected { 220. } else { 142. })
-                                .selected(selected)
-                                .bell_indicator(
-                                    self.data.terminal.bell.tab_indicator
-                                        && self.bell_tabs.contains(&id)
-                                        && !selected,
-                                )
-                                .colors(
-                                    if selected {
-                                        active_color
-                                    } else {
-                                        inactive_color
-                                    },
-                                    if selected {
-                                        selected_foreground
-                                    } else {
-                                        foreground
-                                    },
-                                )
-                                .on_click(cx.listener(move |this, _, window, cx| {
-                                    this.show_session(id, false, window, cx);
-                                }))
-                                .on_close(cx.listener(
-                                    move |this, _, window, cx| {
-                                        cx.stop_propagation();
-                                        this.request_tab_close(id, window, cx);
-                                    },
-                                ))
-                            }),
+                    .overflow_hidden()
+                    .child(
+                        div()
+                            .id("topbar-session-tabs")
+                            .size_full()
+                            .overflow_x_scroll()
+                            .scrollbars_hidden()
+                            .flex()
+                            .items_center()
+                            .gap(px(6.))
+                            .role(Role::TabList)
+                            .children(
+                                self.terminals
+                                    .in_workspace(self.data.selected_workspace)
+                                    .map(|tab| {
+                                        let id = tab.id;
+                                        let title = tab.title(cx);
+                                        let selected = self.page == Page::Sessions
+                                            && !self.overview
+                                            && self.active_terminal() == Some(id);
+                                        Tab::new(
+                                            SharedString::from(format!("terminal-tab-{id}")),
+                                            title,
+                                            if tab.show_sftp {
+                                                IconName::Folder
+                                            } else {
+                                                IconName::Terminal
+                                            },
+                                        )
+                                        .width(if selected { 220. } else { 142. })
+                                        .selected(selected)
+                                        .bell_indicator(
+                                            self.data.terminal.bell.tab_indicator
+                                                && self.bell_tabs.contains(&id)
+                                                && !selected,
+                                        )
+                                        .colors(
+                                            if selected {
+                                                active_color
+                                            } else {
+                                                inactive_color
+                                            },
+                                            if selected {
+                                                selected_foreground
+                                            } else {
+                                                foreground
+                                            },
+                                        )
+                                        .on_click(cx.listener(move |this, _, window, cx| {
+                                            this.show_session(id, false, window, cx);
+                                        }))
+                                        .on_close(
+                                            cx.listener(move |this, _, window, cx| {
+                                                cx.stop_propagation();
+                                                this.request_tab_close(id, window, cx);
+                                            }),
+                                        )
+                                    }),
+                            )
+                            .child(
+                                Button::new("new-terminal-tab")
+                                    .ink_ripple(false)
+                                    .toolbar()
+                                    .flex_shrink_0()
+                                    .custom(plain_style)
+                                    .icon(crate::assets::icon(IconName::Plus))
+                                    .tooltip("common.label.quickConnect")
+                                    .on_click(cx.listener(|this, _, window, cx| {
+                                        this.open_quick_connect(false, window, cx)
+                                    })),
+                            )
+                            .child(div().flex_1().min_w(tab_fade_width).h_full()),
                     )
                     .child(
-                        Button::new("new-terminal-tab")
-                            .ink_ripple(false)
-                            .toolbar()
-                            .flex_shrink_0()
-                            .custom(plain_style)
-                            .icon(crate::assets::icon(IconName::Plus))
-                            .tooltip("common.label.quickConnect")
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.open_quick_connect(false, window, cx)
-                            })),
-                    )
-                    .child(div().flex_1().h_full()),
+                        div()
+                            .absolute()
+                            .top_0()
+                            .right_0()
+                            .bottom_0()
+                            .w(tab_fade_width)
+                            .bg(linear_gradient(
+                                90.,
+                                linear_color_stop(painted_bar.alpha(0.), 0.),
+                                linear_color_stop(painted_bar, 1.),
+                            )),
+                    ),
             )
             .when(self.assistant_available(), |bar| {
                 bar.child(
