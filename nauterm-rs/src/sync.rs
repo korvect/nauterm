@@ -171,6 +171,8 @@ pub struct Provider {
 #[derive(Clone, Debug, Default, Deserialize)]
 pub struct Status {
     pub active_provider_id: Option<String>,
+    #[serde(default)]
+    pub sync_keychain_enabled: bool,
     pub sync_snapshot: Option<Version>,
     pub remote_revision: Option<u64>,
     pub remote_snapshot_id: Option<String>,
@@ -331,6 +333,16 @@ impl Service {
     pub async fn refresh_remote_status(&self) -> Result<Status> {
         self.vault
             .dispatch(|db| request(&mut db.inner, json!({"op":"refresh_remote_sync_status"})))
+            .await
+    }
+    pub async fn set_sync_keychain(&self, enabled: bool) -> Result<Status> {
+        self.vault
+            .dispatch(move |db| {
+                request(
+                    &mut db.inner,
+                    json!({"op":"set_sync_keychain","enabled":enabled}),
+                )
+            })
             .await
     }
     pub async fn sync_now(

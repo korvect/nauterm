@@ -241,6 +241,20 @@ Future<Map<String, dynamic>> _saveSyncPreferencesInBackground(
   return Map<String, dynamic>.from(results.first! as Map);
 }
 
+Future<Map<String, dynamic>> _setSyncKeychainInBackground(
+  String databasePath,
+  bool enabled,
+) {
+  return Isolate.run(() {
+    final store = NautermDataStore.openPath(databasePath);
+    try {
+      return store.setSyncKeychain(enabled);
+    } finally {
+      store.dispose();
+    }
+  });
+}
+
 Future<void> _saveGithubTokenInBackground(
   String databasePath,
   String token,
@@ -1336,6 +1350,22 @@ class _SyncPreferencesPanel extends StatelessWidget {
               ],
             ),
           ),
+          const SizedBox(height: 10),
+          Divider(height: 1, thickness: 1, color: _softOutline),
+          const SizedBox(height: 10),
+          _SettingsRow(
+            localizationKey: 'settings.sync.keychain',
+            title: 'Sync Keychain',
+            subtitle: 'Sync keys and identities on this device.',
+            expandTrailing: false,
+            trailing: _SettingsSwitch(
+              key: const ValueKey('settings-sync-keychain'),
+              value: state._syncKeychainEnabled,
+              onChanged: state._changingSyncKeychain || state._githubSyncRunning
+                  ? null
+                  : (value) => unawaited(state._changeSyncKeychain(value)),
+            ),
+          ),
         ],
       ),
     );
@@ -1820,6 +1850,45 @@ extension _SettingsSyncActions on _SettingsPanelState {
     await _persistSyncPreferences(wakeAutoSync: true);
   }
 
+  Future<void> _changeSyncKeychain(bool enabled) async {
+    if (_changingSyncKeychain || enabled == _syncKeychainEnabled) return;
+    _mutate(() => _changingSyncKeychain = true);
+    final action = enabled ? 'enable' : 'disable';
+    final databasePath = _githubSyncDatabasePath;
+    try {
+      final confirmed = await showNautermDialog<bool>(
+        context: context,
+        builder: (context) => _buildSyncActionConfirmation(
+          context,
+          titleKey: 'settings.sync.keychain.$action.title',
+          description: context.tr('settings.sync.keychain.$action.description'),
+          actionKey: 'settings.sync.keychain.$action.action',
+          icon: LucideIcons.keyRound,
+          onCancel: () => Navigator.of(context).pop(false),
+          onConfirm: () => Navigator.of(context).pop(true),
+        ),
+      );
+      if (!mounted || confirmed != true) return;
+      final preferences = await _setSyncKeychainInBackground(
+        databasePath,
+        enabled,
+      );
+      _cacheGithubSyncSetting(databasePath, 'syncPreferences', preferences);
+      if (mounted) {
+        _mutate(() {
+          _syncKeychainEnabled = preferences['sync_keychain_enabled'] == true;
+          _githubSyncStatus = null;
+          _githubSyncStatusIsError = false;
+        });
+      }
+      notifyNautermSyncPreferencesChanged();
+    } on Object catch (error) {
+      if (mounted) _setGithubSyncError(error.toString());
+    } finally {
+      if (mounted) _mutate(() => _changingSyncKeychain = false);
+    }
+  }
+
   void _scheduleSyncPreferencesSave({required bool wakeAutoSync}) {
     _syncPreferencesSaveTimer?.cancel();
     _syncPreferencesSaveTimer = Timer(const Duration(milliseconds: 400), () {
@@ -1855,6 +1924,7 @@ extension _SettingsSyncActions on _SettingsPanelState {
         'syncPreferences',
         <String, dynamic>{
           'active_provider_id': _activeSyncProviderId,
+          'sync_keychain_enabled': _syncKeychainEnabled,
           'sync_snapshot': _syncRevision == null
               ? null
               : <String, dynamic>{
@@ -1918,6 +1988,9 @@ extension _SettingsSyncActions on _SettingsPanelState {
       _s3HasCredentials = result['hasS3Credentials'] as bool? ?? false;
       _cloudProviders = cloudProviders;
       _activeSyncProviderId = preferences['active_provider_id'] as String?;
+      if (!_changingSyncKeychain) {
+        _syncKeychainEnabled = preferences['sync_keychain_enabled'] == true;
+      }
       _syncStrategy = switch (syncConfig['mergeStrategy'] as String?) {
         'local_wins' => _SyncStrategy.localWins,
         'remote_wins' => _SyncStrategy.remoteWins,

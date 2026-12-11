@@ -254,6 +254,7 @@ impl NautermDatabase {
             retention_count.saturating_add(1).clamp(2, 101),
             Some(&path),
         )?;
+        let keychain_enabled = crate::sync::sync_keychain_enabled(&self.connection)?;
         {
             let backup = rusqlite::backup::Backup::new(&source, &mut self.connection)?;
             backup.run_to_completion(32, Duration::from_millis(10), None)?;
@@ -261,6 +262,10 @@ impl NautermDatabase {
         drop(source);
         Self::configure(&self.connection)?;
         Self::ensure_schema(&mut self.connection)?;
+        self.set_app_meta(
+            crate::sync::META_SYNC_KEYCHAIN_ENABLED,
+            &keychain_enabled.to_string(),
+        )?;
         let retention_count = retention_count.clamp(1, 100);
         let files = self.local_sync_backup_files()?;
         let protected: Vec<_> = safety_backup.as_deref().into_iter().collect();
@@ -302,6 +307,8 @@ impl NautermDatabase {
             .transpose()?
             .flatten();
         let mut value = serde_json::to_value(preferences)?;
+        value["sync_keychain_enabled"] =
+            json!(crate::sync::sync_keychain_enabled(&self.connection)?);
         value["remote_revision"] = checkpoint
             .as_ref()
             .and_then(|value| value.0)
@@ -1801,6 +1808,135 @@ mod pull_tests {
     use super::*;
     use crate::object_sync::OpenDalSyncTransport;
     use crate::sync::SyncStrategy;
+
+    #[test]
+    fn cloud_keychain_sync_requires_opt_in_and_local_wins_can_remove_it() {
+        fn add_keychain(database: &mut NautermDatabase, label: &str) -> (i64, i64) {
+            let key = database
+                .save_key(
+                    &serde_json::from_value(json!({
+                        "name": label,
+                        "private_key": "test private key",
+                        "certificate": "test certificate",
+                        "passphrase": "saved passphrase",
+                    }))
+                    .unwrap(),
+                )
+                .unwrap();
+            let identity = database
+                .save_identity(
+                    &serde_json::from_value(json!({
+                        "name": label,
+                        "username": "admin",
+                        "password": "saved password",
+                        "key_id": key,
+                    }))
+                    .unwrap(),
+                )
+                .unwrap();
+            (key, identity)
+        }
+
+        fn enable_keychain(database: &mut NautermDatabase) {
+            let status = database
+                .handle_json_request(r#"{"op":"set_sync_keychain","enabled":true}"#)
+                .unwrap();
+            assert_eq!(status["sync_keychain_enabled"], true);
+        }
+
+        let operator = opendal::Operator::new(opendal::services::Memory::default()).unwrap();
+        let remote =
+            || OpenDalSyncTransport::new(operator.clone(), "keychain.enc".to_string()).unwrap();
+        let master_key = "Remote keychain test 1!";
+        let scope = "cloud:keychain";
+        let sync = |database: &mut NautermDatabase, strategy| {
+            database
+                .object_provider_sync_with_master_key_rotation(
+                    remote(),
+                    scope,
+                    "keychain-test",
+                    Some(master_key),
+                    None,
+                    Some(strategy),
+                )
+                .unwrap();
+        };
+        let pull = |database: &mut NautermDatabase| {
+            database
+                .pull_object_provider(&remote(), Some(master_key), scope)
+                .unwrap();
+        };
+
+        let mut source = NautermDatabase::open_in_memory().unwrap();
+        let (source_key, source_identity) = add_keychain(&mut source, "Source keychain");
+        source
+            .save_group(&HostGroup {
+                name: "Shared group".into(),
+                key_id: Some(source_key),
+                identity_id: Some(source_identity),
+                ..Default::default()
+            })
+            .unwrap();
+        assert_eq!(
+            source.sync_preferences_status().unwrap()["sync_keychain_enabled"],
+            false
+        );
+        sync(&mut source, SyncStrategy::SmartMerge);
+        let mut reader = NautermDatabase::open_in_memory().unwrap();
+        enable_keychain(&mut reader);
+        pull(&mut reader);
+        assert!(reader.list_keys().unwrap().is_empty());
+        assert!(reader.list_identities().unwrap().is_empty());
+        assert!(reader.list_groups().unwrap()[0].key_id.is_none());
+
+        enable_keychain(&mut source);
+        sync(&mut source, SyncStrategy::SmartMerge);
+        let mut local = NautermDatabase::open_in_memory().unwrap();
+        let (local_key, local_identity) = add_keychain(&mut local, "Local keychain");
+        pull(&mut local);
+        let mut group = local.list_groups().unwrap().pop().unwrap();
+        assert!(group.key_id.is_none());
+        assert!(group.identity_id.is_none());
+        group.key_id = Some(local_key);
+        group.identity_id = Some(local_identity);
+        local.save_group(&group).unwrap();
+        pull(&mut local);
+        let group = local.list_groups().unwrap().pop().unwrap();
+        assert_eq!(group.key_id, Some(local_key));
+        assert_eq!(group.identity_id, Some(local_identity));
+        assert_eq!(local.list_keys().unwrap()[0].name, "Local keychain");
+        assert_eq!(local.list_identities().unwrap()[0].name, "Local keychain");
+
+        sync(&mut local, SyncStrategy::SmartMerge);
+        sync(&mut reader, SyncStrategy::SmartMerge);
+        let keys = reader.list_keys().unwrap();
+        assert_eq!(keys.len(), 1);
+        let key = reader.get_key(keys[0].id.unwrap()).unwrap().unwrap();
+        assert_eq!(key.name, "Source keychain");
+        assert_eq!(key.passphrase.as_deref(), Some("saved passphrase"));
+        let identities = reader.list_identities().unwrap();
+        assert_eq!(identities.len(), 1);
+        let identity = reader
+            .get_identity(identities[0].id.unwrap())
+            .unwrap()
+            .unwrap();
+        assert_eq!(identity.password.as_deref(), Some("saved password"));
+        assert_eq!(identity.key_id, key.id);
+        let group = reader.list_groups().unwrap().pop().unwrap();
+        assert_eq!(group.key_id, key.id);
+        assert_eq!(group.identity_id, identity.id);
+
+        sync(&mut local, SyncStrategy::LocalWins);
+        let mut new_device = NautermDatabase::open_in_memory().unwrap();
+        enable_keychain(&mut new_device);
+        pull(&mut new_device);
+        assert!(new_device.list_keys().unwrap().is_empty());
+        assert!(new_device.list_identities().unwrap().is_empty());
+        pull(&mut reader);
+        assert_eq!(reader.list_keys().unwrap().len(), 1);
+        assert_eq!(reader.list_identities().unwrap().len(), 1);
+        assert_eq!(local.list_keys().unwrap().len(), 1);
+    }
 
     #[test]
     fn remote_wins_replaces_local_records_and_keeps_the_remote_snapshot() {

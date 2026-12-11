@@ -742,6 +742,8 @@ class _SettingsPanelState extends State<SettingsPanel> {
   String? _activeSyncProviderId;
   _SyncStrategy _syncStrategy = _SyncStrategy.smartMerge;
   bool _autoSync = false;
+  bool _syncKeychainEnabled = false;
+  bool _changingSyncKeychain = false;
   int? _syncRevision;
   String? _syncSnapshotId;
   int? _remoteSyncRevision;

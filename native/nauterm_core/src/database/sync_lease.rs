@@ -63,6 +63,7 @@ impl DatabaseRequest {
                 | Self::ChangeMasterKey { .. }
                 | Self::RemoveMasterKey { .. }
                 | Self::ForgetSyncKey
+                | Self::SetSyncKeychain { .. }
                 | Self::SaveSyncPreferences { .. }
                 | Self::RefreshRemoteSyncStatus
                 | Self::GithubSaveToken { .. }

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoSwitch;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -2042,6 +2043,111 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('keychain sync confirms both changes before saving', (
+    tester,
+  ) async {
+    final directory = Directory.systemTemp.createTempSync(
+      'nauterm-keychain-sync-',
+    );
+    final databasePath = '${directory.path}/settings.sqlite';
+    final store = NautermDataStore.openPath(databasePath);
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1000, 900);
+    cacheGithubSyncSettingsForTesting(databasePath, {'hasLocalSyncKey': true});
+    settingsRemoteSyncStatusLoaderOverride = (_) async => {};
+    addTearDown(() {
+      clearGithubSyncSettingsCacheForTesting();
+      settingsRemoteSyncStatusLoaderOverride = null;
+      tester.view.resetDevicePixelRatio();
+      tester.view.resetPhysicalSize();
+      store.dispose();
+      directory.deleteSync(recursive: true);
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SettingsPanel(
+          detectExternalEditors: false,
+          syncDatabasePath: databasePath,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('settings-nav-sync')));
+    await tester.pumpAndSettle();
+    final toggle = find.descendant(
+      of: find.byKey(const ValueKey('settings-sync-keychain')),
+      matching: find.byType(CupertinoSwitch),
+    );
+    bool saved() => store.syncPreferences()['sync_keychain_enabled'] == true;
+    bool checked() => tester.widget<CupertinoSwitch>(toggle).value;
+
+    Future<void> waitForSwitch(bool value) async {
+      for (var attempt = 0; attempt < 100 && checked() != value; attempt++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 15)),
+        );
+        await tester.pump();
+      }
+      expect(checked(), value);
+      expect(saved(), value);
+    }
+
+    expect(checked(), isFalse);
+    expect(saved(), isFalse);
+    await tester.ensureVisible(toggle);
+    expect(
+      tester.getTopLeft(toggle).dy,
+      greaterThan(tester.getBottomLeft(find.text('Local Backups')).dy),
+    );
+    expect(
+      tester.getTopRight(toggle).dx,
+      closeTo(tester.getTopRight(find.byType(CupertinoSwitch).first).dx, 0.01),
+    );
+    expect(
+      tester
+          .getSize(find.text('Sync keys and identities on this device.'))
+          .height,
+      lessThan(20),
+    );
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(find.text('Turn on keychain sync?'), findsOneWidget);
+    expect(find.textContaining('encrypted cloud snapshots'), findsOneWidget);
+    expect(saved(), isFalse);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(checked(), isFalse);
+    expect(saved(), isFalse);
+
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Turn on'));
+    await tester.pumpAndSettle();
+    await waitForSwitch(true);
+
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(find.text('Turn off keychain sync?'), findsOneWidget);
+    expect(
+      find.textContaining('already uploaded remain in the cloud'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Local Overwrites Cloud'), findsOneWidget);
+    expect(saved(), isTrue);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(checked(), isTrue);
+    expect(saved(), isTrue);
+
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Turn off'));
+    await tester.pumpAndSettle();
+    await waitForSwitch(false);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('sync key details confirms forgetting and validates rotation', (
     WidgetTester tester,
   ) async {
@@ -2264,7 +2370,16 @@ void main() {
     await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.text('Key'));
+    await tester.scrollUntilVisible(
+      find.text('Key'),
+      -160,
+      scrollable: find
+          .descendant(
+            of: find.byType(ListView),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Key'));
     await tester.pumpAndSettle();

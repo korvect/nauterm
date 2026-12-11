@@ -21,6 +21,7 @@ use zeroize::Zeroizing;
 
 const ENVELOPE_FORMAT_VERSION: u32 = 2;
 const PAYLOAD_FORMAT_VERSION: u32 = 3;
+const PAYLOAD_FORMAT_WITH_OPTIONAL_KEYCHAIN: u32 = 4;
 const KEY_VERSION: u32 = 1;
 const ARGON2_MEMORY_KIB: u32 = 65_536;
 const ARGON2_ITERATIONS: u32 = 3;
@@ -33,6 +34,27 @@ const SNAPSHOT_ID_LENGTH: usize = 16;
 const META_SYNC_DEK: &str = "sync_dek";
 const META_SYNC_VAULT_ID: &str = "sync_vault_id";
 const META_SYNC_ENVELOPE_HEADER: &str = "sync_envelope_header";
+pub(crate) const META_SYNC_KEYCHAIN_ENABLED: &str = "sync_keychain_enabled";
+const KEYCHAIN_TABLES: [&str; 2] = ["keys", "identities"];
+const KEYCHAIN_LINKS: [(&str, &[&str]); 3] = [
+    (
+        "groups",
+        &["identity_uuid", "telnet_identity_uuid", "key_uuid"],
+    ),
+    (
+        "hosts",
+        &["identity_uuid", "telnet_identity_uuid", "key_uuid"],
+    ),
+    ("proxies", &["identity_uuid"]),
+];
+
+pub(crate) fn sync_keychain_enabled(connection: &Connection) -> rusqlite::Result<bool> {
+    connection.query_row(
+        "SELECT EXISTS(SELECT 1 FROM app_metadata WHERE key = ? AND value = 'true')",
+        [META_SYNC_KEYCHAIN_ENABLED],
+        |row| row.get(0),
+    )
+}
 
 fn aes_nonce(bytes: &[u8]) -> Nonce<aes_gcm::aead::consts::U12> {
     Nonce::try_from(bytes).expect("AES-GCM nonce must be 12 bytes")
@@ -175,9 +197,14 @@ pub(crate) fn apply_provider_snapshot(
         .as_ref()
         .filter(|local| local.revision > header.revision)
         .unwrap_or(&header);
-    let imported_records =
-        replace_payload_in_transaction(transaction, &payload, header.schema_version)?;
-    let total_records = payload.tables.values().map(Vec::len).sum();
+    let keychain_enabled = sync_keychain_enabled(transaction)?;
+    let imported_records = replace_payload_in_transaction(
+        transaction,
+        &payload,
+        header.schema_version,
+        keychain_enabled,
+    )?;
+    let total_records = payload.record_count(keychain_enabled);
     store_local_sync_state(transaction, key_header, &sync_key)?;
     remember_revision(transaction, &header, Some(scope))?;
     if load_last_seen_revision(transaction, &header.vault_id, None)?
@@ -239,6 +266,52 @@ struct SyncPayload {
     exported_at: u64,
     source_device_id: String,
     tables: BTreeMap<String, Vec<SyncRecord>>,
+}
+
+impl SyncPayload {
+    fn record_count(&self, keychain_enabled: bool) -> usize {
+        self.tables
+            .iter()
+            .filter(|(name, _)| keychain_enabled || !KEYCHAIN_TABLES.contains(&name.as_str()))
+            .map(|(_, records)| records.len())
+            .sum()
+    }
+
+    fn includes_keychain(&self, keychain_enabled: bool) -> bool {
+        keychain_enabled
+            && KEYCHAIN_TABLES
+                .iter()
+                .any(|name| self.tables.contains_key(*name))
+    }
+
+    fn carry_remote_keychain(&mut self, mut remote: Self) -> Result<(), SyncError> {
+        for name in KEYCHAIN_TABLES {
+            if let Some(records) = remote.tables.remove(name) {
+                self.tables.insert(name.to_owned(), records);
+            }
+        }
+        // Off devices have only their local bindings. Keep the remote bindings
+        // for rows that still exist so opted-in devices can recover them.
+        for (table, columns) in KEYCHAIN_LINKS {
+            let Some(records) = self.tables.get_mut(table) else {
+                continue;
+            };
+            let mut links = BTreeMap::new();
+            for record in remote.tables.get(table).into_iter().flatten() {
+                links.insert(record_string(record, "uuid")?, record);
+            }
+            for record in records {
+                if let Some(previous) = links.get(record_string(record, "uuid")?) {
+                    for &column in columns {
+                        if let Some(value) = previous.get(column) {
+                            record.insert(column.to_owned(), value.clone());
+                        }
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
 }
 
 type SyncRecord = Map<String, Value>;
@@ -592,6 +665,11 @@ fn sync_file(
     };
     let created = original_bytes.is_none();
     let mut imported_records = 0;
+    let keychain_enabled = match file_kind {
+        SyncFileKind::LinkedLocal => true,
+        SyncFileKind::ProviderStaging(_) => sync_keychain_enabled(connection)?,
+    };
+    let mut previous_payload = None;
     let local_key = load_local_sync_dek(connection)?;
     let local_header = load_local_sync_envelope_header(connection)?;
     let (mut previous_header, sync_key) = if let Some(bytes) = original_bytes.as_deref() {
@@ -604,14 +682,23 @@ fn sync_file(
         )?;
         reject_rollback(connection, &remote_header, file_kind.revision_scope())?;
         imported_records = match strategy {
-            SyncStrategy::SmartMerge => {
-                merge_payload(connection, &remote_payload, remote_header.schema_version)?
-            }
+            SyncStrategy::SmartMerge => merge_payload_with_keychain(
+                connection,
+                &remote_payload,
+                remote_header.schema_version,
+                keychain_enabled,
+            )?,
             SyncStrategy::LocalWins => 0,
-            SyncStrategy::RemoteWins => {
-                replace_payload(connection, &remote_payload, remote_header.schema_version)?
-            }
+            SyncStrategy::RemoteWins => replace_payload_with_keychain(
+                connection,
+                &remote_payload,
+                remote_header.schema_version,
+                keychain_enabled,
+            )?,
         };
+        if !keychain_enabled && strategy != SyncStrategy::LocalWins {
+            previous_payload = Some(remote_payload);
+        }
         let header = match local_header {
             Some(mut local_header) => {
                 if local_header.vault_id != remote_header.vault_id {
@@ -672,8 +759,19 @@ fn sync_file(
         }
     }
 
-    let payload = export_payload(connection)?;
-    let total_records = payload.tables.values().map(Vec::len).sum();
+    let mut payload = export_payload_with_keychain(connection, keychain_enabled)?;
+    let total_records = payload.record_count(keychain_enabled);
+    if let Some(remote) = previous_payload {
+        payload.carry_remote_keychain(remote)?;
+    }
+    if KEYCHAIN_TABLES
+        .iter()
+        .any(|name| !payload.tables.contains_key(*name))
+    {
+        // Older clients interpret an omitted table as empty during a cloud
+        // overwrite. Make them reject this payload instead of deleting it.
+        payload.format_version = PAYLOAD_FORMAT_WITH_OPTIONAL_KEYCHAIN;
+    }
     let envelope = encrypt_payload(
         payload,
         master_key,
@@ -927,7 +1025,15 @@ fn remember_revision(
     Ok(())
 }
 
+#[cfg(test)]
 fn export_payload(connection: &Connection) -> Result<SyncPayload, SyncError> {
+    export_payload_with_keychain(connection, true)
+}
+
+fn export_payload_with_keychain(
+    connection: &Connection,
+    keychain_enabled: bool,
+) -> Result<SyncPayload, SyncError> {
     let dek = crate::crypto::local_dek_if_configured(connection)?;
     let source_device_id: String = connection.query_row(
         "SELECT value FROM app_metadata WHERE key = 'device_id'",
@@ -936,9 +1042,12 @@ fn export_payload(connection: &Connection) -> Result<SyncPayload, SyncError> {
     )?;
     let mut tables = BTreeMap::new();
     for table in SYNC_TABLES {
+        if !keychain_enabled && KEYCHAIN_TABLES.contains(&table.name) {
+            continue;
+        }
         tables.insert(
             table.name.to_string(),
-            export_table(connection, table, dek.as_ref())?,
+            export_table(connection, table, dek.as_ref(), keychain_enabled)?,
         );
     }
     Ok(SyncPayload {
@@ -953,6 +1062,7 @@ fn export_table(
     connection: &Connection,
     table: &SyncTable,
     dek: Option<&crate::crypto::Dek>,
+    keychain_enabled: bool,
 ) -> Result<Vec<SyncRecord>, SyncError> {
     let sql = format!(
         "SELECT {} FROM {} {} ORDER BY uuid ASC",
@@ -966,7 +1076,11 @@ fn export_table(
     while let Some(row) = rows.next()? {
         let mut record = Map::new();
         for (index, column) in table.columns.iter().enumerate() {
-            let mut value = json_from_sql_value(row.get_ref(index)?)?;
+            let mut value = if !keychain_enabled && keychain_link(table.name, column).is_some() {
+                Value::Null
+            } else {
+                json_from_sql_value(row.get_ref(index)?)?
+            };
             if is_sensitive_field(table.name, column) {
                 if let (Some(dek), Some(encrypted)) = (dek, value.as_str()) {
                     value = Value::String(crate::crypto::decrypt_field(dek, encrypted)?);
@@ -1049,16 +1163,31 @@ fn list_relation_uuids(
     Ok(values)
 }
 
+#[cfg(test)]
 fn merge_payload(
     connection: &mut Connection,
     payload: &SyncPayload,
     source_schema_version: i32,
 ) -> Result<usize, SyncError> {
+    merge_payload_with_keychain(connection, payload, source_schema_version, true)
+}
+
+fn merge_payload_with_keychain(
+    connection: &mut Connection,
+    payload: &SyncPayload,
+    source_schema_version: i32,
+    keychain_enabled: bool,
+) -> Result<usize, SyncError> {
     validate_payload_tables(payload)?;
     let dek = crate::crypto::local_dek_if_configured(connection)?;
     let transaction = connection.transaction()?;
-    let imported =
-        merge_payload_in_transaction(&transaction, payload, dek.as_ref(), source_schema_version)?;
+    let imported = merge_payload_in_transaction(
+        &transaction,
+        payload,
+        dek.as_ref(),
+        source_schema_version,
+        keychain_enabled,
+    )?;
     transaction.commit()?;
     Ok(imported)
 }
@@ -1068,22 +1197,34 @@ fn merge_payload_in_transaction(
     payload: &SyncPayload,
     dek: Option<&crate::crypto::Dek>,
     source_schema_version: i32,
+    keychain_enabled: bool,
 ) -> Result<usize, SyncError> {
     let mut imported = 0;
-    // Host tag relations are restored while importing each host, so tags must
-    // exist even when the destination database starts empty.
+    let import_keychain = payload.includes_keychain(keychain_enabled);
+    // Resolve keychain links and host tags after their target rows exist.
+    let first = |table: &&SyncTable| table.name == "tags" || KEYCHAIN_TABLES.contains(&table.name);
     for table in SYNC_TABLES
         .iter()
-        .filter(|table| table.name == "tags")
-        .chain(SYNC_TABLES.iter().filter(|table| table.name != "tags"))
+        .filter(first)
+        .chain(SYNC_TABLES.iter().filter(|table| !first(table)))
     {
+        if !import_keychain && KEYCHAIN_TABLES.contains(&table.name) {
+            continue;
+        }
         let records = payload
             .tables
             .get(table.name)
             .map(Vec::as_slice)
             .unwrap_or_default();
         for record in records {
-            if merge_record(transaction, table, record, dek, source_schema_version)? {
+            if merge_record(
+                transaction,
+                table,
+                record,
+                dek,
+                source_schema_version,
+                import_keychain,
+            )? {
                 imported += 1;
             }
         }
@@ -1091,13 +1232,28 @@ fn merge_payload_in_transaction(
     Ok(imported)
 }
 
+#[cfg(test)]
 fn replace_payload(
     connection: &mut Connection,
     payload: &SyncPayload,
     source_schema_version: i32,
 ) -> Result<usize, SyncError> {
+    replace_payload_with_keychain(connection, payload, source_schema_version, true)
+}
+
+fn replace_payload_with_keychain(
+    connection: &mut Connection,
+    payload: &SyncPayload,
+    source_schema_version: i32,
+    keychain_enabled: bool,
+) -> Result<usize, SyncError> {
     let transaction = connection.transaction()?;
-    let imported = replace_payload_in_transaction(&transaction, payload, source_schema_version)?;
+    let imported = replace_payload_in_transaction(
+        &transaction,
+        payload,
+        source_schema_version,
+        keychain_enabled,
+    )?;
     transaction.commit()?;
     Ok(imported)
 }
@@ -1106,20 +1262,89 @@ fn replace_payload_in_transaction(
     transaction: &Transaction<'_>,
     payload: &SyncPayload,
     source_schema_version: i32,
+    keychain_enabled: bool,
 ) -> Result<usize, SyncError> {
     validate_payload_tables(payload)?;
     let dek = crate::crypto::local_dek_if_configured(transaction)?;
+    let links = if payload.includes_keychain(keychain_enabled) {
+        Vec::new()
+    } else {
+        capture_local_keychain_links(transaction, payload)?
+    };
     transaction.execute("DELETE FROM snippet_target_groups", [])?;
     transaction.execute("DELETE FROM snippet_target_hosts", [])?;
     transaction.execute("DELETE FROM host_tags", [])?;
     for table in SYNC_TABLES.iter().rev() {
+        if KEYCHAIN_TABLES.contains(&table.name)
+            && (!keychain_enabled || !payload.tables.contains_key(table.name))
+        {
+            continue;
+        }
         transaction.execute(&format!("DELETE FROM {} {}", table.name, table.filter), [])?;
     }
-    merge_payload_in_transaction(transaction, payload, dek.as_ref(), source_schema_version)
+    let imported = merge_payload_in_transaction(
+        transaction,
+        payload,
+        dek.as_ref(),
+        source_schema_version,
+        keychain_enabled,
+    )?;
+    for (table, columns, rows) in links {
+        let assignments = columns
+            .iter()
+            .enumerate()
+            .map(|(index, column)| format!("{column} = ?{}", index + 2))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let sql = format!("UPDATE {table} SET {assignments} WHERE uuid = ?1");
+        let mut statement = transaction.prepare(&sql)?;
+        for row in rows {
+            statement.execute(params_from_iter(row))?;
+        }
+    }
+    Ok(imported)
+}
+
+type KeychainLinks = (&'static str, &'static [&'static str], Vec<Vec<SqlValue>>);
+
+fn capture_local_keychain_links(
+    transaction: &Transaction<'_>,
+    payload: &SyncPayload,
+) -> Result<Vec<KeychainLinks>, SyncError> {
+    let mut links = Vec::new();
+    for (table, columns) in KEYCHAIN_LINKS {
+        if !payload
+            .tables
+            .get(table)
+            .is_some_and(|rows| !rows.is_empty())
+        {
+            continue;
+        }
+        let condition = columns
+            .iter()
+            .map(|column| format!("{column} IS NOT NULL"))
+            .collect::<Vec<_>>()
+            .join(" OR ");
+        let sql = format!(
+            "SELECT uuid, {} FROM {table} WHERE {condition}",
+            columns.join(", ")
+        );
+        let mut statement = transaction.prepare(&sql)?;
+        let rows = statement
+            .query_map([], |row| {
+                (0..=columns.len()).map(|index| row.get(index)).collect()
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        links.push((table, columns, rows));
+    }
+    Ok(links)
 }
 
 fn validate_payload_tables(payload: &SyncPayload) -> Result<(), SyncError> {
-    if payload.format_version != PAYLOAD_FORMAT_VERSION {
+    if !matches!(
+        payload.format_version,
+        PAYLOAD_FORMAT_VERSION | PAYLOAD_FORMAT_WITH_OPTIONAL_KEYCHAIN
+    ) {
         return Err(SyncError::new(format!(
             "Unsupported sync payload version {}.",
             payload.format_version
@@ -1147,6 +1372,7 @@ fn merge_record(
     record: &SyncRecord,
     dek: Option<&crate::crypto::Dek>,
     source_schema_version: i32,
+    import_keychain: bool,
 ) -> Result<bool, SyncError> {
     validate_record(table, record, source_schema_version)?;
     let uuid = record_string(record, "uuid")?;
@@ -1179,6 +1405,9 @@ fn merge_record(
         .as_ref()
         .is_some_and(|local| !remote_stamp.is_newer_than(local))
     {
+        if import_keychain && local_stamp.as_ref() == Some(&remote_stamp) {
+            return restore_available_keychain_links(transaction, table, record, uuid);
+        }
         return Ok(false);
     }
 
@@ -1186,6 +1415,9 @@ fn merge_record(
         .columns
         .iter()
         .map(|column| {
+            if !import_keychain && keychain_link(table.name, column).is_some() {
+                return Ok(SqlValue::Null);
+            }
             let Some(value) = record.get(*column) else {
                 return Ok(SqlValue::Null);
             };
@@ -1219,6 +1451,7 @@ fn merge_record(
         .iter()
         .filter(|column| {
             **column != "uuid"
+                && (import_keychain || keychain_link(table.name, column).is_none())
                 && !(source_schema_version < 4 && table.name == "keys" && **column == "passphrase")
                 && !(source_schema_version < 6
                     && table.name == "hosts"
@@ -1248,18 +1481,64 @@ fn merge_record(
     Ok(true)
 }
 
+fn restore_available_keychain_links(
+    transaction: &Transaction<'_>,
+    table: &SyncTable,
+    record: &SyncRecord,
+    uuid: &str,
+) -> Result<bool, SyncError> {
+    // An equal-stamp row can predate this device's keychain opt-in. Fill links
+    // that have become resolvable while keeping any existing local selection.
+    let mut changed = false;
+    for &column in keychain_columns(table.name) {
+        let Some(target) = keychain_link(table.name, column) else {
+            continue;
+        };
+        if let Some(binding) = record
+            .get(column)
+            .and_then(Value::as_str)
+            .filter(|value| is_uuid_value(value))
+        {
+            changed |= transaction.execute(
+                &format!(
+                    "UPDATE {} SET {column} = ?2 WHERE uuid = ?1 AND {column} IS NULL
+                     AND EXISTS(SELECT 1 FROM {target} WHERE uuid = ?2)",
+                    table.name
+                ),
+                params![uuid, binding],
+            )? > 0;
+        }
+    }
+    Ok(changed)
+}
+
+fn keychain_columns(table: &str) -> &'static [&'static str] {
+    KEYCHAIN_LINKS
+        .iter()
+        .find(|(name, _)| *name == table)
+        .map_or(&[], |(_, columns)| columns)
+}
+
+fn keychain_link(table: &str, column: &str) -> Option<&'static str> {
+    if !keychain_columns(table).contains(&column) {
+        return None;
+    }
+    Some(if column == "key_uuid" {
+        "keys"
+    } else {
+        "identities"
+    })
+}
+
 fn weak_reference_target(table: &str, column: &str) -> Option<&'static str> {
     match (table, column) {
         ("identities", "key_uuid") => Some("keys"),
-        ("proxies", "identity_uuid") => Some("identities"),
         ("hosts", "group_uuid") => Some("groups"),
-        ("hosts", "key_uuid") => Some("keys"),
-        ("hosts", "identity_uuid" | "telnet_identity_uuid") => Some("identities"),
         ("hosts", "proxy_uuid") => Some("proxies"),
         ("port_forwards", "host_uuid") => Some("hosts"),
         ("snippets", "package_uuid") => Some("snippet_packages"),
         ("sftp_favorites", "host_uuid") => Some("hosts"),
-        _ => None,
+        _ => keychain_link(table, column),
     }
 }
 
@@ -1408,7 +1687,7 @@ fn insert_snippet_targets(
     Ok(())
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Eq)]
 struct SyncStamp {
     updated_at: i64,
     version: i64,

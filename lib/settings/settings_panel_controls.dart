@@ -723,6 +723,7 @@ class _SettingsRow extends StatelessWidget {
     required this.subtitle,
     required this.trailing,
     this.showSubtitle = true,
+    this.expandTrailing = true,
     this.localizationKey,
     this.labelLocalizationKey,
   });
@@ -731,6 +732,7 @@ class _SettingsRow extends StatelessWidget {
   final String subtitle;
   final Widget trailing;
   final bool showSubtitle;
+  final bool expandTrailing;
   final String? localizationKey;
   final String? labelLocalizationKey;
 
@@ -771,7 +773,8 @@ class _SettingsRow extends StatelessWidget {
     );
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (constraints.maxWidth < _settingsStackedRowBreakpoint) {
+        if (expandTrailing &&
+            constraints.maxWidth < _settingsStackedRowBreakpoint) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -792,7 +795,7 @@ class _SettingsRow extends StatelessWidget {
           children: [
             Expanded(child: labels),
             SizedBox(width: 16),
-            Expanded(child: trailing),
+            if (expandTrailing) Expanded(child: trailing) else trailing,
           ],
         );
       },
@@ -808,7 +811,7 @@ class _SettingsSwitch extends StatelessWidget {
   });
 
   final bool value;
-  final ValueChanged<bool> onChanged;
+  final ValueChanged<bool>? onChanged;
 
   @override
   Widget build(BuildContext context) {

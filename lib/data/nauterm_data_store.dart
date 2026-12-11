@@ -2265,6 +2265,12 @@ class NautermDataStore {
     );
   }
 
+  Map<String, dynamic> setSyncKeychain(bool enabled) {
+    return Map<String, dynamic>.from(
+      _call('set_sync_keychain', {'enabled': enabled}) as Map,
+    );
+  }
+
   Map<String, dynamic> cloudSaveProvider({
     required Map<String, dynamic> provider,
     Map<String, String>? credentials,

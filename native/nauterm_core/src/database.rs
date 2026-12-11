@@ -1080,6 +1080,9 @@ enum DatabaseRequest {
     },
     SyncPreferences,
     RefreshRemoteSyncStatus,
+    SetSyncKeychain {
+        enabled: bool,
+    },
     SaveSyncPreferences {
         preferences: crate::cloud_sync::SyncPreferences,
     },
@@ -2267,6 +2270,13 @@ impl NautermDatabase {
             }
             DatabaseRequest::SyncPreferences => self.sync_preferences_status()?,
             DatabaseRequest::RefreshRemoteSyncStatus => self.refresh_remote_sync_status()?,
+            DatabaseRequest::SetSyncKeychain { enabled } => {
+                self.set_app_meta(
+                    crate::sync::META_SYNC_KEYCHAIN_ENABLED,
+                    &enabled.to_string(),
+                )?;
+                self.sync_preferences_status()?
+            }
             DatabaseRequest::SaveSyncPreferences { preferences } => {
                 self.save_sync_preferences(&preferences)?;
                 self.sync_preferences_status()?

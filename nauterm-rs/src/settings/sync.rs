@@ -64,9 +64,11 @@ pub struct Panel {
     remove_focus: FocusHandle,
     backups_open: bool,
     confirm: Option<Backup>,
+    confirm_keychain: Option<bool>,
     focus: FocusHandle,
     backup_focus: FocusHandle,
     confirm_focus: FocusHandle,
+    keychain_confirm_focus: FocusHandle,
     scroll: ScrollHandle,
     _events: Vec<Subscription>,
 }
@@ -181,9 +183,11 @@ impl Panel {
             remove_focus: cx.focus_handle(),
             backups_open: false,
             confirm: None,
+            confirm_keychain: None,
             focus: cx.focus_handle(),
             backup_focus: cx.focus_handle(),
             confirm_focus: cx.focus_handle(),
+            keychain_confirm_focus: cx.focus_handle(),
             scroll: ScrollHandle::default(),
             _events: events,
         }
@@ -349,6 +353,84 @@ impl Panel {
         })
         .detach();
         cx.notify();
+    }
+    fn set_sync_keychain(&mut self, enabled: bool, cx: &mut Context<Self>) {
+        if self.busy() {
+            return;
+        }
+        let Some(service) = self.service.clone() else {
+            return;
+        };
+        self.confirm_keychain = None;
+        self.mutating = true;
+        self.error = None;
+        cx.spawn(async move |this, cx| {
+            let result = service.set_sync_keychain(enabled).await;
+            let _ = this.update(cx, |this, cx| {
+                this.mutating = false;
+                let success = result.is_ok();
+                match result {
+                    Ok(status) => {
+                        if let Some(overview) = this.overview.as_mut() {
+                            overview.status = status;
+                        }
+                    }
+                    Err(error) => this.error = Some(error.to_string()),
+                }
+                cx.emit(Event::Settled(success));
+                cx.notify();
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    fn keychain_confirmation(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let enabled = self.confirm_keychain?;
+        let (title, description, action) = if enabled {
+            (
+                "settings.sync.keychain.enable.title",
+                "settings.sync.keychain.enable.description",
+                "settings.sync.keychain.enable.action",
+            )
+        } else {
+            (
+                "settings.sync.keychain.disable.title",
+                "settings.sync.keychain.disable.description",
+                "settings.sync.keychain.disable.action",
+            )
+        };
+        Some(
+            Dialog::new("sync-keychain-confirm", title)
+                .focus_scope(&self.keychain_confirm_focus)
+                .return_focus(&self.focus)
+                .on_dismiss(cx.listener(|this, _, _, cx| {
+                    this.confirm_keychain = None;
+                    cx.notify();
+                }))
+                .content(
+                    DialogFrame::new("sync-keychain-confirm-frame", title)
+                        .colors(self.colors())
+                        .content(div().child(crate::localization::text(cx, description)))
+                        .action(
+                            Button::new("cancel-sync-keychain")
+                                .outline()
+                                .label("common.action.cancel")
+                                .on_click(|_, window, cx| Modal::dismiss(window, cx)),
+                        )
+                        .action(
+                            Button::new("confirm-sync-keychain")
+                                .primary()
+                                .label(action)
+                                .disabled(self.busy())
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    Modal::dismiss(window, cx);
+                                    this.set_sync_keychain(enabled, cx);
+                                })),
+                        ),
+                )
+                .into_any_element(),
+        )
     }
     fn show_backups(&mut self, cx: &mut Context<Self>) {
         if self.busy() {
@@ -529,6 +611,15 @@ impl Panel {
         subtitle: &'static str,
         control: impl IntoElement,
     ) -> AnyElement {
+        self.row_with_trailing(title, subtitle, div().flex_1().min_w_0().child(control))
+    }
+
+    fn row_with_trailing(
+        &self,
+        title: &'static str,
+        subtitle: &'static str,
+        trailing: impl IntoElement,
+    ) -> AnyElement {
         div()
             .w_full()
             .flex()
@@ -553,7 +644,7 @@ impl Panel {
                             .child(crate::localization::text_for(self.language, subtitle)),
                     ),
             )
-            .child(div().flex_1().min_w_0().child(control))
+            .child(trailing)
             .into_any_element()
     }
     fn field(
@@ -1209,6 +1300,30 @@ impl Render for Panel {
                                         ),
                                 ),
                         ),
+                    )
+                    .child(
+                        div().border_t_1().border_color(p.border).pt(px(10.)).child(
+                            self.row_with_trailing(
+                                "settings.sync.keychain.label",
+                                "settings.sync.keychain.description",
+                                div().flex_shrink_0().child(
+                                    Switch::new(
+                                        "sync-keychain",
+                                        "settings.sync.keychain.label",
+                                        self.overview.as_ref().is_some_and(|overview| {
+                                            overview.status.sync_keychain_enabled
+                                        }),
+                                    )
+                                    .disabled(self.busy() || self.overview.is_none())
+                                    .on_change(cx.listener(
+                                        |this, enabled, _, cx| {
+                                            this.confirm_keychain = Some(*enabled);
+                                            cx.notify();
+                                        },
+                                    )),
+                                ),
+                            ),
+                        ),
                     ),
             )
             .when_some(self.notice.clone(), |view, notice| {
@@ -1258,6 +1373,7 @@ impl Render for Panel {
             )
             .children(self.backups_modal(cx))
             .children(self.restore_dialog(cx))
+            .children(self.keychain_confirmation(cx))
             .children(self.provider_catalog(cx))
             .children(self.provider_editor(cx))
             .children(self.remove_provider_dialog(cx))
