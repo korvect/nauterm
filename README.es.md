@@ -18,7 +18,7 @@
   <a href="README.md">English</a> · <a href="README.zh-CN.md">简体中文</a> · <a href="README.zh-Hant.md">繁體中文</a> · Español · <a href="README.eo.md">Esperanto</a>
 </p>
 
-Nauterm reúne intérpretes de comandos locales, conexiones remotas, transferencia
+Nauterm reúne shells locales, conexiones remotas, transferencia
 de archivos, reenvío de puertos, comandos reutilizables y sincronización cifrada
 en una sola aplicación de escritorio. Tú decides dónde se guardan tus datos.
 Se cifran en el disco y los proveedores de sincronización solo reciben datos
@@ -51,7 +51,7 @@ mismo destino de sincronización y la misma clave maestra en los dos.
 
 **Terminal y conexiones**
 
-- Intérpretes de comandos locales y conexiones SSH, Mosh, Telnet y serie.
+- Shells locales y conexiones SSH, Mosh, Telnet y serie.
 - Pestañas, paneles divididos y navegación por espacios de trabajo.
 - Eco local predictivo y adaptativo para conexiones SSH con latencia alta.
 - Verificación de claves de equipos mediante un archivo `known_hosts` gestionado por Nauterm.
@@ -66,8 +66,8 @@ mismo destino de sincronización y la misma clave maestra en los dos.
 - Edición de archivos remotos con tu editor local preferido.
 - Importación de equipos desde CSV, OpenSSH, PuTTY, MobaXterm y SecureCRT.
 - Paquetes de fragmentos de código de ámbito global, por grupo o por equipo.
-- Búsqueda en el historial del intérprete de comandos y grabaciones cifradas
-  opcionales del terminal.
+- Búsqueda en el historial del shell y grabaciones cifradas opcionales del
+  terminal.
 - Temas claros y oscuros para el terminal, con tipografías y colores personalizables.
 
 **Sincronización y copias de seguridad cifradas**

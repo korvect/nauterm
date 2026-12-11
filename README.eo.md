@@ -55,7 +55,7 @@ kunhavigi gastigantojn kaj aliajn rimedojn.
 - Adapta loka prognoza eĥo por SSH-konektoj kun granda latenteco.
 - Kontrolo de gastigantaj ŝlosiloj per dosiero `known_hosts` administrata de Nauterm.
 - Pasvortoj, privataj ŝlosiloj, atestiloj, sekurecaj ŝlosiloj FIDO2,
-  reuzeblaj identecoj, perantoj kaj lanĉaj komandoj.
+  reuzeblaj identecoj, prokuriloj kaj lanĉaj komandoj.
 - Loka, fora kaj dinamika (SOCKS5) pordplusendo.
 - Malfermo de ligiloj `ssh://`, `sftp://` kaj `telnet://` el aliaj aplikaĵoj.
 
@@ -65,7 +65,7 @@ kunhavigi gastigantojn kaj aliajn rimedojn.
 - Redaktado de foraj dosieroj per via preferata loka redaktilo.
 - Importo de gastigantoj el CSV, OpenSSH, PuTTY, MobaXterm kaj SecureCRT.
 - Pakaĵoj de kodfragmentoj kun amplekso komuna, grupa aŭ laŭ gastiganto.
-- Serĉebla ŝelkomanda historio kaj laŭvolaj ĉifritaj registradoj de la terminalo.
+- Serĉebla historio de la ŝelo kaj laŭvolaj ĉifritaj registradoj de la terminalo.
 - Helaj kaj malhelaj terminalaj temoj kun agordeblaj tiparoj kaj koloroj.
 
 **Ĉifrita sinkronigo kaj sekurkopioj**

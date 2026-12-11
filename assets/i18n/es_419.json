@@ -50,7 +50,7 @@
   "workspace.serial.invalidSettings": "Ingrese un puerto serie y una velocidad en baudios válida y mayor que cero.",
   "workspace.serial.empty.description": "No se han encontrado dispositivos serie. Ingrese una ruta manualmente.",
   "workspace.terminalTools.ai.waiting.description": "El asistente de IA está disponible después de abrir una terminal.",
-  "workspace.terminalTools.shellHistory.empty": "Esta terminal no tiene historial de comandos.",
+  "workspace.terminalTools.shellHistory.empty": "Esta terminal no tiene historial del shell.",
   "workspace.terminalTools.mode.settings": "Configuración de la terminal",
   "_patterns": [
     {
