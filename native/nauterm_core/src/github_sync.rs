@@ -230,7 +230,11 @@ pub fn validate_repository_url(value: &str) -> Result<(), GithubSyncError> {
 enum RemoteVault {
     EmptyRepository,
     Missing,
-    Present { bytes: Vec<u8>, blob_sha: String },
+    Present {
+        bytes: Vec<u8>,
+        blob_sha: String,
+        commit_sha: String,
+    },
 }
 
 impl GithubClient {
@@ -271,8 +275,16 @@ impl GithubClient {
     }
 
     pub fn fetch_current(&self) -> Result<Option<Vec<u8>>, GithubSyncError> {
+        Ok(self.fetch_current_with_commit()?.map(|(bytes, _)| bytes))
+    }
+
+    pub(crate) fn fetch_current_with_commit(
+        &self,
+    ) -> Result<Option<(Vec<u8>, String)>, GithubSyncError> {
         Ok(match self.fetch_current_blob()? {
-            RemoteVault::Present { bytes, .. } => Some(bytes),
+            RemoteVault::Present {
+                bytes, commit_sha, ..
+            } => Some((bytes, commit_sha)),
             RemoteVault::EmptyRepository | RemoteVault::Missing => None,
         })
     }
@@ -430,6 +442,7 @@ impl GithubClient {
         Ok(RemoteVault::Present {
             bytes,
             blob_sha: blob_sha.to_string(),
+            commit_sha: commit_sha.to_string(),
         })
     }
 
@@ -533,7 +546,9 @@ where
         let (remote_bytes, current_blob_sha, empty_repository) = match remote {
             RemoteVault::EmptyRepository => (None, None, true),
             RemoteVault::Missing => (None, None, false),
-            RemoteVault::Present { bytes, blob_sha } => (Some(bytes), Some(blob_sha), false),
+            RemoteVault::Present {
+                bytes, blob_sha, ..
+            } => (Some(bytes), Some(blob_sha), false),
         };
         let payload = build_payload(remote_bytes)?;
         let push = if empty_repository {

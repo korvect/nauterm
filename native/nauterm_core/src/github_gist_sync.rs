@@ -98,6 +98,12 @@ impl GithubGistClient {
     }
 
     pub fn fetch_current(&self) -> Result<Option<Vec<u8>>, GithubSyncError> {
+        Ok(self.fetch_current_with_version()?.map(|(bytes, _)| bytes))
+    }
+
+    pub(crate) fn fetch_current_with_version(
+        &self,
+    ) -> Result<Option<(Vec<u8>, String)>, GithubSyncError> {
         if self.cfg.gist_id.is_empty() {
             return Ok(None);
         }
@@ -111,18 +117,21 @@ impl GithubGistClient {
         let Some(file) = body["files"].get(&self.cfg.filename) else {
             return Ok(None);
         };
-        if file["truncated"].as_bool().unwrap_or(false) {
+        let bytes = if file["truncated"].as_bool().unwrap_or(false) {
             let raw_url = file["raw_url"]
                 .as_str()
                 .ok_or_else(|| GithubSyncError::new("Truncated Gist file has no raw URL."))?;
-            let bytes =
-                expect_ok(self.client.get(raw_url).headers(self.headers()?).send()?)?.bytes()?;
-            return Ok(Some(bytes.to_vec()));
-        }
-        let content = file["content"]
-            .as_str()
-            .ok_or_else(|| GithubSyncError::new("GitHub Gist file has no content."))?;
-        Ok(Some(content.as_bytes().to_vec()))
+            expect_ok(self.client.get(raw_url).headers(self.headers()?).send()?)?
+                .bytes()?
+                .to_vec()
+        } else {
+            file["content"]
+                .as_str()
+                .ok_or_else(|| GithubSyncError::new("GitHub Gist file has no content."))?
+                .as_bytes()
+                .to_vec()
+        };
+        Ok(Some((bytes, gist_version(&body).to_string())))
     }
 
     pub fn write(&self, bytes: &[u8]) -> Result<GithubGistWriteResult, GithubSyncError> {
@@ -246,16 +255,19 @@ fn parse_write_response(body: Value) -> Result<GithubGistWriteResult, GithubSync
     let gist_id = body["id"]
         .as_str()
         .ok_or_else(|| GithubSyncError::new("GitHub Gist response has no ID."))?;
-    let version = body["history"]
+    Ok(GithubGistWriteResult {
+        gist_id: gist_id.to_string(),
+        version: gist_version(&body).to_string(),
+    })
+}
+
+fn gist_version(body: &Value) -> &str {
+    body["history"]
         .as_array()
         .and_then(|history| history.first())
         .and_then(|entry| entry["version"].as_str())
         .or_else(|| body["updated_at"].as_str())
-        .unwrap_or_default();
-    Ok(GithubGistWriteResult {
-        gist_id: gist_id.to_string(),
-        version: version.to_string(),
-    })
+        .unwrap_or_default()
 }
 
 #[cfg(test)]

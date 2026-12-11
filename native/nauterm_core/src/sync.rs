@@ -135,6 +135,65 @@ pub(crate) struct RemoteSyncStatus {
     pub snapshot_id: String,
 }
 
+#[derive(Debug, Serialize)]
+pub(crate) struct PulledSyncSnapshot {
+    pub revision: u64,
+    pub snapshot_id: String,
+    pub imported_records: usize,
+    pub total_records: usize,
+    pub synced_at: u64,
+}
+
+pub(crate) fn apply_provider_snapshot(
+    transaction: &Transaction<'_>,
+    bytes: &[u8],
+    master_key: Option<&str>,
+    scope: &str,
+) -> Result<PulledSyncSnapshot, SyncError> {
+    let schema_version = transaction.query_row("PRAGMA user_version", [], |row| row.get(0))?;
+    let local_key = load_local_sync_dek(transaction)?;
+    let (header, payload, sync_key) = read_sync_snapshot(
+        transaction,
+        bytes,
+        master_key,
+        local_key.as_deref(),
+        schema_version,
+    )?;
+    reject_rollback(transaction, &header, Some(scope))?;
+    // The saved header provides the key wrapping for future uploads. An
+    // older snapshot on another provider can still use a previous Master Key.
+    let local_header = load_local_sync_envelope_header(transaction)?;
+    if local_header
+        .as_ref()
+        .is_some_and(|local| local.vault_id != header.vault_id)
+    {
+        return Err(SyncError::new(
+            "This device is already linked to a different sync vault.",
+        ));
+    }
+    let key_header = local_header
+        .as_ref()
+        .filter(|local| local.revision > header.revision)
+        .unwrap_or(&header);
+    let imported_records =
+        replace_payload_in_transaction(transaction, &payload, header.schema_version)?;
+    let total_records = payload.tables.values().map(Vec::len).sum();
+    store_local_sync_state(transaction, key_header, &sync_key)?;
+    remember_revision(transaction, &header, Some(scope))?;
+    if load_last_seen_revision(transaction, &header.vault_id, None)?
+        .is_none_or(|revision| header.revision > revision)
+    {
+        remember_revision(transaction, &header, None)?;
+    }
+    Ok(PulledSyncSnapshot {
+        revision: header.revision,
+        snapshot_id: header.snapshot_id,
+        imported_records,
+        total_records,
+        synced_at: unix_millis(),
+    })
+}
+
 pub(crate) fn inspect_envelope(
     bytes: &[u8],
     current_schema_version: i32,
@@ -536,16 +595,13 @@ fn sync_file(
     let local_key = load_local_sync_dek(connection)?;
     let local_header = load_local_sync_envelope_header(connection)?;
     let (mut previous_header, sync_key) = if let Some(bytes) = original_bytes.as_deref() {
-        let envelope: SyncEnvelope = serde_json::from_slice(bytes)?;
-        if let Some(local_vault_id) = load_local_sync_vault_id(connection)? {
-            if local_vault_id != envelope.header.vault_id {
-                return Err(SyncError::new(
-                    "This device is already linked to a different sync vault.",
-                ));
-            }
-        }
-        let (remote_header, remote_payload, key) =
-            decrypt_envelope(envelope, master_key, local_key.as_deref(), schema_version)?;
+        let (remote_header, remote_payload, key) = read_sync_snapshot(
+            connection,
+            bytes,
+            master_key,
+            local_key.as_deref(),
+            schema_version,
+        )?;
         reject_rollback(connection, &remote_header, file_kind.revision_scope())?;
         imported_records = match strategy {
             SyncStrategy::SmartMerge => {
@@ -780,9 +836,19 @@ fn save_local_sync_state(
     header: &SyncEnvelopeHeader,
     sync_dek: &[u8; 32],
 ) -> Result<(), SyncError> {
+    let transaction = connection.unchecked_transaction()?;
+    store_local_sync_state(&transaction, header, sync_dek)?;
+    transaction.commit()?;
+    Ok(())
+}
+
+fn store_local_sync_state(
+    transaction: &Transaction<'_>,
+    header: &SyncEnvelopeHeader,
+    sync_dek: &[u8; 32],
+) -> Result<(), SyncError> {
     let encoded = Zeroizing::new(STANDARD.encode(sync_dek));
     let encoded_header = serde_json::to_string(header)?;
-    let transaction = connection.unchecked_transaction()?;
     for (key, value) in [
         (META_SYNC_DEK, encoded.as_str()),
         (META_SYNC_VAULT_ID, header.vault_id.as_str()),
@@ -799,7 +865,6 @@ fn save_local_sync_state(
             params![key, value],
         )?;
     }
-    transaction.commit()?;
     Ok(())
 }
 
@@ -1031,19 +1096,26 @@ fn replace_payload(
     payload: &SyncPayload,
     source_schema_version: i32,
 ) -> Result<usize, SyncError> {
-    validate_payload_tables(payload)?;
-    let dek = crate::crypto::local_dek_if_configured(connection)?;
     let transaction = connection.transaction()?;
+    let imported = replace_payload_in_transaction(&transaction, payload, source_schema_version)?;
+    transaction.commit()?;
+    Ok(imported)
+}
+
+fn replace_payload_in_transaction(
+    transaction: &Transaction<'_>,
+    payload: &SyncPayload,
+    source_schema_version: i32,
+) -> Result<usize, SyncError> {
+    validate_payload_tables(payload)?;
+    let dek = crate::crypto::local_dek_if_configured(transaction)?;
     transaction.execute("DELETE FROM snippet_target_groups", [])?;
     transaction.execute("DELETE FROM snippet_target_hosts", [])?;
     transaction.execute("DELETE FROM host_tags", [])?;
     for table in SYNC_TABLES.iter().rev() {
         transaction.execute(&format!("DELETE FROM {} {}", table.name, table.filter), [])?;
     }
-    let imported =
-        merge_payload_in_transaction(&transaction, payload, dek.as_ref(), source_schema_version)?;
-    transaction.commit()?;
-    Ok(imported)
+    merge_payload_in_transaction(transaction, payload, dek.as_ref(), source_schema_version)
 }
 
 fn validate_payload_tables(payload: &SyncPayload) -> Result<(), SyncError> {
@@ -1425,6 +1497,22 @@ fn encrypt_payload(
         header,
         payload: STANDARD.encode(ciphertext),
     })
+}
+
+fn read_sync_snapshot(
+    connection: &Connection,
+    bytes: &[u8],
+    master_key: Option<&str>,
+    local_sync_key: Option<&[u8; 32]>,
+    current_schema_version: i32,
+) -> Result<(SyncEnvelopeHeader, SyncPayload, Zeroizing<[u8; 32]>), SyncError> {
+    let envelope: SyncEnvelope = serde_json::from_slice(bytes)?;
+    if load_local_sync_vault_id(connection)?.is_some_and(|id| id != envelope.header.vault_id) {
+        return Err(SyncError::new(
+            "This device is already linked to a different sync vault.",
+        ));
+    }
+    decrypt_envelope(envelope, master_key, local_sync_key, current_schema_version)
 }
 
 fn decrypt_envelope(

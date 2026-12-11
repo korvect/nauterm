@@ -6,6 +6,7 @@ use zeroize::Zeroizing;
 
 const LOCAL_SYNC_BACKUP_PREFIX: &str = "nauterm-local-backup-";
 const LOCAL_SYNC_BACKUP_SUFFIX: &str = ".sqlite";
+const NO_CLOUD_SNAPSHOT: &str = "There is no cloud snapshot to pull.";
 
 type SyncMetadataSnapshot = Vec<(String, String, i64)>;
 const SYNC_PREFERENCES_KEY: &str = "sync_preferences_v1";
@@ -459,14 +460,44 @@ impl NautermDatabase {
         snapshot_id: &str,
     ) -> Result<(), Box<dyn Error>> {
         let transaction = self.connection.unchecked_transaction()?;
-        let mut preferences = load_sync_preferences(&transaction)?;
+        Self::store_sync_snapshot(&transaction, revision, snapshot_id)?;
+        transaction.commit()?;
+        Ok(())
+    }
+
+    fn store_sync_snapshot(
+        connection: &Connection,
+        revision: u64,
+        snapshot_id: &str,
+    ) -> Result<(), Box<dyn Error>> {
+        let mut preferences = load_sync_preferences(connection)?;
         preferences.sync_snapshot = Some(crate::cloud_sync::SyncSnapshotStatus {
             revision,
             snapshot_id: snapshot_id.to_string(),
         });
-        store_sync_preferences(&transaction, &preferences)?;
+        store_sync_preferences(connection, &preferences)
+    }
+
+    fn apply_cloud_snapshot(
+        &mut self,
+        bytes: &[u8],
+        provided_master_key: Option<&str>,
+        scope: &str,
+    ) -> Result<Value, Box<dyn Error>> {
+        let transaction = self.connection.transaction()?;
+        let stats =
+            crate::sync::apply_provider_snapshot(&transaction, bytes, provided_master_key, scope)?;
+        Self::store_sync_snapshot(&transaction, stats.revision, &stats.snapshot_id)?;
+        Self::remember_sync_provider_checkpoint(
+            &transaction,
+            scope.strip_prefix("cloud:").unwrap_or(scope),
+            stats.revision,
+            &stats.snapshot_id,
+        )?;
+        let mut result = serde_json::to_value(stats)?;
+        result["created"] = json!(false);
         transaction.commit()?;
-        Ok(())
+        Ok(result)
     }
 
     pub(in crate::database) fn clear_sync_snapshot(&self) -> Result<(), Box<dyn Error>> {
@@ -509,14 +540,14 @@ impl NautermDatabase {
     }
 
     fn remember_sync_provider_checkpoint(
-        &self,
+        connection: &Connection,
         provider_id: &str,
         revision: u64,
         snapshot_id: &str,
     ) -> Result<(), Box<dyn Error>> {
         let revision = i64::try_from(revision)
             .map_err(|_| Box::<dyn Error>::from("Sync revision exceeds SQLite integer range."))?;
-        self.connection.execute(
+        connection.execute(
             r#"UPDATE sync_providers
                SET last_seen_revision = ?,
                    last_seen_snapshot_id = ?,
@@ -1210,9 +1241,7 @@ impl NautermDatabase {
         Ok(crate::cloud_sync::build_transport(&provider, credentials)?.list_versions(limit)?)
     }
 
-    /// End-to-end GitHub sync: pull remote → merge with local via the internal sync helper →
-    /// push a new encrypted revision. Uses a private temp file that is deleted at the end so
-    /// the caller never has to manage a local sync-file path.
+    /// Sync the local vault with an encrypted snapshot in a GitHub repository.
     pub(crate) fn github_sync(
         &mut self,
         provided_master_key: Option<&str>,
@@ -1251,6 +1280,15 @@ impl NautermDatabase {
         }
 
         let client = self.github_client()?;
+        if strategy_override == Some(crate::sync::SyncStrategy::RemoteWins) {
+            let (bytes, commit_sha) = client
+                .fetch_current_with_commit()?
+                .ok_or(NO_CLOUD_SNAPSHOT)?;
+            let mut result =
+                self.apply_cloud_snapshot(&bytes, provided_master_key, "github_repository")?;
+            result["commit_sha"] = json!(commit_sha);
+            return Ok(result);
+        }
         self.github_sync_with_client(
             client,
             provided_master_key,
@@ -1330,7 +1368,8 @@ impl NautermDatabase {
                 Box::<dyn Error>::from("GitHub sync completed without producing a vault.")
             })?;
             self.remember_sync_snapshot(stats.revision, &stats.snapshot_id)?;
-            self.remember_sync_provider_checkpoint(
+            Self::remember_sync_provider_checkpoint(
+                &self.connection,
                 "github_repository",
                 stats.revision,
                 &stats.snapshot_id,
@@ -1387,6 +1426,16 @@ impl NautermDatabase {
             crate::crypto::validate_master_key(master_key)?;
         }
         let client = self.github_gist_client()?;
+        if strategy_override == Some(crate::sync::SyncStrategy::RemoteWins) {
+            let (bytes, version) = client
+                .fetch_current_with_version()?
+                .ok_or(NO_CLOUD_SNAPSHOT)?;
+            let mut result =
+                self.apply_cloud_snapshot(&bytes, provided_master_key, "github_gist")?;
+            result["gist_id"] = json!(client.config().gist_id);
+            result["version"] = json!(version);
+            return Ok(result);
+        }
         self.github_gist_sync_with_client(
             client,
             provided_master_key,
@@ -1444,7 +1493,8 @@ impl NautermDatabase {
                 self.save_github_gist_config(&config)?;
             }
             self.remember_sync_snapshot(stats.revision, &stats.snapshot_id)?;
-            self.remember_sync_provider_checkpoint(
+            Self::remember_sync_provider_checkpoint(
+                &self.connection,
                 "github_gist",
                 stats.revision,
                 &stats.snapshot_id,
@@ -1492,6 +1542,9 @@ impl NautermDatabase {
         strategy_override: Option<crate::sync::SyncStrategy>,
     ) -> Result<Value, Box<dyn Error>> {
         let client = self.s3_client()?;
+        if strategy_override == Some(crate::sync::SyncStrategy::RemoteWins) {
+            return self.pull_object_provider(&client, provided_master_key, "s3");
+        }
         self.object_provider_sync_with_master_key_rotation(
             client,
             "s3",
@@ -1547,16 +1600,52 @@ impl NautermDatabase {
     ) -> Result<Value, Box<dyn Error>> {
         let client = self.cloud_provider_client(provider_id)?;
         let scope = format!("cloud:{provider_id}");
-        let mut value = self.object_provider_sync_with_master_key_rotation(
-            client,
-            &scope,
-            "cloud",
-            provided_master_key,
-            new_master_key,
-            strategy_override,
-        )?;
+        let mut value = if strategy_override == Some(crate::sync::SyncStrategy::RemoteWins) {
+            self.pull_object_provider(&client, provided_master_key, &scope)?
+        } else {
+            self.object_provider_sync_with_master_key_rotation(
+                client,
+                &scope,
+                "cloud",
+                provided_master_key,
+                new_master_key,
+                strategy_override,
+            )?
+        };
         value["provider_id"] = json!(provider_id);
         Ok(value)
+    }
+
+    fn pull_object_provider(
+        &mut self,
+        client: &crate::object_sync::OpenDalSyncTransport,
+        provided_master_key: Option<&str>,
+        scope: &str,
+    ) -> Result<Value, Box<dyn Error>> {
+        if let Some(master_key) = provided_master_key {
+            crate::crypto::validate_master_key(master_key)?;
+        }
+        let mut backoff = Duration::from_millis(250);
+        for attempt in 0..3 {
+            let remote = match client.fetch_current() {
+                Ok(remote) => remote.ok_or(NO_CLOUD_SNAPSHOT)?,
+                Err(error)
+                    if crate::object_sync::OpenDalSyncTransport::is_conflict(&error)
+                        && attempt < 2 =>
+                {
+                    std::thread::sleep(backoff);
+                    backoff *= 2;
+                    continue;
+                }
+                Err(error) => return Err(Box::new(error)),
+            };
+            let mut result =
+                self.apply_cloud_snapshot(&remote.bytes, provided_master_key, scope)?;
+            result["etag"] = json!(remote.etag);
+            result["version_id"] = json!(remote.version_id);
+            return Ok(result);
+        }
+        Err("Cloud storage sync retries exhausted.".into())
     }
 
     pub(in crate::database) fn object_provider_sync_with_master_key_rotation(
@@ -1636,7 +1725,8 @@ impl NautermDatabase {
                         let provider_id = revision_scope
                             .strip_prefix("cloud:")
                             .unwrap_or(revision_scope);
-                        self.remember_sync_provider_checkpoint(
+                        Self::remember_sync_provider_checkpoint(
+                            &self.connection,
                             provider_id,
                             stats.revision,
                             &stats.snapshot_id,
@@ -1703,6 +1793,147 @@ impl NautermDatabase {
         }
         transaction.commit()?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod pull_tests {
+    use super::*;
+    use crate::object_sync::OpenDalSyncTransport;
+    use crate::sync::SyncStrategy;
+
+    #[test]
+    fn remote_wins_replaces_local_records_and_keeps_the_remote_snapshot() {
+        let operator = opendal::Operator::new(opendal::services::Memory::default()).unwrap();
+        let remote = OpenDalSyncTransport::new(operator, "vault.enc".to_string()).unwrap();
+        let temporary = tempfile::tempdir().unwrap();
+        let path = temporary.path().join("original.enc");
+        let master_key = "Remote snapshot key 1!";
+        let mut source = NautermDatabase::open_in_memory().unwrap();
+        source
+            .save_group(&HostGroup {
+                name: "Remote group".to_string(),
+                ..Default::default()
+            })
+            .unwrap();
+        let snapshot = source
+            .sync_local_file(path.to_str().unwrap(), master_key)
+            .unwrap();
+        let bytes = fs::read(&path).unwrap();
+        let written = remote.write(&bytes, None).unwrap();
+
+        let mut local = NautermDatabase::open_in_memory().unwrap();
+        local
+            .save_group(&HostGroup {
+                name: "Unsynced local group".to_string(),
+                ..Default::default()
+            })
+            .unwrap();
+        local
+            .connection
+            .execute(
+                "INSERT INTO sync_providers (uuid, provider, name, config_json)
+                 VALUES ('provider-a', 'webdav', 'Test provider', '{}')",
+                [],
+            )
+            .unwrap();
+        let scope = "cloud:provider-a";
+        select_sync_provider(&local.connection, Some(scope)).unwrap();
+
+        // A failed checkpoint write rolls back the imported data and baseline.
+        local
+            .connection
+            .execute_batch(
+                "CREATE TRIGGER fail_checkpoint BEFORE UPDATE OF last_sync_at ON sync_providers
+                 BEGIN SELECT RAISE(ABORT, 'checkpoint failed'); END;",
+            )
+            .unwrap();
+        let error = local
+            .pull_object_provider(&remote, Some(master_key), scope)
+            .unwrap_err();
+        assert!(error.to_string().contains("checkpoint failed"));
+        assert_eq!(local.list_groups().unwrap()[0].name, "Unsynced local group");
+        assert!(local.sync_preferences().unwrap().sync_snapshot.is_none());
+        assert!(!local.has_cached_sync_key().unwrap());
+        local
+            .connection
+            .execute_batch("DROP TRIGGER fail_checkpoint;")
+            .unwrap();
+
+        let result = local
+            .pull_object_provider(&remote, Some(master_key), scope)
+            .unwrap();
+        assert_eq!(result["created"], false);
+        assert_eq!(result["etag"], written.etag);
+        assert_eq!(result["revision"], snapshot.revision);
+        assert_eq!(result["snapshot_id"], snapshot.snapshot_id);
+        assert_eq!(result["imported_records"], 1);
+        assert_eq!(result["total_records"], 1);
+        let groups = local.list_groups().unwrap();
+        assert_eq!(groups.len(), 1);
+        assert_eq!(groups[0].name, "Remote group");
+        let status = local.sync_preferences_status().unwrap();
+        assert_eq!(status["sync_snapshot"]["revision"], snapshot.revision);
+        assert_eq!(status["sync_snapshot"]["snapshot_id"], snapshot.snapshot_id);
+        assert_eq!(status["remote_revision"], snapshot.revision);
+        assert_eq!(status["remote_snapshot_id"], snapshot.snapshot_id);
+        assert!(status["remote_synced_at"].as_i64().unwrap() > 0);
+        assert!(local.has_cached_sync_key().unwrap());
+
+        // A pull from a provider with an older snapshot still uses the cached
+        // key and preserves the newer provider's Master Key wrapping.
+        let newer_path = temporary.path().join("newer.enc");
+        let newer_path = newer_path.to_str().unwrap();
+        let new_master_key = "New remote snapshot key 2!";
+        local
+            .sync_provider_staging_file(
+                newer_path,
+                None,
+                "other-provider",
+                SyncStrategy::SmartMerge,
+            )
+            .unwrap();
+        let rotated = local
+            .rotate_provider_staging_file_master_key(
+                newer_path,
+                master_key,
+                new_master_key,
+                "other-provider",
+            )
+            .unwrap();
+        let repeated = local.pull_object_provider(&remote, None, scope).unwrap();
+        assert_eq!(repeated["revision"], snapshot.revision);
+        assert_eq!(repeated["snapshot_id"], snapshot.snapshot_id);
+        let fetched = remote.fetch_current().unwrap().unwrap();
+        assert_eq!(fetched.bytes, bytes);
+        assert_eq!(fetched.etag, written.etag);
+
+        let next = local
+            .sync_provider_staging_file(
+                path.to_str().unwrap(),
+                None,
+                scope,
+                SyncStrategy::LocalWins,
+            )
+            .unwrap();
+        assert!(next.revision > rotated.revision);
+        let mut fresh = NautermDatabase::open_in_memory().unwrap();
+        fresh
+            .sync_local_file(path.to_str().unwrap(), new_master_key)
+            .unwrap();
+    }
+
+    #[test]
+    fn remote_wins_with_no_snapshot_does_not_create_one() {
+        let operator = opendal::Operator::new(opendal::services::Memory::default()).unwrap();
+        let remote = OpenDalSyncTransport::new(operator, "vault.enc".to_string()).unwrap();
+        let mut local = NautermDatabase::open_in_memory().unwrap();
+        let error = local
+            .pull_object_provider(&remote, Some("Remote snapshot key 1!"), "s3")
+            .unwrap_err();
+        assert_eq!(error.to_string(), NO_CLOUD_SNAPSHOT);
+        assert!(remote.fetch_current().unwrap().is_none());
+        assert!(local.sync_preferences().unwrap().sync_snapshot.is_none());
     }
 }
 

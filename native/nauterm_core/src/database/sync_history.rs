@@ -172,6 +172,8 @@ impl HistoryClient {
         scope: &str,
         version_id: &str,
     ) -> Result<Value, Box<dyn Error>> {
+        // Publish a new revision after restoring history so other devices can
+        // accept the restored contents without tripping rollback detection.
         let remote_wins = Some(crate::sync::SyncStrategy::RemoteWins);
         let mut outcome = match self {
             Self::Github(client) => {
@@ -309,8 +311,8 @@ impl NautermDatabase {
             can_restore: self.has_cached_sync_key()?,
         })
     }
-    /// Restore the reviewed version on its pinned destination, then pull it
-    /// with RemoteWins. Neither current entries nor forged/stale rows qualify.
+    /// Restore the reviewed version on its pinned destination and publish the
+    /// restored contents as a new revision. Current and stale entries are rejected.
     pub fn restore_sync_history_version(
         &mut self,
         history: &SyncProviderHistory,
