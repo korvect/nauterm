@@ -415,7 +415,7 @@ impl FilePane {
                         .p_0()
                         .ghost()
                         .custom(crate::components::ButtonCustomVariant::for_surface(p))
-                        .icon(crate::assets::Glyph::LocateFixed.icon())
+                        .icon(IconName::LocateFixed)
                         .tooltip("sftp.action.goToSshDirectory")
                         .disabled(!related || self.loading)
                         .on_click(cx.listener(|this, _, window, cx| {
