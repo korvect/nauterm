@@ -10,7 +10,7 @@ List<_GroupItem> _mapGroups(List<HostGroup> groups, List<HostEntry> hosts) {
           id: group.id ?? 0,
           parentId: group.parentId,
           name: group.name,
-          subtitle: '$hostCount ${hostCount == 1 ? 'Host' : 'Hosts'}',
+          hostCount: hostCount,
           icon: Icons.dashboard_customize_rounded,
           color: const Color(0xff075e92),
           createdAt: group.createdAt,

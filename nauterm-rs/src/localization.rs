@@ -247,6 +247,18 @@ pub fn format_for(language: Language, key: &str, args: &[(&str, &str)]) -> Share
 pub fn format(cx: &App, key: &str, args: &[(&str, &str)]) -> SharedString {
     format_for(language(cx), key, args)
 }
+pub(crate) fn host_count_label(cx: &App, count: usize) -> String {
+    format(
+        cx,
+        if count == 1 {
+            "workspace.group.hosts.single"
+        } else {
+            "workspace.group.hosts.count"
+        },
+        &[("count", &count.to_string())],
+    )
+    .to_string()
+}
 pub(crate) fn host_search_hint(language: Language, key: &str) -> SharedString {
     use crate::model::{
         HOST_SEARCH_GROUP_FIELD, HOST_SEARCH_HOST_FIELD, HOST_SEARCH_TAG_FIELD,

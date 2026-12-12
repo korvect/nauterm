@@ -110,6 +110,57 @@ void main() {
       spain.tr(original),
       'Los ajustes se guardaron, pero un terminal en ejecución no pudo aplicarlos: error',
     );
+    expect(
+      latinAmerica.tr(original),
+      'Se guardó la configuración, pero una terminal en ejecución no pudo aplicarla: error',
+    );
+    expect(spain.tr('Terminal theme: Nysa'), 'Tema del terminal: Nysa');
+    expect(
+      latinAmerica.tr('Terminal theme: Nysa'),
+      'Tema de la terminal: Nysa',
+    );
+  });
+
+  test('Spanish and Esperanto preserve message arguments and import counts', () async {
+    final argument = RegExp(r'\{\w+\}|\$\d+');
+    Iterable<String> arguments(String message) =>
+        argument.allMatches(message).map((match) => match[0]!);
+
+    final english = await NautermLocalizations.load(const Locale('en'));
+    for (final locale in const [
+      Locale('es'),
+      Locale('es', 'ES'),
+      Locale('es', '419'),
+      Locale('eo'),
+    ]) {
+      final translations = await NautermLocalizations.load(locale);
+      for (final entry in english.messages.entries) {
+        // Date formats may use numeric months and 24-hour time.
+        if (entry.key == 'sftp.format.modifiedDateTime' ||
+            entry.key == 'workspace.logs.date.label') {
+          continue;
+        }
+        expect(
+          arguments(translations.messages[entry.key]!),
+          unorderedEquals(arguments(entry.value)),
+          reason: '${locale.toLanguageTag()} ${entry.key}',
+        );
+      }
+      const imports =
+          'Imported 12 Hosts and 34 keys. 56 duplicate Hosts skipped; 78 keys reused. /tmp/import.csv';
+      const sync = 'Gist · revision 12 · imported 34 · 56 records.';
+      for (final source in [imports, sync]) {
+        final translated = translations.tr(source);
+        expect(translated, isNot(source));
+        final numbers = RegExp(r'\d+');
+        expect(
+          numbers.allMatches(translated).map((match) => match[0]),
+          numbers.allMatches(source).map((match) => match[0]),
+          reason: '${locale.toLanguageTag()} $translated',
+        );
+      }
+      expect(translations.tr(imports), contains('/tmp/import.csv'));
+    }
   });
 
   testWidgets('Esperanto loads app messages and Material editing labels', (

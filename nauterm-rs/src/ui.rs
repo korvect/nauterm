@@ -3636,7 +3636,7 @@ impl Nauterm {
                     ItemKind::Group,
                     group.id,
                     group.name.clone(),
-                    format!("{host_count} Hosts"),
+                    crate::localization::host_count_label(cx, host_count),
                     cx,
                 ));
             }

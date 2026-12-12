@@ -1884,6 +1884,52 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final language in [AppLanguage.spanish, AppLanguage.esperanto]) {
+    testWidgets('initial master key validation uses ${language.name} labels', (
+      tester,
+    ) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1000, 820);
+      final previous = NautermLocalizations.current;
+      addTearDown(() {
+        tester.view.resetDevicePixelRatio();
+        tester.view.resetPhysicalSize();
+        setAppLanguage(AppLanguage.english);
+        NautermLocalizations.current = previous;
+      });
+      setAppLanguage(language);
+      final locale = language.locale!;
+      final translations = (await tester.runAsync(
+        () => NautermLocalizations.load(locale),
+      ))!;
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: locale,
+          supportedLocales: NautermLocalizations.supportedLocales,
+          localizationsDelegates: NautermLocalizations.delegates,
+          home: const SettingsPanel(detectExternalEditors: false),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('settings-nav-sync')));
+      await tester.pumpAndSettle();
+      final submit = find.text(translations.tr('common.action.continue'));
+      await tester.ensureVisible(submit);
+      await tester.pumpAndSettle();
+      await tester.tap(submit);
+      await tester.pump();
+      expect(
+        find.text(
+          translations.tr(
+            'settings.sync.masterKey.error.length',
+            args: {'subject': translations.tr('common.label.masterKey')},
+          ),
+        ),
+        findsOneWidget,
+      );
+    });
+  }
+
   testWidgets('data sync requires matching Master Key confirmation', (
     WidgetTester tester,
   ) async {

@@ -610,22 +610,35 @@ abstract class _WorkspaceItemData {
   final Color color;
   final DateTime? createdAt;
   final DateTime? updatedAt;
+
+  String displaySubtitle(BuildContext context) => subtitle;
 }
+
+String _hostCountLabel(BuildContext context, int count) => context.tr(
+  count == 1 ? 'workspace.group.hosts.single' : 'workspace.group.hosts.count',
+  fallback: count == 1 ? '1 Host' : '{count} Hosts',
+  args: {'count': count},
+);
 
 class _GroupItem extends _WorkspaceItemData {
   const _GroupItem({
     required this.id,
     required this.parentId,
     required super.name,
-    required super.subtitle,
+    required this.hostCount,
     required super.icon,
     required super.color,
     super.createdAt,
     super.updatedAt,
-  });
+  }) : super(subtitle: '');
 
   final int id;
   final int? parentId;
+  final int hostCount;
+
+  @override
+  String displaySubtitle(BuildContext context) =>
+      _hostCountLabel(context, hostCount);
 }
 
 class _KeyItem extends _WorkspaceItemData {

@@ -14,7 +14,7 @@ Widget buildWorkspaceGroupGridForTesting() => _WorkspaceItemGrid<_GroupItem>(
       id: 1,
       parentId: null,
       name: 'Group 1',
-      subtitle: '',
+      hostCount: 0,
       icon: Icons.folder,
       color: Colors.blue,
     ),
@@ -22,7 +22,7 @@ Widget buildWorkspaceGroupGridForTesting() => _WorkspaceItemGrid<_GroupItem>(
       id: 2,
       parentId: null,
       name: 'Group 2',
-      subtitle: '',
+      hostCount: 0,
       icon: Icons.folder,
       color: Colors.blue,
     ),
@@ -1576,7 +1576,7 @@ class _WorkspaceItemCardState<T extends _WorkspaceItemData>
                     Expanded(
                       child: _CardText(
                         title: widget.item.name,
-                        subtitle: widget.item.subtitle,
+                        subtitle: widget.item.displaySubtitle(context),
                       ),
                     ),
                     if (canEdit) ...[
@@ -1855,7 +1855,7 @@ class _WorkspaceItemListRowState<T extends _WorkspaceItemData>
                         Expanded(
                           child: _CardText(
                             title: widget.item.name,
-                            subtitle: widget.item.subtitle,
+                            subtitle: widget.item.displaySubtitle(context),
                           ),
                         ),
                         SizedBox(width: 12),

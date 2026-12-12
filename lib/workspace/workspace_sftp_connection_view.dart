@@ -368,7 +368,7 @@ class _SftpHostSelectorPaneState extends State<_SftpHostSelectorPane> {
                     ),
                     decoration: InputDecoration.collapsed(
                       hintText: tr(
-                        'common.label.searchHosts',
+                        'workspace.label.searchHostsOrTags',
                         fallback: 'Search hosts or tags',
                       ),
                       hintStyle: NautermTextStyles.body.copyWith(
@@ -461,7 +461,7 @@ class _SftpHostGroupRow extends StatelessWidget {
         color: group.color,
       ),
       title: group.name,
-      subtitle: hostCount == 1 ? '1 Host' : '$hostCount Hosts',
+      subtitle: _hostCountLabel(context, hostCount),
       onTap: onTap,
     );
   }
@@ -534,7 +534,7 @@ class _SftpHostSelectorRow extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        tr(title),
+                        title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: NautermTextStyles.body.copyWith(
@@ -544,7 +544,7 @@ class _SftpHostSelectorRow extends StatelessWidget {
                       ),
                       SizedBox(height: 3),
                       Text(
-                        tr(subtitle),
+                        subtitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(

@@ -4,6 +4,8 @@
   "connection.auth.securityKeyPin.description": "Introduzca el PIN del dispositivo para continuar la autenticación SSH.",
   "settings.ai.provider.error.baseUrl": "Introduzca una URL base HTTP o HTTPS para el proveedor de IA.",
   "settings.exit.finishing": "Finalizando los ajustes…",
+  "settings.general.defaultUrlHandler.openSettings": "Abrir los ajustes de aplicaciones predeterminadas para {scheme}.",
+  "settings.label.resetAllSettings": "Restablecer todos los ajustes",
   "settings.label.resetSettings": "Restablecer los ajustes",
   "settings.label.saveGistSettings": "Guardar los ajustes del Gist",
   "settings.label.searchSettings": "Buscar en los ajustes",
@@ -12,16 +14,22 @@
   "settings.search.settings.hint": "Buscar en los ajustes…",
   "settings.shortcuts.action.openSettings": "Abrir los ajustes",
   "settings.sync.action.saveSettings": "Guardar los ajustes",
+  "settings.sync.authorization.pending.description": "La autorización está lista. Guarde los ajustes para conservarla.",
+  "settings.sync.cloudHistory.restore.backupDisabled": "Las copias de seguridad locales están desactivadas en los ajustes.",
   "settings.sync.error.githubTokenRequired": "Introduzca un token de acceso personal de GitHub (PAT) para guardar los cambios.",
   "settings.sync.error.s3CredentialsRequired": "Introduzca el ID de la clave de acceso de S3 y la clave de acceso secreta.",
-  "settings.sync.forgetKey.description": "Introduzca la clave maestra de nuevo la próxima vez que se sincronice. Las credenciales del proveedor, los datos locales y los archivos de la nube se guardan.",
+  "settings.sync.forgetKey.description": "En la próxima sincronización deberá volver a introducir la clave maestra. Se conservarán las credenciales del proveedor, los datos locales y los archivos en la nube.",
   "settings.sync.masterKey.confirm.description": "Introduzca la misma clave maestra de nuevo.",
   "settings.sync.masterKey.error.required": "Introduzca la clave maestra.",
+  "settings.sync.provider.disconnect.description": "¿Desconectar {name}? Se conservarán los ajustes de conexión y las copias de seguridad remotas. Se eliminarán las credenciales locales.",
   "settings.sync.providerForm.field.credentialPlaceholder": "Introduzca la credencial",
   "settings.terminal.padding.description": "Espaciado interno alrededor del contenido del terminal. Introduzca de 1 a 4 valores separados por comas.",
   "sftp.sudo.edit.dialog.description": "Introduzca su contraseña de sudo para guardar los cambios pendientes. La versión remota se volverá a comprobar antes de subir el archivo. Si cancela, los cambios locales se conservarán.",
   "sftp.sudo.explicit.dialog.description": "Introduzca su contraseña de sudo para autorizar esta operación y otras operaciones con sudo durante los próximos 15 minutos.",
   "sftp.sudo.permissionDenied.dialog.description": "El servidor denegó esta operación. Introduzca su contraseña de sudo para volver a intentar la tarea original una vez. Es posible que algunos pasos ya se hayan completado.",
+  "workspace.dialog.deleteForward.description": "Se detendrá la regla de reenvío y se eliminarán sus ajustes guardados.",
+  "workspace.dialog.deleteForwards.description": "¿Eliminar {count} reglas de reenvío de puertos? Se detendrán las reglas y se eliminarán sus ajustes guardados.",
+  "workspace.dialog.deleteItem.description": "Se eliminarán los ajustes guardados. Las conexiones activas se gestionan por separado.",
   "workspace.keys.export.invalidFilename": "Introduzca un nombre de archivo válido.",
   "workspace.keys.fido2.pinRequired": "Introduzca el PIN de la llave de seguridad.",
   "workspace.keys.fido2.unlockDevice.description": "Introduzca el PIN para desbloquear {device}.",
@@ -37,16 +45,40 @@
       "replacement": "Los ajustes se guardaron, pero un terminal en ejecución no pudo aplicarlos: {1}"
     },
     {
+      "pattern": "^Could not save settings: ([\\s\\S]*?)\\. Running sessions were not changed\\.$",
+      "replacement": "No se pudieron guardar los ajustes: {1}. Las sesiones activas no se modificaron."
+    },
+    {
       "pattern": "^Recording settings were saved, but could not be applied: ([\\s\\S]*?)$",
       "replacement": "Los ajustes de grabación se guardaron, pero no se pudieron aplicar: {1}"
+    },
+    {
+      "pattern": "^Settings updated; encrypted environment cleanup failed: ([\\s\\S]*?)$",
+      "replacement": "Se actualizaron los ajustes, pero no se pudieron eliminar las variables de entorno cifradas: {1}"
     },
     {
       "pattern": "^Enter this code on GitHub\\. It expires after ([\\s\\S]*?) minutes\\.$",
       "replacement": "Introduzca este código en GitHub. El código caduca en {1} min."
     },
     {
+      "pattern": "^Settings updated; encrypted password cleanup failed: ([\\s\\S]*?)$",
+      "replacement": "Se actualizaron los ajustes, pero no se pudo eliminar la contraseña cifrada: {1}"
+    },
+    {
       "pattern": "^Enter this code on GitHub\\. It expires after (\\d+) minutes\\.$",
       "replacement": "Introduzca este código en GitHub. El código caduca en {1} min."
+    },
+    {
+      "pattern": "^Could not save connection settings: ([\\s\\S]*?)$",
+      "replacement": "No se pudieron guardar los ajustes de conexión: {1}"
+    },
+    {
+      "pattern": "^Could not load default settings: ([\\s\\S]*?)$",
+      "replacement": "No se pudieron cargar los ajustes predeterminados: {1}"
+    },
+    {
+      "pattern": "^Could not open settings: ([\\s\\S]*?)$",
+      "replacement": "No se pudieron abrir los ajustes: {1}"
     }
   ]
 }

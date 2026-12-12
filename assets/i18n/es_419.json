@@ -1,40 +1,72 @@
 {
+  "ai.attachment.selectionTruncated": "Solo se agregaron los primeros {count} archivos seleccionados.",
+  "ai.error.noActiveTerminal": "No hay ninguna terminal activa",
+  "ai.prompt.terminal": "Pregunte sobre esta terminal…",
   "common.label.addAndContinue": "Agregar y continuar",
   "common.label.terminalSettings": "Configuración de la terminal",
   "connection.auth.securityKeyPin.description": "Ingrese el PIN del dispositivo para continuar la autenticación SSH.",
   "settings.ai.provider.deletion.lastProvider": "Este es su único proveedor. El asistente no estará disponible hasta que agregue otro.",
   "settings.ai.provider.error.baseUrl": "Ingrese una URL base HTTP o HTTPS para el proveedor de IA.",
   "settings.ai.providers.empty": "Todavía no hay proveedores de IA. Agregue uno para usar el asistente.",
-  "settings.ai.recentOutput.description": "Incluya la salida reciente de la terminal activa.",
+  "settings.ai.recentOutput.description": "Incluir la salida reciente de la terminal activa.",
+  "settings.ai.terminalContext.summary": "Incluir la selección y la salida reciente de la terminal.",
   "settings.ai.terminalSelection.label": "Selección de la terminal",
-  "settings.ai.terminalSelection.description": "Incluye en el asistente de IA el texto seleccionado en la terminal.",
+  "settings.ai.terminalSelection.description": "Incluir en el asistente de IA el texto seleccionado en la terminal.",
   "settings.label.addAiProvider": "Agregar proveedor de IA",
   "settings.label.addProvider": "Agregar proveedor",
   "settings.label.addSyncProvider": "Agregar proveedor de sincronización",
-  "settings.pages.shortcuts.description": "Personalice los atajos de teclado para el espacio de trabajo y la terminal.",
+  "settings.label.terminalContext": "Contexto de la terminal",
+  "settings.label.terminalFont": "Tipo de letra de la terminal",
+  "settings.label.terminalPadding": "Espaciado interno de la terminal",
+  "settings.label.terminalShortcuts": "Atajos de teclado de la terminal",
+  "settings.label.terminalTheme": "Tema de la terminal",
+  "settings.pages.ai.description": "Configurar los proveedores de IA y el contexto de la terminal.",
+  "settings.pages.shortcuts.description": "Personalizar los atajos de teclado del espacio de trabajo y de la terminal.",
+  "settings.pages.terminal.description": "Configurar la apariencia de la terminal y la interacción con el texto.",
+  "settings.shortcuts.action.newLocalTerminal": "Nueva terminal local",
   "settings.sync.error.githubTokenRequired": "Ingrese un token de acceso personal de GitHub (PAT) para guardar los cambios.",
   "settings.sync.error.s3CredentialsRequired": "Ingrese el ID de la clave de acceso de S3 y la clave de acceso secreta.",
-  "settings.sync.forgetKey.description": "Ingrese la clave maestra de nuevo la próxima vez que se sincronice. Las credenciales del proveedor, los datos locales y los archivos de la nube se guardan.",
+  "settings.sync.forgetKey.description": "En la próxima sincronización deberá volver a ingresar la clave maestra. Se conservarán las credenciales del proveedor, los datos locales y los archivos en la nube.",
   "settings.sync.masterKey.confirm.description": "Ingrese la misma clave maestra de nuevo.",
   "settings.sync.masterKey.error.required": "Ingrese la clave maestra.",
   "settings.sync.providerForm.field.credentialPlaceholder": "Ingrese la credencial",
-  "settings.sync.status.addOrActivateProvider": "Agregar o activar uno de los proveedores de abajo",
+  "settings.sync.status.addOrActivateProvider": "Agregue o active un proveedor a continuación",
   "settings.terminal.bell.title": "Aviso de la terminal",
-  "settings.terminal.bell.visual.description": "Hace parpadear brevemente la terminal cuando se recibe una señal de aviso.",
-  "settings.terminal.copyOnSelect.summary": "Copia automáticamente el texto seleccionado en la terminal.",
+  "settings.terminal.bell.sound.description": "Reproducir el sonido de alerta del sistema cuando la terminal reciba una señal de aviso.",
+  "settings.terminal.bell.visual.description": "Hacer parpadear brevemente la terminal cuando reciba una señal de aviso.",
+  "settings.terminal.copyOnSelect.summary": "Copiar automáticamente el texto seleccionado en la terminal.",
   "settings.terminal.cursorShape.description": "Apariencia del cursor en la terminal.",
+  "settings.terminal.followTheme.description": "Usar el tema de la terminal que corresponda al modo claro u oscuro de la aplicación.",
+  "settings.terminal.input.navigationKeysScroll.description": "Usar Re Pág, Av Pág, Inicio y Fin para desplazarse por el historial de la terminal.",
+  "settings.terminal.input.reportMouseEvents.label": "Enviar eventos del mouse",
+  "settings.terminal.input.reportMouseEvents.description": "Enviar los eventos del mouse a las aplicaciones de terminal que los soliciten.",
   "settings.terminal.padding.description": "Espaciado interno alrededor del contenido de la terminal. Ingrese de 1 a 4 valores separados por comas.",
+  "settings.terminal.padding.summary": "Espaciado interno alrededor del contenido de la terminal.",
+  "settings.terminal.recording.summary": "Gestionar el historial de la terminal y las grabaciones de sesiones.",
+  "settings.terminal.recording.history.label": "Historial de la terminal",
+  "settings.terminal.recording.rawOutput.description": "Cifrar y guardar la salida de la terminal para reproducirla más tarde.",
+  "settings.terminal.scrollback.description": "Número máximo de líneas de salida que conserva la terminal. Use 0 para desactivar este historial.",
+  "settings.terminal.theme.summary": "Colores de la terminal y tema personalizado.",
+  "sftp.action.showTerminal": "Mostrar la terminal",
   "sftp.format.modifiedDateTime": "{day}/{month}/{year}, {hour12}:{minute} {period}",
   "sftp.sudo.edit.dialog.description": "Ingrese su contraseña de sudo para guardar los cambios pendientes. La versión remota se volverá a comprobar antes de subir el archivo. Si cancela, los cambios locales se conservarán.",
   "sftp.sudo.explicit.dialog.description": "Ingrese su contraseña de sudo para autorizar esta operación y otras operaciones con sudo durante los próximos 15 minutos.",
   "sftp.sudo.permissionDenied.dialog.description": "El servidor denegó esta operación. Ingrese su contraseña de sudo para volver a intentar la tarea original una vez. Es posible que algunos pasos ya se hayan completado.",
+  "sftp.tooltip.favoriteCurrentPath": "Agregar la ruta actual a favoritos",
   "terminal.description.localTerminalIsReady": "La terminal local está lista.",
+  "terminal.label.searchTerminal": "Buscar en la terminal",
+  "terminal.search.label": "Búsqueda en la terminal",
   "workspace.action.selectTerminalTheme": "Seleccionar el tema de la terminal",
+  "workspace.dialog.areYouSureYouWantToCloseThisTerminal": "¿Seguro que desea cerrar esta terminal?",
+  "workspace.dialog.closeTerminal": "¿Cerrar la terminal?",
+  "workspace.dialog.deleteTerminalHistory": "¿Eliminar el historial de la terminal?",
+  "workspace.dialog.deleteUnfinishedLog.description": "Este registro no incluye la hora de finalización ni una grabación de la terminal. Elimínelo solo si la sesión original ya se ha cerrado.",
   "workspace.empty.forwarding.description": "Agregue una regla de reenvío para enrutar el tráfico local, remoto o dinámico a través de SSH.",
-  "workspace.empty.hosts.description": "Agregue un equipo para guardar los detalles de la conexión y abrir sesiones remotas rápidamente.",
-  "workspace.empty.keychain.description": "Agregue claves e identidades una vez y reutilícelas en sus equipos guardados.",
-  "workspace.empty.proxies.description": "Agregue un proxy una vez y reutilícelo en los equipos que comparten la misma ruta.",
+  "workspace.empty.hosts.description": "Agregue un equipo para guardar los datos de conexión y abrir sesiones remotas rápidamente.",
+  "workspace.empty.keychain.description": "Agregue claves e identidades una sola vez y reutilícelas en sus equipos guardados.",
+  "workspace.empty.proxies.description": "Agregue un proxy una sola vez y reutilícelo en los equipos que compartan la misma ruta.",
   "workspace.host.protocol.add": "Agregar protocolo",
+  "workspace.import.result.added": "Importación completada. Equipos agregados ({hosts}) · Claves agregadas ({keys}).",
   "workspace.keys.export.invalidFilename": "Ingrese un nombre de archivo válido.",
   "workspace.keys.fido2.pinRequired": "Ingrese el PIN de la llave de seguridad.",
   "workspace.keys.fido2.unlockDevice.description": "Ingrese el PIN para desbloquear {device}.",
@@ -44,22 +76,31 @@
   "workspace.label.addProxy": "Agregar proxy",
   "workspace.label.addSnippet": "Agregar fragmento",
   "workspace.label.addVariable": "Agregar variable",
+  "workspace.label.closeTerminal": "Cerrar la terminal",
   "workspace.label.enterKeyPassphrase": "Ingrese la frase de contraseña de la clave.",
   "workspace.label.enterUsername": "Ingrese el nombre de usuario",
+  "workspace.label.exportTerminalCapture": "Exportar la grabación de la terminal",
+  "workspace.label.includeTerminalContext": "Incluir el contexto de la terminal",
+  "workspace.label.processingTerminalReplay": "Preparando la reproducción de la terminal…",
+  "workspace.label.rawTerminalStreamAnsi": "Flujo de datos sin procesar de la terminal (.ansi)",
   "workspace.label.terminalAppearance": "Apariencia de la terminal",
+  "workspace.label.terminalTools": "Herramientas de la terminal",
+  "workspace.logs.export.raw.success": "Se exportó el flujo de datos sin procesar de la terminal.",
+  "workspace.logs.export.readable.success": "Se exportó la transcripción legible de la terminal.",
+  "workspace.restore.sessions.description": "¿Restaurar el espacio de trabajo anterior? Las terminales volverán a conectarse.",
+  "workspace.restore.sessionsAndForwards.description": "¿Restaurar el espacio de trabajo anterior? Las terminales volverán a conectarse y se reiniciarán los reenvíos de puertos activos.",
   "workspace.serial.invalidSettings": "Ingrese un puerto serie y una velocidad en baudios válida y mayor que cero.",
   "workspace.serial.empty.description": "No se han encontrado dispositivos serie. Ingrese una ruta manualmente.",
+  "workspace.terminalTools.action.copyToPrompt": "Copiar a la línea de comandos de la terminal",
   "workspace.terminalTools.ai.waiting.description": "El asistente de IA está disponible después de abrir una terminal.",
-  "workspace.terminalTools.shellHistory.empty": "Esta terminal no tiene historial del shell.",
   "workspace.terminalTools.mode.settings": "Configuración de la terminal",
+  "workspace.terminalTools.mode.settings.description": "Aquí aparecerán los ajustes tipográficos y las vistas previas de los temas de la terminal.",
+  "workspace.terminalTools.mode.snippets.description": "Ejecute y gestione aquí los fragmentos reutilizables de la terminal.",
+  "workspace.terminalTools.shellHistory.empty": "Esta terminal no tiene historial del shell.",
   "_patterns": [
     {
       "pattern": "^Settings were saved, but a running terminal could not apply them: ([\\s\\S]*?)$",
       "replacement": "Se guardó la configuración, pero una terminal en ejecución no pudo aplicarla: {1}"
-    },
-    {
-      "pattern": "^Recording settings were saved, but could not be applied: ([\\s\\S]*?)$",
-      "replacement": "Se guardó la configuración de grabación, pero no se pudo aplicar: {1}"
     },
     {
       "pattern": "^Enter this code on GitHub\\. It expires after ([\\s\\S]*?) minutes\\.$",
@@ -68,6 +109,38 @@
     {
       "pattern": "^Enter this code on GitHub\\. It expires after (\\d+) minutes\\.$",
       "replacement": "Ingrese este código en GitHub. El código vence en {1} min."
+    },
+    {
+      "pattern": "^Some terminal themes could not be loaded: ([\\s\\S]*?)$",
+      "replacement": "No se pudieron cargar algunos temas de la terminal: {1}"
+    },
+    {
+      "pattern": "^Could not load bundled terminal symbols: ([\\s\\S]*?)$",
+      "replacement": "No se pudieron cargar los símbolos de la terminal incluidos en la aplicación: {1}"
+    },
+    {
+      "pattern": "^Could not refresh terminal theme: ([\\s\\S]*?)$",
+      "replacement": "No se pudo actualizar el tema de la terminal: {1}"
+    },
+    {
+      "pattern": "^Could not save terminal theme: ([\\s\\S]*?)$",
+      "replacement": "No se pudo guardar el tema de la terminal: {1}"
+    },
+    {
+      "pattern": "^Could not save terminal font: ([\\s\\S]*?)$",
+      "replacement": "No se pudo guardar el tipo de letra de la terminal: {1}"
+    },
+    {
+      "pattern": "^Unavailable terminal theme: ([\\s\\S]*?)$",
+      "replacement": "Tema de la terminal no disponible: {1}"
+    },
+    {
+      "pattern": "^Terminal theme: ([\\s\\S]*?)$",
+      "replacement": "Tema de la terminal: {1}"
+    },
+    {
+      "pattern": "^Terminal pane ([\\s\\S]*?)$",
+      "replacement": "Panel de la terminal {1}"
     }
   ]
 }

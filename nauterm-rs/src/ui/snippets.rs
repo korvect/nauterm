@@ -1532,18 +1532,26 @@ impl Nauterm {
                             .child(
                                 crate::components::card_grid(grid).children(packages.iter().map(
                                     |package| {
+                                        let count = self
+                                            .data
+                                            .snippets
+                                            .iter()
+                                            .filter(|s| s.package_id == Some(package.id))
+                                            .count();
                                         self.card(
                                             ItemKind::SnippetPackage,
                                             package.id,
                                             package.name.clone(),
-                                            format!(
-                                                "{} Snippets",
-                                                self.data
-                                                    .snippets
-                                                    .iter()
-                                                    .filter(|s| s.package_id == Some(package.id))
-                                                    .count()
-                                            ),
+                                            crate::localization::format(
+                                                cx,
+                                                if count == 1 {
+                                                    "workspace.snippets.package.single"
+                                                } else {
+                                                    "workspace.snippets.package.count"
+                                                },
+                                                &[("count", &count.to_string())],
+                                            )
+                                            .to_string(),
                                             cx,
                                         )
                                     },

@@ -13,28 +13,28 @@
   "ai.attachment.error.limit": "Eblas aldoni ĝis {count} dosierojn al ĉiu mesaĝo.",
   "ai.attachment.error.open": "Ne eblis malfermi la aldonaĵojn.",
   "ai.attachment.error.pickerFailed": "La sistema dosierelektilo malsukcesis: {error}",
-  "ai.attachment.error.pickerUnavailable": "La elektilo de aldonaĵoj ne disponeblas. Relanĉu la aplikaĵon kaj reprovu.",
+  "ai.attachment.error.pickerUnavailable": "La elektilo de aldonaĵoj ne disponeblas. Restartigu la aplikaĵon kaj reprovu.",
   "ai.attachment.error.read": "Ne eblas legi {name}.",
   "ai.attachment.error.regularFileRequired": "Elektu ordinaran bildan aŭ tekstan dosieron.",
   "ai.commands.belongsToAnotherSession": "Komando apartenas al alia seanco",
-  "ai.commands.exited": "Elirkodo {code}",
+  "ai.commands.exited": "Elirkodo: {code}",
   "ai.commands.running": "Komando plenumiĝas",
   "ai.commands.skippedByUser": "Preterlasita de la uzanto.",
   "ai.commands.stoppedByUser": "Ĉesigita de la uzanto.",
   "ai.commands.submitted": "Sendita · rezulto ne spurata",
-  "ai.dialog.deleteConversation.description": "Ĉu forigi {name} de konversacia historio?",
+  "ai.dialog.deleteConversation.description": "Ĉu forigi «{name}» el la konversacia historio?",
   "ai.error.conversationClosed": "La konversacio estas fermita.",
   "ai.error.noActiveTerminal": "Ne estas aktiva terminalo",
-  "ai.error.providerAndModelRequired": "Elektu modelon kaj provizanton unue.",
+  "ai.error.providerAndModelRequired": "Unue elektu provizanton kaj modelon.",
   "ai.error.saveConversation": "Ne eblas konservi la nunan konversacion kun la AI-asistanto.",
   "ai.error.terminalClosed": "La terminala seanco fermiĝis.",
   "ai.error.terminalClosedBeforeCommandFinished": "La terminala seanco fermiĝis antaŭ ol la komando finiĝis.",
   "ai.history.error.delete": "Ne eblas forigi ĉi tiun konversacion.",
   "ai.history.error.load": "Ne eblas ŝargi la konversacian historion.",
   "ai.history.error.open": "Ne eblis malfermi tiun ĉi konversacion.",
-  "ai.label.aiProviderAndModel": "IA provizanto kaj modelo",
+  "ai.label.aiProviderAndModel": "Provizanto kaj modelo de AI",
   "ai.label.cancelEditing": "Nuligi redaktadon",
-  "ai.label.defaultModel": "Modelo defaŭlta",
+  "ai.label.defaultModel": "Defaŭlta modelo",
   "ai.label.deleteConversation": "Forigi la konversacion",
   "ai.label.editMessage": "Redakti mesaĝon",
   "ai.label.image": "Bildo",
@@ -44,8 +44,8 @@
   "ai.label.recentOutput": "Lastatempa eligo",
   "ai.label.saveAndResend": "Konservi kaj resendi",
   "ai.label.scrollToBottom": "Rulumi ĝis la fino",
-  "ai.label.searchConversations": "Serĉado de konversacioj",
-  "ai.label.selectProvider": "Elekti la provizanton",
+  "ai.label.searchConversations": "Serĉi konversaciojn",
+  "ai.label.selectProvider": "Elekti provizanton",
   "ai.label.selection": "Elektaĵo",
   "ai.label.thinking": "Pensante…",
   "ai.label.unavailableProvider": "Nedisponebla provizanto",
@@ -53,9 +53,9 @@
   "ai.prompt.terminal": "Demandu pri ĉi tiu terminalo…",
   "ai.prompt.workspace": "Demandu pri ĉi tiu laborspaco…",
   "applications.catalog.error": "Ne eblas ŝargi aplikaĵojn",
-  "applications.catalog.loading": "Ŝarĝante aplikaĵojn…",
+  "applications.catalog.loading": "Ŝargante aplikaĵojn…",
   "common.action.activate": "Aktivigi",
-  "common.action.authenticate": "Aŭtentikigi",
+  "common.action.authenticate": "Aŭtentikiĝi",
   "common.action.back": "Reen",
   "common.action.browse": "Foliumi",
   "common.action.cancel": "Nuligi",
@@ -85,11 +85,11 @@
   "common.action.pause": "Paŭzi",
   "common.action.previous": "Antaŭa",
   "common.action.quit": "Eliri",
-  "common.action.refresh": "Refreŝigi",
+  "common.action.refresh": "Aktualigi",
   "common.action.rename": "Alinomi",
   "common.action.replay": "Reludi",
   "common.action.reset": "Reagordi",
-  "common.action.restart": "Relanĉi",
+  "common.action.restart": "Restartigi",
   "common.action.restore": "Restarigi",
   "common.action.retry": "Reprovi",
   "common.action.retrySave": "Reprovi konservadon",
@@ -103,7 +103,7 @@
   "common.action.start": "Ekigi",
   "common.action.stop": "Ĉesigi",
   "common.action.update": "Ĝisdatigi",
-  "common.description.connectionLost": "La konekto estas perdita.",
+  "common.description.connectionLost": "Konekto perdita.",
   "common.description.serialSessionClosed": "La seanco ĉe la seria pordo fermiĝis.",
   "common.description.sshSessionExited": "La SSH-seanco finiĝis.",
   "common.duration.days": "{count} tagoj",
@@ -138,7 +138,7 @@
   "common.label.enabled": "Ŝaltita",
   "common.label.encoding": "Signokodigo",
   "common.label.endpoint": "Finpunkto",
-  "common.label.environment": "Ĉirkaŭaĵo",
+  "common.label.environment": "Medio",
   "common.label.error": "Eraro",
   "common.label.even": "Para",
   "common.label.exited": "Finiĝis",
@@ -232,7 +232,7 @@
   "common.label.targets": "Celoj",
   "common.label.tasks": "Taskoj",
   "common.label.terminal": "Terminalo",
-  "common.label.terminalSettings": "Agordoj de la terminalo",
+  "common.label.terminalSettings": "Terminalaj agordoj",
   "common.label.theme": "Temo",
   "common.label.themes": "Temoj",
   "common.label.type": "Tipo",
@@ -249,17 +249,17 @@
   "common.status.authenticating": "Aŭtentikigo…",
   "common.status.cancelled": "Nuligita",
   "common.status.completed": "Finita",
-  "common.status.copied": "Kopiado",
+  "common.status.copied": "Kopiita",
   "common.status.deleting": "Forigante…",
-  "common.status.loading": "Ŝarĝante…",
-  "common.status.opening": "Malfermo…",
+  "common.status.loading": "Ŝargante…",
+  "common.status.opening": "Malfermante…",
   "common.status.paused": "Paŭzigita",
   "common.status.queued": "En atendovico",
   "common.status.running": "Aktiva",
   "common.status.skipped": "Preterlasita",
   "common.status.starting": "Lanĉante…",
   "common.status.stopping": "Ĉesigante…",
-  "common.status.working": "Laboro estas…",
+  "common.status.working": "Laborante…",
   "common.validation.nameRequired": "Nomo estas bezonata.",
   "common.validation.regularFileRequired": "Elektu ordinaran dosieron.",
   "common.validation.regularLocalFileRequired": "Elektu ordinaran lokan dosieron.",
@@ -286,86 +286,86 @@
   "language.traditionalChineseHK.autonym": "繁體中文（香港）",
   "language.traditionalChineseMO.autonym": "繁體中文（澳門）",
   "language.traditionalChineseTW.autonym": "繁體中文（台灣）",
-  "settings.about.license.help": "Vidu Permesilon por Plenaj Terminoj.",
-  "settings.about.licenses.description": "Permesiloj de la inkluzivitaj komponantoj de Flutter, Dart kaj Rust kaj de la platformaj komponantoj.",
+  "settings.about.license.help": "Vidu la dosieron LICENSE por la plenaj kondiĉoj.",
+  "settings.about.licenses.description": "Permesiloj de Flutter, Dart, Rust kaj la inkluzivitaj platformaj komponantoj.",
   "settings.about.licenses.bundledPackages": "{appName} {version} · Dependecoj por ĉiuj subtenataj platformoj.",
-  "settings.about.licenses.loading": "Ŝarĝante licencojn…",
-  "settings.about.licenses.noMatches": "Ne kongruas kun pakaĵoj",
-  "settings.about.licenses.rustDescription": "Inkluzivitaj komponantoj de Rust, Mosh, la terminalo kaj la bildsimboloj.",
-  "settings.about.licenses.selectPrompt": "Elektu pakaĵon por vidi viajn permesilojn.",
-  "settings.about.licenses.text.label": "Triaparta licencteksto",
-  "settings.ai.provider.active": "Estas aktiva",
+  "settings.about.licenses.loading": "Ŝargante permesilojn…",
+  "settings.about.licenses.noMatches": "Neniu kongrua pakaĵo.",
+  "settings.about.licenses.rustDescription": "Inkluzivitaj komponantoj por Rust, Mosh, terminala emulado kaj bildsimboloj.",
+  "settings.about.licenses.selectPrompt": "Elektu pakaĵon por vidi ĝiajn permesilojn.",
+  "settings.about.licenses.text.label": "Teksto de permesiloj de aliaj liverantoj",
+  "settings.ai.provider.active": "Aktiva",
   "settings.ai.provider.defaultName": "Propra provizanto",
-  "settings.ai.provider.delete": "Forigi la provizanton",
-  "settings.ai.provider.deleteConfirmation": "Ĉu forigi {name} kaj iun ajn savitan API-ŝlosilon?",
-  "settings.ai.provider.deleteTitle": "Forigu la provizanton",
+  "settings.ai.provider.delete": "Forigi provizanton",
+  "settings.ai.provider.deleteConfirmation": "Ĉu forigi «{name}» kaj la API-ŝlosilon, se ĝi estas konservita?",
+  "settings.ai.provider.deleteTitle": "Forigi provizanton",
   "settings.ai.provider.edit": "Redakti provizanton",
   "settings.ai.provider.editTitle": "Redakti provizanton",
   "settings.ai.provider.unsaved": "Nekonservitaj ŝanĝoj",
-  "settings.ai.provider.use": "Uzu ĝin",
-  "settings.ai.provider.apiKey.label": "Ŝlosilo API",
-  "settings.ai.provider.baseUrl.label": "Bazo de URL",
+  "settings.ai.provider.use": "Uzi",
+  "settings.ai.provider.apiKey.label": "API-ŝlosilo",
+  "settings.ai.provider.baseUrl.label": "Baza URL",
   "settings.ai.provider.deletion.activeProvider": "Alia provizanto aktiviĝos.",
-  "settings.ai.provider.deletion.lastProvider": "Ĉi tio estas via sola provizanto. La asistanto estos neatingebla ĝis vi aldonos alian.",
-  "settings.ai.provider.error.baseUrl": "Entajpu HTTP aŭ HTTPS AI bazita URL.",
-  "settings.ai.provider.error.delete": "Ne eblas forigi la provizanton de AI.",
+  "settings.ai.provider.deletion.lastProvider": "Ĉi tiu estas via sola provizanto. La asistanto ne disponeblos ĝis vi aldonos alian.",
+  "settings.ai.provider.error.baseUrl": "Enigu bazan URL de la AI-provizanto kun HTTP aŭ HTTPS.",
+  "settings.ai.provider.error.delete": "Ne eblas forigi la AI-provizanton.",
   "settings.ai.provider.error.maxTokens": "La maksimuma nombro da ĵetonoj devas esti pozitiva entjero. Vi ankaŭ povas lasi la kampon malplena.",
   "settings.ai.provider.error.name": "Nomo de provizanto estas bezonata.",
   "settings.ai.provider.error.save": "Ne eblas konservi la AI-provizanton.",
-  "settings.ai.provider.error.temperature": "La temperaturo devas esti inter 0 kaj 1, aŭ blanka.",
+  "settings.ai.provider.error.temperature": "Indiku temperaturon inter 0 kaj 1 aŭ lasu la kampon malplena.",
   "settings.ai.provider.maxTokens.label": "Maksimumo de ĵetonoj",
   "settings.ai.provider.maxTokens.hint": "Lasu la kampon malplena por uzi la defaŭltan valoron de la provizanto.",
   "settings.ai.provider.models.label": "Modeloj",
-  "settings.ai.provider.models.hint": "Komo-apartigita. La unua modelo estas la defaŭlto.",
+  "settings.ai.provider.models.hint": "Apartigu la modelojn per komoj. La unua estos la defaŭlta modelo.",
   "settings.ai.provider.name.label": "Nomo",
   "settings.ai.provider.protocol.label": "Protokolo",
   "settings.ai.provider.temperature.label": "Temperaturo",
-  "settings.ai.provider.temperature.hint": "0 ĝis 1.",
+  "settings.ai.provider.temperature.hint": "Inter 0 kaj 1.",
   "settings.ai.providerPreset.description": "Elektu antaŭagorditan provizanton aŭ kreu novan sen antaŭagordoj.",
   "settings.ai.providerPreset.noMatches": "Neniu kongrua antaŭagordo.",
   "settings.ai.providerPreset.updated": "Antaŭagordoj ŝargitaj ({count}).",
-  "settings.ai.providers.summary": "Protokolo, finpunkto, modeloj, API-ŝlosilo, kaj generaciovaloroj.",
-  "settings.ai.providers.empty": "Neniuj AI-provizantoj ankoraŭ. Aldonu unu por uzi la asistanton.",
-  "settings.ai.providers.loading": "Ŝarĝante provizantojn…",
+  "settings.ai.providers.summary": "Protokolo, finpunkto, modeloj, API-ŝlosilo kaj agordoj de generado.",
+  "settings.ai.providers.empty": "Ankoraŭ ne estas AI-provizantoj. Aldonu unu por uzi la asistanton.",
+  "settings.ai.providers.loading": "Ŝargante provizantojn…",
   "settings.ai.recentOutput.label": "Lastatempa eligo",
-  "settings.ai.recentOutput.description": "Inkluzivas la lastatempan eligon de la aktiva terminalo.",
+  "settings.ai.recentOutput.description": "Inkluzivi la lastatempan eligon de la aktiva terminalo.",
   "settings.ai.terminalContext.summary": "Inkluzivi la elektaĵon kaj la lastatempan eligon de la terminalo.",
   "settings.ai.terminalSelection.label": "Terminala elektaĵo",
   "settings.ai.terminalSelection.description": "Inkluzivi la elektitan terminalan tekston en la AI-asistanto.",
-  "settings.exit.continueMainWindow": "Daŭrigu per la ĉefa fenestro.",
-  "settings.exit.finishing": "Fino de la agordoj",
-  "settings.general.applicationTheme.title": "Aplikaĵa temo",
+  "settings.exit.continueMainWindow": "Daŭrigu en la ĉefa fenestro.",
+  "settings.exit.finishing": "Finante la agordojn…",
+  "settings.general.applicationTheme.title": "Temo de la aplikaĵo",
   "settings.general.applicationTheme.description": "Elektu helan aŭ malhelan temon, aŭ uzu la sisteman temon.",
   "settings.general.applicationTheme.summary": "Hela, malhela aŭ laŭ la sistema aspekto.",
-  "settings.general.applicationTheme.accessibility": "{theme} aplika temo",
+  "settings.general.applicationTheme.accessibility": "Temo de la aplikaĵo: {theme}",
   "settings.general.applicationTheme.dark": "Malhela",
   "settings.general.applicationTheme.light": "Hela",
   "settings.general.applicationTheme.system": "Sistemo",
   "settings.general.confirmOnClose.label": "Konfirmi antaŭ fermo",
-  "settings.general.confirmOnClose.description": "Petu konfirmon antaŭ fermi finan klapeton.",
-  "settings.general.confirmOnClose.summary": "Demandu antaŭ ol fermi konektitan terminalan langeton.",
+  "settings.general.confirmOnClose.description": "Peti konfirmon antaŭ ol fermi terminalan langeton.",
+  "settings.general.confirmOnClose.summary": "Demandi antaŭ ol fermi terminalan langeton kun aktiva konekto.",
   "settings.general.defaultUrlHandler.title": "Defaŭlta aplikaĵo por URL-oj",
-  "settings.general.defaultUrlHandler.description": "Uzu {appName} kiel la defaŭltan tenilon por SSH, SFTP, kaj Telnet-ligiloj.",
-  "settings.general.defaultUrlHandler.checking": "Kontrolo de defaŭlta aplikaĵo…",
-  "settings.general.defaultUrlHandler.isDefault": "{appName} estas la defaŭlta apliko por {scheme}.",
-  "settings.general.defaultUrlHandler.notRegistered": "Instali aŭ integri {appName} kun via labortablo antaŭ ol agordi ĝin kiel la defaŭltan programon.",
-  "settings.general.defaultUrlHandler.openSettings": "Malfermu defaŭltajn agordojn por {scheme}.",
+  "settings.general.defaultUrlHandler.description": "Uzi {appName} kiel defaŭltan aplikaĵon por malfermi ligilojn SSH, SFTP kaj Telnet.",
+  "settings.general.defaultUrlHandler.checking": "Kontrolante la defaŭltan aplikaĵon…",
+  "settings.general.defaultUrlHandler.isDefault": "{appName} estas la defaŭlta aplikaĵo por {scheme}.",
+  "settings.general.defaultUrlHandler.notRegistered": "Instalu {appName} aŭ integru ĝin en vian labortablon antaŭ ol agordi ĝin kiel defaŭltan aplikaĵon.",
+  "settings.general.defaultUrlHandler.openSettings": "Malfermi la agordojn de la defaŭlta aplikaĵo por {scheme}.",
   "settings.general.defaultUrlHandler.queryFailed": "Ne eblis kontroli la defaŭltan aplikaĵon.",
-  "settings.general.defaultUrlHandler.setDefault": "Aro {appName} kiel la defaŭlta apliko por {scheme}.",
-  "settings.general.defaultUrlHandler.setFailed": "Ne eblas agordi {appName} kiel la defaŭlta programo.",
+  "settings.general.defaultUrlHandler.setDefault": "Agordi {appName} kiel defaŭltan aplikaĵon por {scheme}.",
+  "settings.general.defaultUrlHandler.setFailed": "Ne eblas agordi {appName} kiel defaŭltan aplikaĵon.",
   "settings.general.hostIcon.label": "Bildsimbolo de la gastiganto",
-  "settings.general.hostIcon.description": "Kiel montri gastigajn ikonojn en la laborejo",
-  "settings.general.hostIcon.summary": "Defaŭlta gastiganta ikono, Os-insigno, aŭ Os-ikono.",
-  "settings.general.hostIcon.mode.osBadge": "Kun la insigno",
-  "settings.general.hostIcon.mode.osIcon": "Ikonoj aŭ ikonoj",
+  "settings.general.hostIcon.description": "Kiel montri la bildsimbolojn de gastigantoj en la laborspaco.",
+  "settings.general.hostIcon.summary": "Defaŭlta bildsimbolo de gastiganto, insigno de operaciumo aŭ bildsimbolo de operaciumo.",
+  "settings.general.hostIcon.mode.osBadge": "Kun insigno de la operaciumo",
+  "settings.general.hostIcon.mode.osIcon": "Bildsimbolo de la operaciumo",
   "settings.general.language.label": "Lingvo",
   "settings.general.language.description": "Elektu la lingvon uzatan de {appName}.",
-  "settings.general.language.system": "Sistema defaŭlto",
-  "settings.general.window.summary": "Defaŭlte fenestro larĝo kaj alteco.",
+  "settings.general.language.system": "Sistema lingvo",
+  "settings.general.window.summary": "Defaŭltaj larĝo kaj alto de la fenestro.",
   "settings.general.window.height.label": "Alteco",
-  "settings.general.window.height.description": "Defaŭlta fenestro alteco en pikseloj.",
+  "settings.general.window.height.description": "Defaŭlta alto de la fenestro en rastrumeroj.",
   "settings.general.window.width.label": "Larĝo",
-  "settings.general.window.width.description": "Defaŭlta fenestro larĝo en rastrumeroj.",
+  "settings.general.window.width.description": "Defaŭlta larĝo de la fenestro en rastrumeroj.",
   "settings.general.workspacePage.label": "Paĝo de la laborspaco",
   "settings.general.workspacePage.description": "Montri la superrigardon de la laborspaco en la langeto de seancoj.",
   "settings.general.workspacePage.summary": "Montri la superrigardon de la laborspaco.",
@@ -400,25 +400,25 @@
   "settings.label.displayName": "Montrata nomo",
   "settings.label.fontSize": "Tipara grando",
   "settings.label.forgetMasterKey": "Forgesi la ĉefŝlosilon",
-  "settings.label.gistId": "Gist ID",
+  "settings.label.gistId": "Identigilo de Gist",
   "settings.label.githubAuthentication": "Aŭtentikigo ĉe GitHub",
   "settings.label.githubAuthorization": "Rajtigo ĉe GitHub",
-  "settings.label.githubConnected": "GitHub estas konektita",
+  "settings.label.githubConnected": "Konekto al GitHub establita",
   "settings.label.keyBindings": "Klavkombinoj",
   "settings.label.keyboardBehavior": "Klavara konduto",
   "settings.label.localBackups": "Lokaj sekurkopioj",
   "settings.label.masterKeyIsNotStored": "La ĉefŝlosilo ne estas konservata",
   "settings.label.newMasterKey": "Nova ĉefŝlosilo",
-  "settings.label.openGithub": "Malfermu GitHub",
+  "settings.label.openGithub": "Malfermi GitHub",
   "settings.label.releaseChannelStable": "Eldona kanalo: stabila",
   "settings.label.releaseNotes": "Eldonaj notoj",
   "settings.label.remotePath": "Fora vojo",
-  "settings.label.removeFromApplication": "Forigo de {appName}",
+  "settings.label.removeFromApplication": "Forigi el {appName}",
   "settings.label.repeatMasterKey": "Ripeti la ĉefŝlosilon",
   "settings.label.repositoryUrl": "URL de la deponejo",
   "settings.label.resetAll": "Reagordi ĉion",
   "settings.label.resetAllSettings": "Reagordi ĉiujn agordojn",
-  "settings.label.resetSettings": "Restarigi agordojn",
+  "settings.label.resetSettings": "Reagordi",
   "settings.label.restoreAllDefaultShortcuts": "Restarigi ĉiujn defaŭltajn klavkombinojn",
   "settings.label.restoreDefault": "Restarigi defaŭltan valoron",
   "settings.label.rootFolder": "Radika dosierujo",
@@ -426,13 +426,13 @@
   "settings.label.s3Compatible": "Kongrua kun S3",
   "settings.label.saveGistSettings": "Konservi Gist-agordojn",
   "settings.label.saveRepository": "Konservi la deponejon",
-  "settings.label.searchSettings": "Serĉu agordojn",
+  "settings.label.searchSettings": "Serĉi en la agordoj",
   "settings.label.secretAccessKey": "Sekreta alirŝlosilo",
   "settings.label.secretKey": "Sekreta ŝlosilo",
   "settings.label.serverUrl": "URL de la servilo",
   "settings.label.sftpFiles": "SFTP-dosieroj",
   "settings.label.shellPath": "Vojo al la ŝelo",
-  "settings.label.sourceLicense": "Fonta permesilo",
+  "settings.label.sourceLicense": "Permesilo de la fontkodo",
   "settings.label.syncHistory": "Historio de sinkronigo",
   "settings.label.syncKey": "Sinkroniga ŝlosilo",
   "settings.label.terminalContext": "Terminala kunteksto",
@@ -441,69 +441,69 @@
   "settings.label.terminalPadding": "Interna marĝeno de la terminalo",
   "settings.label.terminalShortcuts": "Terminalaj klavkombinoj",
   "settings.label.terminalTheme": "Terminala temo",
-  "settings.label.thirdPartyLicenses": "Triapartaj licencoj",
-  "settings.label.tryAgain": "Provu ankoraŭfoje",
-  "settings.label.unlockSync": "Malŝlosi sinkronigon",
+  "settings.label.thirdPartyLicenses": "Permesiloj de aliaj liverantoj",
+  "settings.label.tryAgain": "Provi denove",
+  "settings.label.unlockSync": "Malŝlosi la sinkronigon",
   "settings.label.updatePresets": "Ĝisdatigi antaŭagordojn",
   "settings.label.waitingForAuthorization": "Atendante rajtigon…",
   "settings.label.webdavConnection": "WebDAV-konekto",
   "settings.label.windowSize": "Fenestrogrando",
   "settings.pages.about.title": "Pri {appName}",
-  "settings.pages.about.description": "Versio, konstruo, platformo, licencoj, kaj ĝisdatigoj.",
-  "settings.pages.ai.title": "AI-asistanto (alfa antaŭversio)",
+  "settings.pages.about.description": "Versio, kompilaĵo, platformo, permesiloj kaj ĝisdatigoj.",
+  "settings.pages.ai.title": "AI-asistanto (alfa versio)",
   "settings.pages.ai.description": "Agordi AI-provizantojn kaj terminalan kuntekston.",
   "settings.pages.general.title": "Ĝeneralaj agordoj",
   "settings.pages.general.description": "Agordi aspekton, fenestrograndon kaj konduton de la aplikaĵo.",
   "settings.pages.sftp.title": "SFTP",
-  "settings.pages.sftp.description": "Agordi dosiertransigon kaj redakti konduton.",
+  "settings.pages.sftp.description": "Agordi dosiertransigojn kaj la konduton de redaktiloj.",
   "settings.pages.shortcuts.title": "Klavkombinoj",
-  "settings.pages.shortcuts.description": "Agordu la klavkombinojn de la laborspaco kaj la terminalo.",
+  "settings.pages.shortcuts.description": "Agordi la klavkombinojn de la laborspaco kaj la terminalo.",
   "settings.pages.shortcuts.summary": "Agordi la klavkombinojn de la aplikaĵo.",
   "settings.pages.sync.title": "Sinkronigo kaj sekurkopioj",
-  "settings.pages.sync.description": "Agordi ĉifritajn sekurkopiojn, aŭtomatan sinkronigadon, kaj konfliktmanipuladon.",
+  "settings.pages.sync.description": "Agordi ĉifritajn sekurkopiojn, aŭtomatan sinkronigon kaj solvadon de konfliktoj.",
   "settings.pages.terminal.title": "Terminalo",
   "settings.pages.terminal.description": "Agordi la montradon kaj interagon kun teksto en la terminalo.",
   "settings.reset.all.success": "Ĉiuj agordoj restarigitaj al la defaŭltaj valoroj.",
   "settings.reset.page.success": "La agordoj de ĉi tiu paĝo restarigitaj al la defaŭltaj valoroj.",
   "settings.reset.page.action": "Restarigi ĉi tiun paĝon",
-  "settings.search.noMatches": "Neniu matĉo {query}.",
+  "settings.search.noMatches": "Neniu agordo kongruas kun «{query}».",
   "settings.search.resultCount": "{count} rezultoj",
   "settings.search.singleResult": "1 rezulto",
-  "settings.search.packages.hint": "Serĉu pakaĵojn…",
-  "settings.search.providers.hint": "Serĉu provizantojn…",
+  "settings.search.packages.hint": "Serĉi pakaĵojn…",
+  "settings.search.providers.hint": "Serĉi provizantojn…",
   "settings.search.settings.hint": "Serĉi en la agordoj…",
-  "settings.search.themes.hint": "Serĉu temojn…",
-  "settings.sftp.concurrentTasks.label": "Samtempajn taskojn",
-  "settings.sftp.concurrentTasks.description": "Maksimuma nombro da SFTP-taskoj kurantaj tuj.",
+  "settings.search.themes.hint": "Serĉi temojn…",
+  "settings.sftp.concurrentTasks.label": "Samtempaj taskoj",
+  "settings.sftp.concurrentTasks.description": "Maksimuma nombro da samtempe plenumataj SFTP-taskoj.",
   "settings.sftp.defaultDirectory.label": "Komenca loka dosierujo",
-  "settings.sftp.defaultDirectory.description": "Komenca loka adresaro kiam malferma SFTP.",
-  "settings.sftp.editors.summary": "SSH-redaktilo, ekstera redaktisto, kaj tekstoetendaĵo",
-  "settings.sftp.externalEditor.label": "Ekstera redaktoro",
+  "settings.sftp.defaultDirectory.description": "Komenca loka dosierujo ĉe malfermo de SFTP.",
+  "settings.sftp.editors.summary": "SSH-redaktilo, ekstera redaktilo kaj finaĵoj de tekstdosieroj.",
+  "settings.sftp.externalEditor.label": "Ekstera redaktilo",
   "settings.sftp.externalEditor.description": "Redaktilo por tekstaj dosieroj kun la agorditaj finaĵoj.",
   "settings.sftp.externalEditor.noRecommendations": "Neniu rekomendita tekstredaktilo trovita.",
   "settings.sftp.files.summary": "Defaŭlta dosierujo kaj kaŝitaj dosieroj.",
   "settings.sftp.showHiddenFiles.label": "Montri kaŝitajn dosierojn",
-  "settings.sftp.showHiddenFiles.description": "Montri kaŝitajn dosierojn defaŭlte.",
+  "settings.sftp.showHiddenFiles.description": "Defaŭlte montri dosierojn, kies nomo komenciĝas per punkto.",
   "settings.sftp.sshEditor.label": "SSH-redaktilo",
   "settings.sftp.sshEditor.description": "Terminala redaktilo por foraj dosieroj (ekz. vim aŭ nano).",
-  "settings.sftp.textExtensions.label": "Teksto dosieraj etendaĵoj",
-  "settings.sftp.textExtensions.description": "Plilongigoj kiuj montras la agorditan eksteran redaktilon.",
-  "settings.sftp.transferConcurrency.label": "Samtempaj transigoj",
+  "settings.sftp.textExtensions.label": "Finaĵoj de tekstdosieroj",
+  "settings.sftp.textExtensions.description": "Dosiernomaj finaĵoj, por kiuj disponeblas la agordita ekstera redaktilo.",
+  "settings.sftp.transferConcurrency.label": "Paraleleco por ĉiu transigo",
   "settings.sftp.transferConcurrency.description": "Maksimuma nombro da samtempaj SFTP-petoj aŭ dosieroj en ĉiu transiga tasko.",
   "settings.sftp.transfers.label": "Transigoj",
   "settings.sftp.transfers.summary": "Samtempaj taskoj kaj paralelaj petoj por ĉiu transigo.",
   "settings.sftp.workspaceTab.label": "SFTP-langeto",
-  "settings.sftp.workspaceTab.description": "Montri la dediĉitan SFTP-klapeton en la laborspaco.",
-  "settings.sftp.workspaceTab.summary": "Montri la SFTP-klapeton en la laborspaco.",
+  "settings.sftp.workspaceTab.description": "Montri la apartan SFTP-langeton en la breto de la laborspaco.",
+  "settings.sftp.workspaceTab.summary": "Montri la SFTP-langeton en la laborspaco.",
   "settings.shortcuts.changeShortcut": "Ŝanĝi la klavkombinon por {label}",
   "settings.shortcuts.action.closeTab": "Fermi langeton",
   "settings.shortcuts.action.commandPalette": "Komandpaletro",
   "settings.shortcuts.action.copy": "Kopii",
-  "settings.shortcuts.action.duplicateWorkspaceItem": "Duplikato elektita ero",
-  "settings.shortcuts.action.editWorkspaceItem": "Redaktis elektitan eron",
+  "settings.shortcuts.action.duplicateWorkspaceItem": "Duobligi la elektitan eron",
+  "settings.shortcuts.action.editWorkspaceItem": "Redakti la elektitan eron",
   "settings.shortcuts.action.newLocalTerminal": "Nova loka terminalo",
   "settings.shortcuts.action.nextTab": "Sekva langeto",
-  "settings.shortcuts.action.openSettings": "Malfermu agordojn",
+  "settings.shortcuts.action.openSettings": "Malfermi la agordojn",
   "settings.shortcuts.action.paste": "Alglui",
   "settings.shortcuts.action.previousTab": "Antaŭa langeto",
   "settings.shortcuts.action.quickConnect": "Rapida konekto",
@@ -512,16 +512,16 @@
   "settings.shortcuts.action.selectTab": "Elekti langeton {number}",
   "settings.shortcuts.action.splitDown": "Dividi malsupren",
   "settings.shortcuts.action.splitRight": "Dividi dekstren",
-  "settings.shortcuts.action.switchToSftp": "Ŝanĝu al SFTP",
-  "settings.shortcuts.action.switchToSsh": "Ŝanĝu al SSH",
+  "settings.shortcuts.action.switchToSftp": "Ŝanĝi al SFTP",
+  "settings.shortcuts.action.switchToSsh": "Ŝanĝi al SSH",
   "settings.shortcuts.altAsMeta.label": "Uzi Alt kiel Meta-klavon",
   "settings.shortcuts.column.action": "AGO",
   "settings.shortcuts.column.scope": "AMPLEKSO",
   "settings.shortcuts.column.shortcut": "KLAVKOMBINO",
   "settings.shortcuts.optionAsMeta.label": "Uzi Option kiel Meta-klavon",
-  "settings.shortcuts.optionAsMeta.description": "Sendi klavkombinojn kun Option aŭ Alt kun la prefikso Escape.",
+  "settings.shortcuts.optionAsMeta.description": "Aldoni la prefikson Escape al klavkombinoj kun Option aŭ Alt.",
   "settings.shortcuts.recording.hint": "Alklaku por registri klavkombinon. Escape nuligas la registradon.",
-  "settings.shortcuts.recording.prompt": "Premu klavkombinon…",
+  "settings.shortcuts.recording.prompt": "Premu la klavkombinon…",
   "settings.shortcuts.scope.tabs": "Langetoj",
   "settings.sidebar.about.label": "Pri",
   "settings.sidebar.aiAssistant.label": "AI-asistanto",
@@ -531,107 +531,107 @@
   "settings.sidebar.syncBackup.label": "Sinkronigo kaj sekurkopioj",
   "settings.sidebar.terminal.label": "Terminalo",
   "settings.sync.action.configureProvider": "Agordi",
-  "settings.sync.action.refreshStatus": "Refreŝigi la staton",
+  "settings.sync.action.refreshStatus": "Aktualigi la staton",
   "settings.sync.action.saveSettings": "Konservi la agordojn",
   "settings.sync.action.syncNow": "Sinkronigi nun",
   "settings.sync.action.versionHistory": "Historio de versioj",
   "settings.sync.authorization.action.cancel": "Nuligi la ensaluton",
-  "settings.sync.authorization.action.openBrowser": "Malfermu retumilon",
+  "settings.sync.authorization.action.openBrowser": "Malfermi retumilon",
   "settings.sync.authorization.browser.description": "Finu la ensaluton en via retumilo.",
-  "settings.sync.authorization.pending.description": "Rajtigo estas preta. Konservu agordojn por konservi ĝin.",
+  "settings.sync.authorization.pending.description": "La rajtigo estas preta. Konservu la agordojn por reteni ĝin.",
   "settings.sync.authorization.required.description": "Ensalutu por konekti ĉi tiun provizanton de stokado.",
   "settings.sync.authorization.saved.description": "La rajtigo estas konservita sur ĉi tiu aparato.",
   "settings.sync.authorization.status.exchanging": "Finante la rajtigon…",
   "settings.sync.authorization.status.starting": "Komencante la ensaluton…",
   "settings.sync.authorization.status.waitingForBrowser": "Atendante la ensaluton en la retumilo…",
   "settings.sync.authorization.validation.required": "Ĉi tiu provizanto bezonas rajtigon.",
-  "settings.sync.automatic.label": "Aŭtomata Sinkronigado",
-  "settings.sync.automatic.description": "Sinkronigi la aktivan provizanton je la elektita intervalo.",
-  "settings.sync.automatic.unit": "Minutoj",
-  "settings.sync.automatic.interval.label": "Sinkronigu intervalon en minutoj",
-  "settings.sync.azure.accountName.description": "Azure Stokada Konto Nomo",
-  "settings.sync.azure.container.description": "Blob enhavas la ĉifritan sekurkopion.",
-  "settings.sync.azure.endpoint.description": "Azure Blob servo finpunkto.",
-  "settings.sync.backup.restore.success": "La loka rezervejo estis restaŭrita.",
+  "settings.sync.automatic.label": "Aŭtomata sinkronigo",
+  "settings.sync.automatic.description": "Sinkronigi kun la aktiva provizanto je la elektita intervalo.",
+  "settings.sync.automatic.unit": "minutoj",
+  "settings.sync.automatic.interval.label": "Intervalo de sinkronigo en minutoj",
+  "settings.sync.azure.accountName.description": "Nomo de la konto de Azure Storage.",
+  "settings.sync.azure.container.description": "Blob-ujo kun la ĉifrita sekurkopio.",
+  "settings.sync.azure.endpoint.description": "Finpunkto de la servo Azure Blob.",
+  "settings.sync.backup.restore.success": "La loka sekurkopio estis restarigita.",
   "settings.sync.cloudHistory.restore.title": "Restarigi nuban version",
   "settings.sync.cloudHistory.restore.description": "Ĉu restarigi la version {version} de {provider}? Ĝi fariĝos la aktuala versio en la nubo kaj anstataŭigos la lokajn sinkronigitajn datumojn.",
   "settings.sync.cloudHistory.restore.backupDisabled": "Lokaj sekurkopioj estas malŝaltitaj en agordoj.",
-  "settings.sync.cloudHistory.restore.backupNotice": "Loka sekurkopio estos kreita antaŭ rekonstruado.",
+  "settings.sync.cloudHistory.restore.backupNotice": "Antaŭ la restarigo kreiĝos loka sekurkopio.",
   "settings.sync.credentials.localOnly": "Konservita nur en la ĉifrita loka datumbazo.",
   "settings.sync.credentials.storageDescription": "Konservita en ĉifrita loka datumbazo.",
   "settings.sync.error.automatic": "Aŭtomata sinkronigo malsukcesis: {error}",
-  "settings.sync.error.gistConnectionRequired": "Unue konektiĝi al GitHub Gist.",
+  "settings.sync.error.gistConnectionRequired": "Unue konektiĝu al GitHub Gist.",
   "settings.sync.error.githubTokenMissing": "Unue konservu GitHub-ĵetonon.",
   "settings.sync.error.githubTokenRequired": "Enigu personan alirĵetonon de GitHub (PAT) por konservi.",
-  "settings.sync.error.oauthClientRequired": "{provider} rajtigo postulas {appName} OAuth-klientan identigilon antaŭ ol registriĝo povas esti ebligita.",
-  "settings.sync.error.refreshStatus": "Ne eblis refreŝi sinkronigi statuson: {error}",
-  "settings.sync.error.repositoryMissing": "Agordu la deponejo unue.",
-  "settings.sync.error.repositoryUrlRequired": "Repozicia URL estas bezonata.",
+  "settings.sync.error.oauthClientRequired": "Por ensaluti ĉe {provider}, unue agordu la identigilon de la OAuth-kliento de {appName}.",
+  "settings.sync.error.refreshStatus": "Ne eblis aktualigi la staton de sinkronigo: {error}",
+  "settings.sync.error.repositoryMissing": "Unue agordu la deponejon.",
+  "settings.sync.error.repositoryUrlRequired": "Necesas la URL de la deponejo.",
   "settings.sync.error.s3BucketRequired": "Nomo de S3-stokujo estas bezonata.",
   "settings.sync.error.s3ConnectionRequired": "Unue konektu servon kongruan kun S3.",
   "settings.sync.error.s3CredentialsRequired": "Enigu kaj la identigilon de la alirŝlosilo kaj la sekretan alirŝlosilon de S3.",
-  "settings.sync.error.s3EndpointRequired": "S3 Finpunkto estas necesa.",
+  "settings.sync.error.s3EndpointRequired": "Necesas la finpunkto de S3.",
   "settings.sync.error.storageUnavailable": "La sinkroniga stokejo ne disponeblas.",
   "settings.sync.forgetKey.title": "Ĉu forgesi la ĉefŝlosilon?",
-  "settings.sync.forgetKey.description": "Enigu denove la ĉefŝlosilon dum la sekva sinkronigo. La salutdatumoj de la provizantoj, lokaj datumoj kaj nubaj dosieroj restos.",
-  "settings.sync.forgetKey.summary": "Forigi la lokan kaŝmemoron de sinkronigaj ŝlosiloj.",
-  "settings.sync.forgetKey.success": "La loka kaŝmemoro de sinkronigaj ŝlosiloj estis malplenigita.",
+  "settings.sync.forgetKey.description": "Ĉe la sekva sinkronigo vi devos reenigi la ĉefŝlosilon. La akreditaĵoj de la provizanto, lokaj datumoj kaj nubaj dosieroj restos.",
+  "settings.sync.forgetKey.summary": "Forigi la sinkronigan ŝlosilon el la loka kaŝmemoro.",
+  "settings.sync.forgetKey.success": "La sinkroniga ŝlosilo estis forigita el la loka kaŝmemoro.",
   "settings.sync.gcs.bucket.description": "Stokujo de Google Cloud Storage enhavanta la ĉifritan sekurkopion.",
   "settings.sync.gist.filename.description": "La ĉifrita sinkroniga dosiero en la Gist.",
   "settings.sync.gist.id.description": "Lasu la kampon malplena por krei privatan Gist ĉe la unua sinkronigo.",
-  "settings.sync.git.branch.description": "La branĉo kiu stokas ĉifris reviziohistorion.",
+  "settings.sync.git.branch.description": "Branĉo kun la ĉifrita historio de revizioj.",
   "settings.sync.git.path.description": "Dosiera vojo ene de la deponejo.",
-  "settings.sync.git.repository.description": "HTTPS aŭ SSH Git deponejo URL.",
+  "settings.sync.git.repository.description": "URL de la Git-deponejo por HTTPS aŭ SSH.",
   "settings.sync.github.authorized": "Konektita kiel @{account}.",
-  "settings.sync.github.deviceCode.description": "Kopiu ĉi tiun kodon, tiam enigu ĝin en GitHub por rajtigi {appName}.",
+  "settings.sync.github.deviceCode.description": "Kopiu ĉi tiun kodon kaj enigu ĝin ĉe GitHub por rajtigi {appName}.",
   "settings.sync.github.error.noAccount": "GitHub ne redonis la rajtigitan konton.",
   "settings.sync.github.repository.label": "GitHub-deponejo",
-  "settings.sync.github.token.description": "Postulas deponejon Enhavo: Legu kaj skribu. Stokita en la ĉifrita loka datumbazo.",
+  "settings.sync.github.token.description": "Necesas permeso legi kaj skribi la enhavon de la deponejo (Contents). La ĵetono estas konservata en la ĉifrita loka datumbazo.",
   "settings.sync.history.description": "Ĉifritaj versioj konservitaj de ĉi tiu provizanto. Ĝis 100 lastatempaj versioj estas montritaj.",
   "settings.sync.history.empty": "Ĉifritaj versioj ankoraŭ ne estas trovitaj.",
   "settings.sync.history.bucketVersioningHint": "Ebligu konservadon de versioj en la stokujo por reteni la historion.",
   "settings.sync.history.current": "Aktuala",
-  "settings.sync.history.loading": "Ŝarĝante la historion…",
+  "settings.sync.history.loading": "Ŝargante la historion…",
   "settings.sync.history.objectVersionsHint": "Versioj ekaperas post kiam la sinkroniga dosiero estis ĝisdatigita.",
   "settings.sync.history.providerTitle": "Historio de {provider}",
-  "settings.sync.history.syncRequired": "Kompletigu sinkronon sur ĉi tiu aparato antaŭ ol restarigi nuban historion.",
+  "settings.sync.history.syncRequired": "Sinkronigu ĉi tiun aparaton almenaŭ unufoje antaŭ ol restarigi la nuban historion.",
   "settings.sync.key.description": "Kiel ĉi tiu aparato protektas ĉifritajn sinkronigitajn datumojn.",
-  "settings.sync.key.connectedProviders": "Konektitaj provizantoj; {count}",
-  "settings.sync.key.noConnectedProviders": "Ne estas konektataj provizantoj.",
+  "settings.sync.key.connectedProviders": "KONEKTITAJ PROVIZANTOJ · {count}",
+  "settings.sync.key.noConnectedProviders": "Neniu provizanto estas konektita.",
   "settings.sync.key.localAvailable.label": "La sinkroniga datumŝlosilo (DEK) disponeblas loke",
-  "settings.sync.key.localAvailable.description": "Tiu aparato povas sinkronigi sen petado de la ĉefŝlosilo denove.",
+  "settings.sync.key.localAvailable.description": "Ĉi tiu aparato povas sinkronigi sen denove peti la ĉefŝlosilon.",
   "settings.sync.key.localMissing.label": "La sinkroniga datumŝlosilo (DEK) ankoraŭ ne estas konservita",
   "settings.sync.key.localMissing.description": "La sinkroniga datumŝlosilo (DEK) estos konservita post la unua sukcesa sinkronigo.",
   "settings.sync.key.masterKeyNotStored.description": "La ĉefŝlosilo servas nur por ĉifri aŭ malĉifri la hazarde generitan sinkronigan datumŝlosilon (DEK).",
   "settings.sync.keyRotation.description": "Ĝisdatigi la ĉefŝlosilon ĉe ĉiu konektita sinkroniga provizanto.",
   "settings.sync.keyRotation.success": "Ĉefŝlosilo ĝisdatigita por ĉiu konektita provizanto.",
-  "settings.sync.keyRotation.warning": "Konservu la nunan ŝlosilon ĝis ĉiuj provizantoj estos ĝisdatigitaj. Ĉifritaj rikordoj kaj lokaj registradoj ne estos denove ĉifritaj.",
-  "settings.sync.keyRotation.backupDisabled": "Lokaj sekurkopioj estas malebligitaj. Provizantoj estas ĝisdatigitaj unu post la alia.",
-  "settings.sync.keyRotation.backupFirst": "Loka sekurkopio estas kreita unue. Provizantoj estas ĝisdatigitaj unu post la alia.",
+  "settings.sync.keyRotation.warning": "Konservu la nunan ŝlosilon ĝis ĉiuj provizantoj estos ĝisdatigitaj. Ĉifritaj rikordoj kaj lokaj registraĵoj ne estos denove ĉifritaj.",
+  "settings.sync.keyRotation.backupDisabled": "Lokaj sekurkopioj estas malŝaltitaj. La provizantoj estas ĝisdatigataj unu post la alia.",
+  "settings.sync.keyRotation.backupFirst": "Unue kreiĝas loka sekurkopio. La provizantoj estas ĝisdatigataj unu post la alia.",
   "settings.sync.keyRotation.failure": "La ŝanĝo de la ĉefŝlosilo ne finiĝis.",
-  "settings.sync.keyRotation.loading": "Ŝarĝante detalojn de la ŝlosilo…",
-  "settings.sync.keyRotation.pending": "Pendanta",
+  "settings.sync.keyRotation.loading": "Ŝargante la detalojn de la ŝlosilo…",
+  "settings.sync.keyRotation.pending": "Pritraktota",
   "settings.sync.keyRotation.retryWithSameKeys": "Konservu ambaŭ ŝlosilojn ĝis ĉiuj provizantoj estos ĝisdatigitaj. Reprovu per la sama paro. Ankaŭ ŝajne malsukcesa alŝuto eble atingis la provizanton.",
   "settings.sync.keyRotation.updated": "Ĝisdatigita",
   "settings.sync.keyRotation.updating": "Ĝisdatigante…",
   "settings.sync.keychain.label": "Sinkronigi la ŝlosilaron",
   "settings.sync.keychain.description": "Sinkronigi ŝlosilojn kaj identecojn en ĉi tiu aparato.",
   "settings.sync.keychain.disable.title": "Ĉu malŝalti sinkronigon de la ŝlosilaro?",
-  "settings.sync.keychain.disable.description": "Ĉi tiu aparato ĉesos sinkronigi la ŝlosilaron. Jam alŝutitaj ŝlosiloj kaj identecoj restos en la nubo. Por forigi ŝlosilojn kaj identecojn el la aktuala nuba momentfoto, lasu la ŝaltilon malŝaltita, elektu «Lokaj datumoj anstataŭigas nubajn» kaj denove sinkronigu. Pli fruaj nubaj versioj eble ankoraŭ enhavas tiujn datumojn.",
+  "settings.sync.keychain.disable.description": "Ĉi tiu aparato ĉesos sinkronigi ŝlosilojn kaj identecojn. La jam alŝutitaj restos en la nubo. Por forigi ilin el la aktuala nuba momentkopio, lasu ĉi tiun opcion malŝaltita, elektu «Lokaj datumoj anstataŭigas nubajn» kaj denove sinkronigu. Pli fruaj nubaj versioj eble ankoraŭ enhavas tiujn datumojn.",
   "settings.sync.keychain.disable.action": "Malŝalti",
   "settings.sync.keychain.enable.title": "Ĉu ŝalti sinkronigon de la ŝlosilaro?",
-  "settings.sync.keychain.enable.description": "La ĉifritaj nubaj momentfotoj inkluzivos privatajn ŝlosilojn, atestilojn, konservitajn pasfrazojn kaj pasvortojn de identecoj. Aliaj aparatoj, kiuj malŝlosas la saman volbon kaj ŝaltas sinkronigon de la ŝlosilaro, povos uzi tiujn akreditaĵojn.",
+  "settings.sync.keychain.enable.description": "La ĉifritaj nubaj momentkopioj inkluzivos privatajn ŝlosilojn, atestilojn, konservitajn pasfrazojn kaj pasvortojn de identecoj. Aliaj aparatoj, kiuj malŝlosas la saman trezorejon kaj ŝaltas sinkronigon de la ŝlosilaro, povos uzi tiujn akreditaĵojn.",
   "settings.sync.keychain.enable.action": "Ŝalti",
-  "settings.sync.localBackups.description": "Krei ĉifritan lokan sekurkopion antaŭ ĉiu sinkronigo. Agordi al 0 por malŝalti aŭtomatajn sekurkopiojn.",
+  "settings.sync.localBackups.description": "Krei ĉifritan lokan sekurkopion antaŭ ĉiu sinkronigo. Agordu la valoron al 0 por malŝalti aŭtomatajn sekurkopiojn.",
   "settings.sync.localBackups.empty": "Ankoraŭ ne estas lokaj sekurkopioj.",
-  "settings.sync.localBackups.listDescription": "Ĉifritaj kopioj de la datumbazo kreitaj antaŭ sinkronigo.",
-  "settings.sync.localBackups.unit": "Kopioj",
+  "settings.sync.localBackups.listDescription": "Ĉifritaj momentkopioj de la datumbazo kreitaj antaŭ sinkronigo.",
+  "settings.sync.localBackups.unit": "kopioj",
   "settings.sync.localBackups.restore.title": "Restarigi lokan sekurkopion",
   "settings.sync.localBackups.restore.description": "Ĉu restarigi la lokan sekurkopion de {date}? Tio anstataŭigos la datumojn konservitajn en ĉi tiu aparato. {appName} unue faros sekurkopion de la nunaj datumoj.",
   "settings.sync.localBackups.retention.label": "Lokaj sekurkopioj por konservi",
   "settings.sync.masterKey.description": "Uzu la saman ĉefŝlosilon sur ĉiuj aparatoj. {appName} uzas ĝin nur por ĉifri aŭ malĉifri la hazarde generitan sinkronigan datumŝlosilon (DEK). La ĉefŝlosilo neniam estas konservata.",
   "settings.sync.masterKey.hint": "Almenaŭ 12 signoj",
-  "settings.sync.masterKey.requirements": "Uzu almenaŭ 12 signojn el almenaŭ 3 el la 4 ĉi-subaj signotipoj.",
+  "settings.sync.masterKey.requirements": "Uzu almenaŭ 12 signojn el tri aŭ kvar el la jenaj kategorioj.",
   "settings.sync.masterKey.confirm.description": "Enigu la saman ĉefŝlosilon denove.",
   "settings.sync.masterKey.confirmation.matches": "La ĉefŝlosiloj kongruas.",
   "settings.sync.masterKey.error.characterClasses": "{subject} devas enhavi almenaŭ 3 el la jenaj signotipoj: majuskloj, minuskloj, ciferoj kaj simboloj.",
@@ -643,51 +643,51 @@
   "settings.sync.masterKey.error.noProvider": "Konektu sinkronigan provizanton antaŭ ol ŝanĝi la ĉefŝlosilon.",
   "settings.sync.masterKey.error.required": "Enigu la ĉefŝlosilon.",
   "settings.sync.masterKey.error.unchanged": "La nova ĉefŝlosilo devas esti malsama ol la nuna ŝlosilo.",
-  "settings.sync.masterKey.requirement.length": "12+ Karakteroj",
+  "settings.sync.masterKey.requirement.length": "12+ signoj",
   "settings.sync.masterKey.requirement.lowercase": "Minusklo",
-  "settings.sync.masterKey.requirement.number": "Nombro",
+  "settings.sync.masterKey.requirement.number": "Cifero",
   "settings.sync.masterKey.requirement.symbol": "Simbolo",
   "settings.sync.masterKey.requirement.uppercase": "Majusklo",
-  "settings.sync.masterKey.strength.label": "Forto de la pasvorto",
+  "settings.sync.masterKey.strength.label": "Forto de la ĉefŝlosilo",
   "settings.sync.masterKey.strength.fair": "Akceptebla",
   "settings.sync.masterKey.strength.good": "Bona",
   "settings.sync.masterKey.strength.strong": "Forta",
   "settings.sync.masterKey.strength.weak": "Malforta",
-  "settings.sync.mergeStrategy.label": "Strategio de sinkronigo",
-  "settings.sync.mergeStrategy.description": "Elektu kiel kunigi ŝanĝojn lokajn kaj nubajn.",
+  "settings.sync.mergeStrategy.label": "Strategio de kunfando",
+  "settings.sync.mergeStrategy.description": "Elektu kiel kunfandi la lokajn kaj nubajn ŝanĝojn.",
   "settings.sync.mergeStrategy.localWins": "Lokaj datumoj anstataŭigas nubajn",
   "settings.sync.mergeStrategy.remoteWins": "Nubaj datumoj anstataŭigas lokajn",
   "settings.sync.mergeStrategy.smartMerge": "Inteligenta kunfando",
   "settings.sync.provider.description": "Elektu kie {appName} stokas la ĉifritan sinkronigan trezorejon.",
   "settings.sync.provider.delete.title": "Forigi la sinkronigan provizanton",
-  "settings.sync.provider.delete.description": "Forigi {name}? La konservita konekto kaj ĝiaj lokaj akreditaĵoj estos forigitaj. Foraj rezervaj dosieroj estos retenitaj.",
-  "settings.sync.provider.disconnect.title": "Diskonigu sinkronigan provizanton",
-  "settings.sync.provider.disconnect.description": "Malkonekto {name}? Savitaj konektaj agordoj restas; lokaj akreditaĵoj estos forigitaj. Foraj rezervaj dosieroj estos retenitaj.",
+  "settings.sync.provider.delete.description": "Ĉu forigi {name}? La konservita konekto kaj ĝiaj lokaj akreditaĵoj estos forigitaj. La foraj sekurkopioj restos.",
+  "settings.sync.provider.disconnect.title": "Malkonekti sinkronigan provizanton",
+  "settings.sync.provider.disconnect.description": "Ĉu malkonekti {name}? La agordoj de la konekto restos, sed la lokaj akreditaĵoj estos forigitaj. La foraj sekurkopioj restos.",
   "settings.sync.provider.displayName.description": "Nomo montrata en Sinkronigo kaj sekurkopioj.",
   "settings.sync.provider.status.connected": "Konektita",
-  "settings.sync.provider.status.credentialsRequired": "{provider} · Necesas salutdatumoj",
+  "settings.sync.provider.status.credentialsRequired": "{provider} · Akreditaĵoj necesas",
   "settings.sync.provider.status.ready": "Preta",
   "settings.sync.providerForm.credentials.encryptedHint": "Akreditaĵoj estas ĉifritaj sur ĉi tiu aparato",
-  "settings.sync.providerForm.credentials.savedHint": "Lasu malplenan por konservi konservitajn akreditaĵojn",
+  "settings.sync.providerForm.credentials.savedHint": "Lasu la kampon malplena por reteni la aktualajn akreditaĵojn",
   "settings.sync.providerForm.field.credentialPlaceholder": "Enigu la akreditaĵon",
   "settings.sync.providerForm.field.savedPlaceholder": "Konservita. Lasu la kampon malplena por reteni la valoron.",
-  "settings.sync.providerForm.group.connection": "Konekto",
-  "settings.sync.providerForm.group.credentials": "Akreditaĵoj",
-  "settings.sync.providerForm.group.location": "Situo",
+  "settings.sync.providerForm.group.connection": "KONEKTO",
+  "settings.sync.providerForm.group.credentials": "AKREDITAĴOJ",
+  "settings.sync.providerForm.group.location": "LOKO",
   "settings.sync.providers.empty": "Ankoraŭ ne estas sinkronigaj provizantoj.",
-  "settings.sync.providers.azure.description": "Konservu sekurkopiojn en Azure Blob-ujo.",
-  "settings.sync.providers.dropbox.description": "Konservu la ĉifritan sekurkopion en Dropbox.",
+  "settings.sync.providers.azure.description": "Konservi sekurkopiojn en ujo de Azure Blob.",
+  "settings.sync.providers.dropbox.description": "Konservi la ĉifritan sekurkopion en Dropbox.",
   "settings.sync.providers.gcs.description": "Konservi sekurkopiojn en stokujo de Google Cloud Storage.",
-  "settings.sync.providers.googleDrive.description": "Konservu la ĉifritan sekurkopion en Google Drive.",
-  "settings.sync.providers.minio.description": "Konekti propran instaladon de MinIO.",
-  "settings.sync.providers.oneDrive.description": "Konservu la ĉifritan sekurkopion en OneDrive.",
-  "settings.sync.providers.s3Compatible.description": "Konekti ajnan servon elmontrante kongruan S3 API.",
-  "settings.sync.providers.webdav.description": "Konekti al WebDAV-servilo aŭ kongrua nuba stirado.",
+  "settings.sync.providers.googleDrive.description": "Konservi la ĉifritan sekurkopion en Google Drive.",
+  "settings.sync.providers.minio.description": "Konekti al propra instalaĵo de MinIO.",
+  "settings.sync.providers.oneDrive.description": "Konservi la ĉifritan sekurkopion en OneDrive.",
+  "settings.sync.providers.s3Compatible.description": "Konekti al ajna servo kun API kongrua kun S3.",
+  "settings.sync.providers.webdav.description": "Konekti al WebDAV-servilo aŭ kongrua nuba disko.",
   "settings.sync.result.summary": "{status} · revizio {revision} · {imported} importitaj · entute {total} rikordoj.",
-  "settings.sync.result.automaticComplete": "Aŭtomata kompleta sinkronigo",
-  "settings.sync.result.cloudRestored": "Nuba versio estas renovigita",
+  "settings.sync.result.automaticComplete": "Aŭtomata sinkronigo finita",
+  "settings.sync.result.cloudRestored": "Nuba versio restarigita",
   "settings.sync.result.commit": "Git-revizio {commit}",
-  "settings.sync.result.complete": "Plena sinkronigo",
+  "settings.sync.result.complete": "Sinkronigo finita",
   "settings.sync.result.etag": "ETag {etag}",
   "settings.sync.result.remoteRevision": "Fora revizio {revision}",
   "settings.sync.s3.accessKey.description": "Akreditaĵo por la S3-API.",
@@ -697,24 +697,24 @@
   "settings.sync.s3.folder.description": "Laŭvola dosieruja vojo ene de la stokujo.",
   "settings.sync.s3.objectBucket.description": "Stokujo enhavanta la ĉifritan objekton.",
   "settings.sync.s3.region.description": "Uzu auto se la provizanto mem trovas la regionon.",
-  "settings.sync.status.addOrActivateProvider": "Aldoni aŭ aktivigi provizanton sube",
-  "settings.sync.status.attentionNeeded": "Necesan atenton",
+  "settings.sync.status.addOrActivateProvider": "Aldonu aŭ aktivigu provizanton ĉi-sube",
+  "settings.sync.status.attentionNeeded": "Necesas via atento",
   "settings.sync.status.changesPending": "Atendantaj ŝanĝoj",
-  "settings.sync.status.keyNotSaved": "Ŝlosilo ne konserviĝis en ĉi tiu aparato",
-  "settings.sync.status.keySaved": "Ŝlosilaro savita sur ĉi tiu aparato",
+  "settings.sync.status.keyNotSaved": "La sinkroniga ŝlosilo ne estas konservita en ĉi tiu aparato",
+  "settings.sync.status.keySaved": "La sinkroniga ŝlosilo estas konservita en ĉi tiu aparato",
   "settings.sync.status.noActiveProvider": "Neniu aktiva provizanto",
-  "settings.sync.status.syncing": "Sinkronigante…",
+  "settings.sync.status.syncing": "Sinkronigado…",
   "settings.sync.status.upToDate": "Ĝisdata",
   "settings.sync.status.viaProvider": "Per {provider}",
-  "settings.sync.storage.filename.description": "Ĉifrita rezerva dosiernomo ene de la prefikso.",
-  "settings.sync.storage.folder.description": "Laŭvola pado por la ĉifrita sekurkopio.",
+  "settings.sync.storage.filename.description": "Dosiernomo de la ĉifrita sekurkopio sub la prefikso.",
+  "settings.sync.storage.folder.description": "Laŭvola dosieruja vojo por la ĉifrita sekurkopio.",
   "settings.sync.storage.region.description": "Stokregiono. Uzu auto se la servo mem trovas la regionon.",
   "settings.sync.storage.rootFolder.description": "Dosierujo enhavanta ĉifritan sekurkopion.",
-  "settings.sync.webdav.endpoint.description": "WebDAV-servilo estas URL.",
-  "settings.sync.webdav.password.description": "Pasvorto aŭ aplikaĵo specifa pasvorto.",
+  "settings.sync.webdav.endpoint.description": "URL de la WebDAV-servilo.",
+  "settings.sync.webdav.password.description": "Pasvorto aŭ pasvorto specifa por la aplikaĵo.",
   "settings.sync.webdav.path.description": "Vojo de la ĉifrita sinkroniga dosiero.",
-  "settings.sync.webdav.serverUrl.description": "HTTPS-finpunkto de la WebDAV-servo",
-  "settings.sync.webdav.username.description": "La nomo de la konto WebDAV.",
+  "settings.sync.webdav.serverUrl.description": "HTTPS-finpunkto de la WebDAV-servo.",
+  "settings.sync.webdav.username.description": "Nomo de la WebDAV-konto.",
   "settings.terminal.darkTheme": "Malhela temo",
   "settings.terminal.lightTheme": "Hela temo",
   "settings.terminal.autocomplete.label": "Aŭtomata kompletigo",
@@ -735,11 +735,11 @@
   "settings.terminal.composer.description": "Defaŭlte montru la komandredaktilon en novaj terminalaj paneloj.",
   "settings.terminal.copyOnSelect.label": "Kopii ĉe elekto",
   "settings.terminal.copyOnSelect.description": "Aŭtomate kopii elektitan tekston al la tondujo.",
-  "settings.terminal.copyOnSelect.summary": "Aŭtomate kopii la finan tekston.",
+  "settings.terminal.copyOnSelect.summary": "Aŭtomate kopii la tekston elektitan en la terminalo.",
   "settings.terminal.cursor.summary": "Formo kaj palpebrumado de la kursoro.",
   "settings.terminal.cursor.shape.beam": "Vertikala streko",
   "settings.terminal.cursor.shape.block": "Bloko",
-  "settings.terminal.cursor.shape.hollowBlock": "Kavaĵa Bloko",
+  "settings.terminal.cursor.shape.hollowBlock": "Kava bloko",
   "settings.terminal.cursor.shape.underline": "Substreko",
   "settings.terminal.cursorBlink.label": "Palpebrumi",
   "settings.terminal.cursorBlink.description": "La kursoro palpebrumas je regulaj intervaloj.",
@@ -750,8 +750,8 @@
   "settings.terminal.emulator.label": "Emuladmotoro",
   "settings.terminal.emulator.description": "Elektu la emuladmotoron por novaj terminalaj seancoj.",
   "settings.terminal.emulator.summary": "Emuladmotoro kaj TERM-valoro por novaj seancoj.",
-  "settings.terminal.followTheme.title": "Ŝanĝu viajn temojn aŭtomate",
-  "settings.terminal.followTheme.description": "Uzi la terminalan temon kiu kongruas kun la hela aŭ malhela reĝimo de la aplikaĵo.",
+  "settings.terminal.followTheme.title": "Aŭtomate ŝanĝi temon",
+  "settings.terminal.followTheme.description": "Uzi la terminalan temon, kiu kongruas kun la hela aŭ malhela reĝimo de la aplikaĵo.",
   "settings.terminal.font.summary": "Tiparaj familioj, fasonoj, grando, lini-alto, interspaco kaj ligaĵoj.",
   "settings.terminal.fontFace.label": "Tipara fasono",
   "settings.terminal.fontFace.description": "Tipara fasono uzata por ordinara teksto.",
@@ -762,32 +762,32 @@
   "settings.terminal.input.reportMouseEvents.label": "Raporti musajn eventojn",
   "settings.terminal.input.reportMouseEvents.description": "Sendu musajn eventojn al la terminalaj aplikaĵoj, kiuj petas ilin.",
   "settings.terminal.letterSpacing.label": "Interspaco inter literoj",
-  "settings.terminal.letterSpacing.description": "Ekstra spaco inter karakteroj (px).",
+  "settings.terminal.letterSpacing.description": "Ekstra spaco inter signoj (px).",
   "settings.terminal.ligatures.label": "Ligaĵoj",
   "settings.terminal.ligatures.description": "Uzi tiparajn ligaĵojn (ekz. -> => !=).",
   "settings.terminal.lineHeight.label": "Lini-alto",
   "settings.terminal.lineHeight.description": "Multiplikilo por la interlinia spaco.",
-  "settings.terminal.multipleTabs.label": "Multoblaj langetoj",
+  "settings.terminal.multipleTabs.label": "Pluraj langetoj",
   "settings.terminal.multipleTabs.description": "Permesu plurajn terminalajn seancojn en la sama panelo.",
   "settings.terminal.padding.label": "Interna marĝeno",
   "settings.terminal.padding.description": "Interna spaco ĉirkaŭ la terminala enhavo. Enigu de 1 ĝis 4 valorojn apartigitajn per komoj.",
   "settings.terminal.padding.summary": "Interna spaco ĉirkaŭ la terminala enhavo.",
-  "settings.terminal.padding.hint": "Vertikala, horizontala; supra, dekstra, malsupra, maldekstra",
-  "settings.terminal.pointer.title": "Punkto",
-  "settings.terminal.pointer.altClickMovesCursor.label": "Alt-klako movas kursoron",
-  "settings.terminal.pointer.clickMovesCursor.title": "Alklaku por movi kursoron",
+  "settings.terminal.padding.hint": "ĉiuj · vertikala, horizontala · supra, dekstra, malsupra, maldekstra",
+  "settings.terminal.pointer.title": "Montrilo",
+  "settings.terminal.pointer.altClickMovesCursor.label": "Movi la kursoron per Alt-klako",
+  "settings.terminal.pointer.clickMovesCursor.title": "Movi la kursoron per klako",
   "settings.terminal.pointer.commandClickOpensTarget.label": "Command-klako malfermas ligilojn kaj dosierojn",
-  "settings.terminal.pointer.commandClickOpensTarget.description": "Malfermi la agnoskitan ligon aŭ dosieron en la defaŭlta aplikaĵo.",
+  "settings.terminal.pointer.commandClickOpensTarget.description": "Malfermi la rekonitan ligilon aŭ dosieron per la defaŭlta aplikaĵo.",
   "settings.terminal.pointer.controlClickOpensTarget.label": "Ctrl-klako malfermas ligilojn kaj dosierojn",
-  "settings.terminal.pointer.openTarget.title": "Malfermu ligilojn kaj dosierojn",
+  "settings.terminal.pointer.openTarget.title": "Malfermi ligilojn kaj dosierojn",
   "settings.terminal.pointer.optionClickMovesCursor.label": "Option-klako movas la kursoron",
   "settings.terminal.pointer.optionClickMovesCursor.description": "Movu la enigan kursoron al la klakita loko en la komandlinio de la ŝelo.",
   "settings.terminal.recording.title": "Historio kaj stokado",
-  "settings.terminal.recording.summary": "Administras finan historion kaj sesiregistradojn.",
+  "settings.terminal.recording.summary": "Administri la historion de la terminalo kaj la registraĵojn de seancoj.",
   "settings.terminal.recording.history.label": "Terminala historio",
   "settings.terminal.recording.history.description": "Konservu la historion de konektoj en ĉi tiu aparato.",
   "settings.terminal.recording.location.label": "Loko",
-  "settings.terminal.recording.location.accessibility": "Malfermu registradlokon {path}",
+  "settings.terminal.recording.location.accessibility": "Malfermi la dosierujon de registraĵoj {path}",
   "settings.terminal.recording.location.open": "Malfermi lokon",
   "settings.terminal.recording.location.openError": "Ne eblis malfermi la lokon.",
   "settings.terminal.recording.rawOutput.label": "Registri terminalajn seancojn",
@@ -814,11 +814,11 @@
   "settings.terminal.sshKeepalive.label": "Intervalo por teni SSH-konekton aktiva",
   "settings.terminal.sshKeepalive.description": "Sekundoj inter SSH-pakaĵoj kiuj tenas la konekton aktiva. Uzu 0 por malŝalti.",
   "settings.terminal.sshPrediction.label": "Loka prognoza eĥo de SSH",
-  "settings.terminal.sshPrediction.description": "Montras sekurajn lokajn enigprognozojn pri alt-latentaj SSH-ligoj.",
-  "settings.terminal.sshPrediction.adaptive": "Adaptiĝi",
+  "settings.terminal.sshPrediction.description": "Montri sekurajn prognozojn pri loka enigo ĉe SSH-konektoj kun granda prokrasto.",
+  "settings.terminal.sshPrediction.adaptive": "Adapta",
   "settings.terminal.sshPrediction.always": "Ĉiam",
   "settings.terminal.sshPrediction.never": "Malŝaltita",
-  "settings.terminal.theme.summary": "Koloroj kaj propraj temoj de la terminalo.",
+  "settings.terminal.theme.summary": "Koloroj kaj propra temo de la terminalo.",
   "settings.terminal.theme.ansiColors.label": "ANSI-KOLOROJ",
   "settings.terminal.theme.group.cursor": "Kursoro",
   "settings.terminal.theme.group.primary": "Ĉefaj koloroj",
@@ -827,48 +827,48 @@
   "settings.terminal.wordBoundaries.label": "Limoj por vortelekto",
   "settings.terminal.wordBoundaries.description": "Signoj kiuj apartigas vortojn ĉe duobla klako. Uzu \\t por tabula signo kaj \\\\ por inversa oblikvo.",
   "settings.update.action.cancelDownload": "Nuligi la elŝuton",
-  "settings.update.action.check": "Kontrolu ĝisdatigojn",
-  "settings.update.action.checking": "Kontrolante la ĝisdatigojn…",
+  "settings.update.action.check": "Serĉi ĝisdatigojn",
+  "settings.update.action.checking": "Serĉado de ĝisdatigoj…",
   "settings.update.action.discardDownload": "Forĵeti la elŝuton",
-  "settings.update.action.download": "Elŝutu ĝisdatigojn",
+  "settings.update.action.download": "Elŝuti la ĝisdatigon",
   "settings.update.action.downloadInBrowser": "Elŝuti en retumilo",
-  "settings.update.action.downloading": "Elŝutante…",
-  "settings.update.action.install": "Instali ĝisdatigojn",
-  "settings.update.action.installing": "Instalado estas…",
+  "settings.update.action.downloading": "Elŝutado…",
+  "settings.update.action.install": "Instali la ĝisdatigon",
+  "settings.update.action.installing": "Instalado…",
   "settings.update.action.later": "Poste",
   "settings.update.action.openVerifiedPackage": "Malfermi kontrolitan pakaĵon",
   "settings.update.action.releaseDetails": "Detaloj de la eldono",
   "settings.update.action.restart": "Restartigi {appName}",
   "settings.update.automatic.label": "Aŭtomataj ĝisdatigoj",
-  "settings.update.automatic.description": "Elektu kiel {appName} serĉu kaj elŝutu ĝisdatigojn.",
+  "settings.update.automatic.description": "Elektu, kiel {appName} serĉu kaj elŝutu ĝisdatigojn.",
   "settings.update.automatic.check": "Aŭtomate serĉi ĝisdatigojn",
   "settings.update.automatic.download": "Aŭtomate serĉi kaj elŝuti",
   "settings.update.automatic.installOnQuit": "Aŭtomate serĉi kaj instali",
   "settings.update.automatic.manual": "Ne serĉi aŭtomate",
   "settings.update.automatic.download.description": "Ĝisdatigoj elŝutiĝas fone. Vi decidas kiam instali ilin.",
   "settings.update.automatic.installOnQuit.description": "Ĝisdatigoj elŝutiĝas fone kaj instaliĝas kiam vi fermas {appName}.",
-  "settings.update.dialog.installed.title": "Plena ĝisdatigo",
-  "settings.update.dialog.installed.description": "{appName} {version} estis sukcese instalita. restartigu nun por uzi la novan version.",
-  "settings.update.dialog.installed.subtitle": "La ĝisdatigo estas preta por uzi.",
-  "settings.update.dialog.ready.title": "Ĝisdatigo estas preta",
-  "settings.update.dialog.ready.description": "{appName} {version} Nun restartigu por anstataŭigi la nunan AppImage kaj lanĉi la ĝisdatigon.",
-  "settings.update.dialog.ready.subtitle": "Rekomenci apliki la ĝisdatigon.",
+  "settings.update.dialog.installed.title": "Ĝisdatigo finita",
+  "settings.update.dialog.installed.description": "{appName} {version} estis sukcese instalita. Restartigu nun por uzi la novan version.",
+  "settings.update.dialog.installed.subtitle": "La ĝisdatigo estas preta por uzo.",
+  "settings.update.dialog.ready.title": "Ĝisdatigo preta",
+  "settings.update.dialog.ready.description": "{appName} {version} estas preta. Restartigu nun por anstataŭigi la nunan AppImage-dosieron kaj lanĉi la novan version.",
+  "settings.update.dialog.ready.subtitle": "Restartigu por fini la ĝisdatigon.",
   "settings.update.error.failed": "Ĝisdatigo malsukcesis: {error}",
-  "settings.update.error.versionUnavailable": "Ne eblas legi la aplikan version.",
+  "settings.update.error.versionUnavailable": "Ne eblis legi la version de la instalita aplikaĵo.",
   "settings.update.sparkle.managed": "Sparkle prizorgas manan serĉadon de ĝisdatigoj.",
-  "settings.update.sparkle.notConfigured": "Tiu konstruaĵo ne inkludas Sparkle ĝisdatigon kaj publikan ŝlosilon.",
+  "settings.update.sparkle.notConfigured": "Ĉi tiu kompilaĵo ne enhavas la ĝisdatigan fluon de Sparkle kaj la publikan ŝlosilon.",
   "settings.update.status.available": "{appName} {version} estas disponebla.",
-  "settings.update.status.browserOnly": "Ĉi tiu liberigo estas disponebla por elŝuti en via retumilo. En-programa elŝuto postulas SHA-256 checksum-manifeston.",
+  "settings.update.status.browserOnly": "Vi povas elŝuti ĉi tiun version per la retumilo. Elŝuto per la aplikaĵo postulas dosieron kun SHA-256-kontrolsumoj.",
   "settings.update.status.cancelled": "Elŝuto nuligita.",
   "settings.update.status.checkingChecksums": "Kontrolante la kontrolsumojn de la eldono…",
-  "settings.update.status.current": "Vi uzas la lastan version.",
+  "settings.update.status.current": "Vi uzas la plej novan version.",
   "settings.update.status.downloadVerified": "Elŝuto finita. La kontrolo per SHA-256 sukcesis.",
   "settings.update.status.installed": "Ĝisdatigo sukcese instalita. Restartigu {appName} por uzi la novan version.",
-  "settings.update.status.installerLaunched": "La instalilo estas malfermita. Sekvu viajn instrukciojn por fini ĝisdatigon.",
-  "settings.update.status.installing": "Instalado de ĝisdatigoj…",
-  "settings.update.status.noPackage": "{version} ne havas pakon {appName} por tiu ĉi platformo.",
+  "settings.update.status.installerLaunched": "La instalilo estas malfermita. Sekvu ĝiajn instrukciojn por fini la ĝisdatigon.",
+  "settings.update.status.installing": "Instalado de la ĝisdatigo…",
+  "settings.update.status.noPackage": "La eldono {version} ne enhavas pakaĵon de {appName} por ĉi tiu platformo.",
   "settings.update.status.preparingDownload": "Preparante por elŝuti…",
-  "settings.update.status.readyToRestart": "Ĝisdatigo pretas. Relanĉu {appName} por fini la instaladon.",
+  "settings.update.status.readyToRestart": "Ĝisdatigo preta. Restartigu {appName} por fini la instaladon.",
   "settings.update.status.verifyingChecksum": "Kontrolante per SHA-256…",
   "sftp.action.cancelPathEditing": "Nuligi vojredaktadon",
   "sftp.action.copyAbsolutePath": "Kopii la absolutan vojon",
@@ -877,31 +877,31 @@
   "sftp.action.download": "Elŝuti",
   "sftp.action.downloadHere": "Elŝuti ĉi tie",
   "sftp.action.editPath": "Redakti la vojon",
-  "sftp.action.followSshDirectory": "Sekvu aktualan dosierujon de SSH",
-  "sftp.action.goToSshDirectory": "Iru al SSH nuna dosierujo",
-  "sftp.action.moveTo": "Moviĝi al…",
+  "sftp.action.followSshDirectory": "Sekvi la aktualan dosierujon de la SSH-seanco",
+  "sftp.action.goToSshDirectory": "Iri al la aktuala dosierujo de la SSH-seanco",
+  "sftp.action.moveTo": "Movi al…",
   "sftp.action.newFolder": "Nova dosierujo",
   "sftp.action.openWith": "Malfermi per",
   "sftp.action.openWithSshEditor": "Malfermi per la SSH-redaktilo",
-  "sftp.action.otherApplication": "Ankoraŭ alia…",
-  "sftp.action.showTerminal": "Prezento de terminalo",
-  "sftp.action.stopFollowingSshDirectory": "Ĉesu sekvi la nunan dosierujon de SSH",
-  "sftp.action.systemDefaultApplication": "Sistemo defaŭlta aplikaĵo",
+  "sftp.action.otherApplication": "Alia…",
+  "sftp.action.showTerminal": "Montri la terminalon",
+  "sftp.action.stopFollowingSshDirectory": "Ĉesi sekvi la aktualan dosierujon de la SSH-seanco",
+  "sftp.action.systemDefaultApplication": "Defaŭlta aplikaĵo de la sistemo",
   "sftp.action.systemDefaultApplicationName": "{name} (defaŭlte)",
   "sftp.action.upload": "Alŝuti…",
   "sftp.action.uploadHere": "Alŝuti ĉi tie",
-  "sftp.action.withSudo": "Kun la sudo…",
-  "sftp.conflict.destinationExists.title": "Destino jam ekzistas",
+  "sftp.action.withSudo": "Per sudo…",
+  "sftp.conflict.destinationExists.title": "La celo jam ekzistas",
   "sftp.conflict.itemExists.description": "Ero nomata «{name}» jam ekzistas en la celdosierujo.",
-  "sftp.conflict.keepBoth.path": "Ambaŭ: {path}",
-  "sftp.conflict.replacement.description": "Konservu ambaŭ erojn kun malsamaj nomoj aŭ anstataŭigu la eron ĉe la celo. La anstataŭigo estas nemalfarebla.",
+  "sftp.conflict.keepBoth.path": "Konservi ambaŭ: {path}",
+  "sftp.conflict.replacement.description": "Konservu ambaŭ erojn kun malsamaj nomoj aŭ anstataŭigu la ekzistantan eron. La anstataŭigo ne estas malfarebla.",
   "sftp.connection.closed": "SFTP-konekto estas fermita",
-  "sftp.delete.selectedCount": "{count} Malproksimaj aĵoj",
-  "sftp.delete.confirmation.description": "Ĉi tio permanente forigas la elektitajn forajn dosierojn aŭ dosierujojn. Ĝi ne povas esti malfarita.",
+  "sftp.delete.selectedCount": "{count} foraj eroj",
+  "sftp.delete.confirmation.description": "La elektitaj foraj dosieroj aŭ dosierujoj estos definitive forigitaj. Tiu ago ne estas malfarebla.",
   "sftp.delete.dialog.title": "Forigi forajn erojn?",
   "sftp.description.sftpConnectionFailed": "SFTP-konekto malsukcesis.",
-  "sftp.edit.conflict.changed.description": "La dosiero estis ŝanĝita al la servilo post kiam redaktado komenciĝis.",
-  "sftp.edit.conflict.localCopy.description": "Viaj lokaj redaktoj estas retenitaj ĝis vi elektas rezolucion.",
+  "sftp.edit.conflict.changed.description": "La dosiero ŝanĝiĝis sur la servilo post la komenco de la redaktado.",
+  "sftp.edit.conflict.localCopy.description": "Viaj lokaj ŝanĝoj restos ĝis vi decidos kiel solvi la konflikton.",
   "sftp.edit.conflict.removed.description": "La dosiero estis forigita de la servilo post kiam redaktado komenciĝis.",
   "sftp.edit.downloading.description": "Elŝutante privatan kopion por redakti…",
   "sftp.edit.notice.localCopy": "{error}\nLoka kopio: {path}",
@@ -909,9 +909,9 @@
   "sftp.edit.opened.description": "Malfermis privatan kopion por redaktado.",
   "sftp.edit.opening.description": "Malfermante la foran dosieron…",
   "sftp.edit.selectionChanged.description": "Malfermo nuligita ĉar la elektita dosiero ŝanĝiĝis.",
-  "sftp.edit.status.localChangesKept": "Lokaj ŝanĝoj estas daŭrigitaj.",
+  "sftp.edit.status.localChangesKept": "La lokaj ŝanĝoj estas konservitaj.",
   "sftp.edit.status.savePaused": "Konservado paŭzigita · {host}",
-  "sftp.empty.description": "Komenci per konektado al savita gastiganto por administri viajn dosierojn kun SFTP.",
+  "sftp.empty.description": "Konektiĝu al konservita gastiganto\npor administri viajn dosierojn per SFTP.",
   "sftp.error.checkBeforeUpload": "Ne eblas kontroli {name} antaŭ alŝuto: {error}",
   "sftp.error.chooseFiles": "Ne eblas elekti dosierojn: {error}",
   "sftp.error.download": "Ne eblas elŝuti: {error}",
@@ -924,21 +924,21 @@
   "sftp.error.protectTransferData": "Ne eblas protekti provizorajn transigajn datumojn: {error}",
   "sftp.error.remoteFileMissing": "La fora dosiero ne plu ekzistas.",
   "sftp.error.resolveDownloadsDirectory": "Ne eblis trovi la sisteman dosierujon por elŝutoj.",
-  "sftp.error.saveFile": "Malsukcesis savi {name}: {error}",
-  "sftp.error.unrepresentableLocalName": "Dosiero aŭ dosierujo nomo ne povas esti reprezentita en la pada redaktilo.",
+  "sftp.error.saveFile": "Ne eblis konservi {name}: {error}",
+  "sftp.error.unrepresentableLocalName": "La vojredaktilo ne povas montri la nomon de dosiero aŭ dosierujo.",
   "sftp.error.uploadFile": "Malsukcesis alŝuti {name}: {error}",
   "sftp.error.useDownloadsDirectory": "Ne eblis uzi la sisteman dosierujon por elŝutoj.",
-  "sftp.error.verifyAfterSave": "Savita {name}. Kontrolo malsukcesis: {error}",
+  "sftp.error.verifyAfterSave": "{name} estis konservita. Kontrolo malsukcesis: {error}",
   "sftp.error.verifyFile": "Ne eblas kontroli {name}: {error}",
-  "sftp.favorites.loading": "Ŝarĝante viajn plej ŝatatajn…",
-  "sftp.field.destinationPath": "Vojo de destino",
+  "sftp.favorites.loading": "Ŝargado de preferataj vojoj…",
+  "sftp.field.destinationPath": "Celvojo",
   "sftp.format.modifiedDateTime": "{year}-{month}-{day} {hour24}:{minute}",
   "sftp.label.cancelTask": "Nuligi la taskon",
   "sftp.label.clearTasks": "Malplenigi la taskoliston",
   "sftp.label.connectToHost": "Konekti al gastiganto",
   "sftp.label.copyTo": "Kopii al",
   "sftp.label.dateModified": "Modifdato",
-  "sftp.label.deleteRecord": "Forigu la rekordon",
+  "sftp.label.deleteRecord": "Forigi la registron",
   "sftp.label.destinationPath": "Al: {path}",
   "sftp.label.hideFavoritePaths": "Kaŝi preferatajn vojojn",
   "sftp.label.hideTasks": "Kaŝi taskojn",
@@ -956,16 +956,16 @@
   "sftp.label.showTasks": "Montri la taskojn",
   "sftp.label.sourcePath": "De: {path}",
   "sftp.message.keptRemoteVersion": "La fora versio de {name} estis konservita.",
-  "sftp.message.savedEditedFile": "Konservis la redaktitan dosieron kiel {name}.",
+  "sftp.message.savedEditedFile": "La redaktita dosiero estis konservita kiel {name}.",
   "sftp.message.sshDirectoryUnavailable": "La aktuala labordosierujo de la SSH-seanco ankoraŭ ne disponeblas.",
-  "sftp.message.uploadPaused": "Alŝuto paŭzis. La fora dosiero estas senŝanĝa.",
-  "sftp.sudo.action.title": "{action} kun la sudo",
-  "sftp.sudo.edit.action.authenticateAndSave": "Aŭtentikigi kaj savi",
-  "sftp.sudo.edit.dialog.description": "Entajpu vian sudon pasvorton por savi la atendatajn redaktojn. La fora versio estos kontrolita denove antaŭ alŝuto. Nuligo lasas viajn lokajn ŝanĝojn sendifektaj.",
+  "sftp.message.uploadPaused": "Alŝuto paŭzigita. La fora dosiero ne ŝanĝiĝis.",
+  "sftp.sudo.action.title": "{action} per sudo",
+  "sftp.sudo.edit.action.authenticateAndSave": "Aŭtentikiĝi kaj konservi",
+  "sftp.sudo.edit.dialog.description": "Enigu vian pasvorton por sudo por konservi la pritraktotajn ŝanĝojn. La fora versio estos denove kontrolita antaŭ la alŝuto. Se vi nuligos, viaj lokaj ŝanĝoj restos netuŝitaj.",
   "sftp.sudo.error.paneChanged": "La ago per sudo estis nuligita ĉar la panelo ŝanĝiĝis.",
   "sftp.sudo.explicit.dialog.description": "Enigu vian pasvorton por sudo por rajtigi ĉi tiun operacion kaj aliajn operaciojn per sudo dum la venontaj 15 minutoj.",
-  "sftp.sudo.explicit.dialog.target": "Tiu operacio funkcias kun sudo sur {user}@{host}.",
-  "sftp.sudo.explicit.dialog.title": "Aŭtentikigi kun Sudo",
+  "sftp.sudo.explicit.dialog.target": "Ĉi tiu operacio ruliĝas per sudo ĉe {user}@{host}.",
+  "sftp.sudo.explicit.dialog.title": "Aŭtentikiĝi per sudo",
   "sftp.sudo.permissionDenied.action.retry": "Reprovi per sudo",
   "sftp.sudo.permissionDenied.dialog.description": "La servilo rifuzis ĉi tiun operacion. Enigu vian pasvorton por sudo por reprovi la originan taskon unufoje. Kelkaj paŝoj eble jam finiĝis.",
   "sftp.sudo.permissionDenied.dialog.title": "Aliro rifuzita",
@@ -975,28 +975,28 @@
   "sftp.task.edit": "Redakti",
   "sftp.task.move": "Movi",
   "sftp.task.upload": "Alŝuti",
-  "sftp.tooltip.favoriteCurrentPath": "Plej ŝatata vojo",
-  "sftp.tooltip.removePathFavorite": "Forigi la plej ŝatatan vojon",
+  "sftp.tooltip.favoriteCurrentPath": "Aldoni la aktualan vojon al la preferataj",
+  "sftp.tooltip.removePathFavorite": "Forigi la vojon el la preferataj",
   "sftp.tooltip.sort": "Ordigi laŭ {column}",
   "sftp.transfer.action.retry": "Reprovi la transigon",
   "sftp.transfer.checkingDestination.description": "Kontrolante la celon…",
   "sftp.transfer.destinationChanged.description": "Alŝuto nuligita ĉar la celo ŝanĝiĝis.",
-  "sftp.transfer.scopeChanged.description": "Translokigo nuligita ĉar pano aŭ elekto ŝanĝiĝis.",
+  "sftp.transfer.scopeChanged.description": "Transigo nuligita ĉar panelo aŭ la elekto ŝanĝiĝis.",
   "sftp.transfer.sourceChanged.description": "Elŝuto nuligita ĉar la fonto ŝanĝiĝis.",
-  "sftp.transfer.status.cancelling": "Nuligo de…",
+  "sftp.transfer.status.cancelling": "Nuligado…",
   "sftp.transfer.status.completed": "Finita",
   "sftp.transfer.status.paused": "Paŭzigita",
   "sftp.transfer.status.pausing": "Paŭzigante…",
   "sftp.transfer.status.queuePosition": "En atendovico #{position}",
   "sftp.transfer.status.queued": "En atendovico",
   "sftp.transfer.status.running": "Aktiva",
-  "sftp.validation.remoteFileRequired": "Elektu malproksiman dosieron.",
+  "sftp.validation.remoteFileRequired": "Elektu foran dosieron.",
   "terminal.action.collapseComposer": "Maletendi la komandredaktilon",
   "terminal.action.expandComposer": "Etendi la komandredaktilon",
-  "terminal.action.hideAiAssistant": "Kaŝi asistanton",
+  "terminal.action.hideAiAssistant": "Kaŝi la AI-asistanton",
   "terminal.action.hideComposer": "Kaŝi la komandredaktilon",
   "terminal.action.hideTools": "Kaŝi terminalajn ilojn",
-  "terminal.action.showAiAssistant": "Montri la asistanton",
+  "terminal.action.showAiAssistant": "Montri la AI-asistanton",
   "terminal.action.showComposer": "Montri la komandredaktilon",
   "terminal.action.showTools": "Montri terminalajn ilojn",
   "terminal.composer.send.hint": "Sendi · Shift+Enter por nova linio",
@@ -1004,165 +1004,167 @@
   "terminal.description.localTerminalIsReady": "La loka terminalo estas preta.",
   "terminal.description.moshSessionExited": "La Mosh-seanco finiĝis.",
   "terminal.description.sessionEnded": "La seanco finiĝis.",
-  "terminal.description.telnetSessionClosed": "Telnet-seanco estas fermita.",
+  "terminal.description.telnetSessionClosed": "La Telnet-seanco fermiĝis.",
   "terminal.label.closeTab": "Fermi langeton",
   "terminal.label.commandBlock": "Komandbloko",
   "terminal.label.newTab": "Nova langeto",
-  "terminal.label.openSftp": "Malferma SFTP",
-  "terminal.label.searchTerminal": "Serĉi terminalon",
+  "terminal.label.openSftp": "Malfermi SFTP",
+  "terminal.label.searchTerminal": "Serĉi en la terminalo",
   "terminal.label.splitDown": "Dividi malsupren",
   "terminal.label.splitRight": "Dividi dekstren",
-  "terminal.mosh.status.interrupted": "Konekto interrompita · eniga atendovico",
-  "terminal.mosh.status.restored": "Restaŭrita konekto",
-  "terminal.mosh.status.switching": "Ŝanĝu la reton…",
-  "terminal.reconnect.title": "Rekonektiĝi",
-  "terminal.reconnect.countdown": "estas en {seconds}s",
-  "terminal.reconnect.disconnected": "Perdita ligilo",
-  "terminal.reconnect.pending": "Rekonektiĝi…",
+  "terminal.mosh.status.interrupted": "Konekto interrompita · enigo en atendovico",
+  "terminal.mosh.status.restored": "Konekto restarigita",
+  "terminal.mosh.status.switching": "Ŝanĝo de reto…",
+  "terminal.reconnect.title": "Rekonektado",
+  "terminal.reconnect.countdown": "Rekonekto post {seconds} s…",
+  "terminal.reconnect.disconnected": "Konekto perdita",
+  "terminal.reconnect.pending": "Rekonektado…",
   "terminal.search.label": "Serĉi en la terminalo",
   "terminal.search.empty": "Ne estas rezultoj",
-  "terminal.search.found": "Mi trovis",
+  "terminal.search.found": "Trovita",
   "terminal.search.action.close": "Fermi la serĉon · Escape",
   "terminal.search.action.next": "Sekva kongruo · Enter",
   "terminal.search.action.previous": "Antaŭa kongruo · Shift+Enter",
-  "terminal.search.error.accessibility": "Serĉo eraro: {error}",
+  "terminal.search.error.accessibility": "Serĉeraro: {error}",
   "terminal.search.status.accessibility": "Serĉrezultoj: {status}",
   "terminal.systemInfo.cpu.cores": "Kernoj: {count}",
   "terminal.systemInfo.cpu.load": "Ŝarĝo {load}",
-  "terminal.systemInfo.disk.free": "{free} libera / {total}",
+  "terminal.systemInfo.disk.free": "{free} liberaj / {total}",
   "update.startup.details": "Detaloj pri la ĝisdatigo",
   "update.startup.downloadFailed": "Ne eblis elŝuti {appName} {version}.",
-  "update.startup.downloading": "Elŝuti {appName} {version}",
+  "update.startup.downloading": "Elŝutado de {appName} {version}…",
   "update.startup.error": "Ne eblas ĝisdatigi {appName} {version}.",
   "update.startup.installOnQuit": "La sekvan fojon kiam vi lanĉos {appName}, vi uzos la novan version.",
-  "update.startup.restartToUpdate": "Relanĉi por ĝisdatigi",
+  "update.startup.restartToUpdate": "Restartigi por ĝisdatigi",
   "update.startup.action.skip": "Preterlasi ĉi tiun ĝisdatigon",
-  "workspace.action.changeIcon": "Ŝanĝi la ikonon",
-  "workspace.action.createGroup": "Kreu la grupon",
+  "workspace.action.changeIcon": "Ŝanĝi la bildsimbolon",
+  "workspace.action.createGroup": "Krei grupon",
   "workspace.action.createProxy": "Krei prokurilon",
   "workspace.action.createSnippet": "Krei kodfragmenton",
   "workspace.action.createSnippetPackage": "Krei pakaĵon",
-  "workspace.action.creationOptions": "{action} Akcioj",
+  "workspace.action.creationOptions": "Agoj por {action}",
   "workspace.action.discardChanges": "Forĵeti ŝanĝojn",
-  "workspace.action.duplicate": "Duplikato",
-  "workspace.action.exportCsv": "Eksportado de CSV…",
+  "workspace.action.duplicate": "Duobligi",
+  "workspace.action.exportCsv": "Eksporti CSV…",
   "workspace.action.selectTerminalTheme": "Elekti terminalan temon",
-  "workspace.action.useAutomaticIcon": "Uzi aŭtomatan ikonon",
+  "workspace.action.useAutomaticIcon": "Uzi aŭtomatan bildsimbolon",
   "workspace.closeWindow.activeForwards": "Ankoraŭ estas aktivaj pordplusendoj ({count}). Ĉu tamen fermi la fenestron?",
   "workspace.closeWindow.openTab": "Unu terminala langeto ankoraŭ estas malfermita. Ĉu tamen fermi la fenestron?",
-  "workspace.closeWindow.openTabs": "Estas ankoraŭ {count} terminalaj langetoj malfermitaj. Ĉu fermi ĉi tiun fenestron ĉiuokaze?",
+  "workspace.closeWindow.openTabs": "Ankoraŭ estas {count} malfermitaj terminalaj langetoj. Ĉu tamen fermi la fenestron?",
   "workspace.closeWindow.openTabsAndForwards": "Ankoraŭ estas malfermitaj terminalaj langetoj ({tabs}) kaj aktivaj pordplusendoj ({forwards}). Ĉu tamen fermi la fenestron?",
-  "workspace.closeWindow.sftpInProgress": "SFTP-taskoj ĉesos. Paŭzigitaj transigoj ne daŭros ĉe la sekva lanĉo, kaj nekompletaj dosieroj eble restos sur la servilo.",
+  "workspace.closeWindow.sftpInProgress": "SFTP-taskoj ĉesos. Paŭzigitaj transigoj ne rekomenciĝos ĉe la sekva lanĉo, kaj nekompletaj dosieroj eble restos sur la servilo.",
   "workspace.closeWindow.externalEdits.description": "Eksteraj redaktaj seancoj fermiĝos. Pretaj ŝanĝoj atendantaj konservadon estos alŝutitaj nur se sekure. Nesenditaj ŝanĝoj restos en privataj lokaj dosierujoj.",
-  "workspace.closeWindow.keyExport.description": "Ŝlosila eksporto eble parte kompletigis. Kontrolu la malproksiman dosieron antaŭ reprovi.",
+  "workspace.closeWindow.keyExport.description": "Eble nur parto de la ŝlosilo estis eksportita. Kontrolu la foran dosieron antaŭ ol reprovi.",
   "workspace.closeWindow.remoteSessions.description": "Aktualaj seancoj malkonektiĝos. Procezoj komencitaj ĉe la servilo povas plu funkcii.",
   "workspace.closeWorkspace.empty": "Ĉu fermi «{name}»?",
   "workspace.closeWorkspace.session": "Ĉu fermi «{name}» kaj malkonekti ĝian seancon?",
   "workspace.closeWorkspace.sessions": "Ĉu fermi «{name}» kaj malkonekti ĝiajn {count} seancojn?",
-  "workspace.connection.preparation.loadingCredentials": "Ŝargante konservitajn ensalutajn datumojn…",
-  "workspace.connection.preparation.retryFromHosts": "Kontrolu la eraron, tiam reprenu la gastigantojn.",
+  "workspace.connection.preparation.loadingCredentials": "Ŝargado de konservitaj akreditaĵoj…",
+  "workspace.connection.preparation.retryFromHosts": "Kontrolu la eraron kaj reprovu en la sekcio Gastigantoj.",
   "workspace.contextMenu.host.connectionMethods": "Gastiganto",
-  "workspace.contextMenu.host.openInWorkspace": "Malfermita en {workspace} Laborspaco",
+  "workspace.contextMenu.host.openInWorkspace": "Malfermi en la laborspaco «{workspace}»",
   "workspace.credentials.createCertificate": "Krei atestilon",
-  "workspace.credentials.createKey": "Krei la ŝlosilon",
+  "workspace.credentials.createKey": "Krei ŝlosilon",
   "workspace.credentials.keyOrCertificate": "Ŝlosilo aŭ atestilo",
   "workspace.dataDirectoryUnavailable.title": "Ne eblas aliri lokajn datumojn",
   "workspace.dataDirectoryUnavailable.description": "Nauterm bezonas ekskluzivan aliron al sia datumdosierujo. Se alia kliento de Nauterm uzas ĝin, fermu tiun klienton antaŭ ol relanĉi.",
   "workspace.description.connectionFailed": "La konekto malsukcesis.",
-  "workspace.description.createAConnectFromAHost": "Krei ligilon de gastiganto.",
+  "workspace.description.createAConnectFromAHost": "Kreu konekton el gastiganto.",
   "workspace.description.diagnosticsCopied": "Diagnozaj informoj kopiitaj.",
   "workspace.description.knownHosts": "Konservitaj gastigaj ŝlosiloj kontrolas la identecon de SSH-serviloj, al kiuj vi konektiĝas.",
-  "workspace.description.noMatchingThemes": "Ne kongruas kun la temoj.",
+  "workspace.description.noMatchingThemes": "Neniu kongrua temo.",
   "workspace.description.noPublicKeysAvailable": "Neniu publika ŝlosilo havebla.",
   "workspace.description.noShellHistoryRecordedYet": "Ankoraŭ ne estas registrita historio de la ŝelo.",
-  "workspace.description.runOrSkipEachCommandBeforeContinuing": "Kuru aŭ transsaltu ĉiun komandon antaŭ ol daŭrigi.",
+  "workspace.description.runOrSkipEachCommandBeforeContinuing": "Rulu aŭ preterlasu ĉiun komandon antaŭ ol daŭrigi.",
   "workspace.description.tryAnotherSearch": "Provu alian serĉon.",
-  "workspace.description.tryAnotherSearchOrClearTags": "Provu alian serĉon aŭ klarajn filtrilojn.",
+  "workspace.description.tryAnotherSearchOrClearTags": "Provu alian serĉon aŭ forigu la etikedajn filtrilojn.",
   "workspace.description.waitingForConnectionEvents": "Atendante konektajn eventojn.",
   "workspace.dialog.areYouSureYouWantToCloseThisTerminal": "Ĉu vi certas, ke vi volas fermi ĉi tiun terminalon?",
   "workspace.dialog.clearShellHistory": "Ĉu forviŝi la historion de la ŝelo?",
   "workspace.dialog.closeTerminal": "Ĉu fermi la terminalon?",
   "workspace.dialog.closeWindow": "Ĉu fermi la fenestron?",
   "workspace.dialog.closeWorkspace": "Ĉu fermi la laborspacon?",
-  "workspace.dialog.deleteConversation": "Ĉu forigi konversacion?",
-  "workspace.dialog.deleteFinishedLogs": "Ĉu forigi finitajn protokolojn?",
+  "workspace.dialog.deleteConversation": "Ĉu forigi la konversacion?",
+  "workspace.dialog.deleteFinishedLogs": "Ĉu forigi la protokolojn de finitaj seancoj?",
   "workspace.dialog.deleteForward": "Ĉu forigi la pordplusendon?",
   "workspace.dialog.deleteForwards": "Ĉu forigi la pordplusendojn?",
-  "workspace.dialog.deleteGroup": "Forigi la grupon?",
-  "workspace.dialog.deleteGroups": "Ĉu forigi grupojn?",
-  "workspace.dialog.deleteHost": "Ĉu forigi gastiganton?",
-  "workspace.dialog.deleteHosts": "Ĉu forviŝi gastigantojn?",
-  "workspace.dialog.deleteIdentities": "Ĉu forigi identecojn?",
+  "workspace.dialog.deleteGroup": "Ĉu forigi la grupon?",
+  "workspace.dialog.deleteGroups": "Ĉu forigi la grupojn?",
+  "workspace.dialog.deleteHost": "Ĉu forigi la gastiganton?",
+  "workspace.dialog.deleteHosts": "Ĉu forigi la gastigantojn?",
+  "workspace.dialog.deleteIdentities": "Ĉu forigi la identecojn?",
   "workspace.dialog.deleteIdentity": "Ĉu forigi la identecon?",
-  "workspace.dialog.deleteKey": "Forigu la ŝlosilon?",
-  "workspace.dialog.deleteKeys": "Forigu la ŝlosilojn?",
-  "workspace.dialog.deleteKnownHost": "Forigo de konata gastiganto?",
-  "workspace.dialog.deleteKnownHosts": "Forigi konatajn gastigantojn?",
-  "workspace.dialog.deleteProxies": "Ĉu forigi prokurilojn?",
-  "workspace.dialog.deleteProxy": "Ĉu forigi prokurilon?",
+  "workspace.dialog.deleteKey": "Ĉu forigi la ŝlosilon?",
+  "workspace.dialog.deleteKeys": "Ĉu forigi la ŝlosilojn?",
+  "workspace.dialog.deleteKnownHost": "Ĉu forigi la konatan gastiganton?",
+  "workspace.dialog.deleteKnownHosts": "Ĉu forigi la konatajn gastigantojn?",
+  "workspace.dialog.deleteProxies": "Ĉu forigi la prokurilojn?",
+  "workspace.dialog.deleteProxy": "Ĉu forigi la prokurilon?",
   "workspace.dialog.deleteSnippet": "Ĉu forigi la kodfragmenton?",
   "workspace.dialog.deleteSnippetPackage": "Ĉu forigi la pakaĵon de kodfragmentoj?",
   "workspace.dialog.deleteSnippetPackages": "Ĉu forigi la pakaĵojn de kodfragmentoj?",
   "workspace.dialog.deleteSnippets": "Ĉu forigi la kodfragmentojn?",
-  "workspace.dialog.deleteTerminalHistory": "Ĉu forigi la finan historion?",
+  "workspace.dialog.deleteTerminalHistory": "Ĉu forigi la historion de la terminalo?",
   "workspace.dialog.quit": "Ĉu eliri el {app}?",
-  "workspace.dialog.deleteCredential.description": "Ŝparitaj akreditiloj estos malbaritaj. Aktivaj seancoj ne estas malkonektitaj.",
+  "workspace.dialog.deleteCredential.description": "La referencoj al konservitaj akreditaĵoj estos forigitaj. Aktivaj seancoj restos konektitaj.",
   "workspace.dialog.deleteFinishedLogs.description": "La elektitaj protokoloj kaj terminalaj registraĵoj ({count}) estos definitive forigitaj. Tio ne influos aktivajn seancojn.",
   "workspace.dialog.deleteForward.description": "Tio ĉesigos la pordplusendon kaj forigos ĝiajn konservitajn agordojn.",
   "workspace.dialog.deleteForwards.description": "Ĉu forigi la elektitajn pordplusendojn ({count})? Tio ĉesigos ilin kaj forigos iliajn konservitajn agordojn.",
-  "workspace.dialog.deleteGroup.description": "Gastoj en ĉi tiu grupo estos sengrupigitaj.",
-  "workspace.dialog.deleteGroups.description": "Forigi {count} grupojn? Gastigantoj en ĉi tiuj grupoj estos sengrupigitaj.",
-  "workspace.dialog.deleteHosts.description": "Forigi {count} gastigantojn? Tio ne povas esti malfarita.",
-  "workspace.dialog.deleteIdentities.description": "Forigi {count} identecojn? Tio ne povas esti malfarita.",
+  "workspace.dialog.deleteGroup.description": "La gastigantoj en ĉi tiu grupo restos sen grupo.",
+  "workspace.dialog.deleteGroups.description": "Ĉu forigi {count} grupojn? La gastigantoj en ĉi tiuj grupoj restos sen grupo.",
+  "workspace.dialog.deleteHosts.description": "Ĉu forigi {count} gastigantojn? Tio ne povas esti malfarita.",
+  "workspace.dialog.deleteIdentities.description": "Ĉu forigi {count} identecojn? Tio ne povas esti malfarita.",
   "workspace.dialog.deleteItem.description": "Tio forigas konservitajn agordojn. Aktivaj konektoj estas traktitaj aparte.",
-  "workspace.dialog.deleteKeys.description": "Forigi {count} ŝlosilojn? Tio ne povas esti malfarita.",
+  "workspace.dialog.deleteKeys.description": "Ĉu forigi {count} ŝlosilojn? Tio ne povas esti malfarita.",
   "workspace.dialog.deleteKnownHost.description": "Estontaj konektoj devos kontroli ĉi tiun gastigan ŝlosilon denove.",
-  "workspace.dialog.deleteKnownHosts.description": "Forigi {count} kontribuojn de konataj gastigantoj? Estontaj konektoj devos kontroli ĉi tiujn gastigajn ŝlosilojn denove.",
+  "workspace.dialog.deleteKnownHosts.description": "Ĉu forigi {count} erojn el la konataj gastigantoj? Ĉe estontaj konektoj necesos denove kontroli la ŝlosilojn de ĉi tiuj gastigantoj.",
   "workspace.dialog.deleteProxies.description": "Ĉu forigi {count} prokurilojn? Tio ne povas esti malfarita.",
   "workspace.dialog.deleteProxy.description": "Tio forigas la konservitan prokurilon kaj ĝiajn aŭtentigilojn.",
   "workspace.dialog.deleteSnippet.description": "Tio ne povas esti malfarita.",
   "workspace.dialog.deleteSnippetPackage.description": "Ĝiaj kodfragmentoj restos sen pakaĵo.",
   "workspace.dialog.deleteSnippetPackages.description": "Ĉu forigi la elektitajn pakaĵojn de kodfragmentoj ({count})? Iliaj kodfragmentoj restos sen pakaĵo.",
-  "workspace.dialog.deleteSnippets.description": "Ĉu forigi la elektitajn kodfragmentojn ({count})? Tio estas nemalfarebla.",
-  "workspace.dialog.deleteUnfinishedLog.description": "Ĉi tiu ŝtipo ne havas finitan tempon aŭ finan ekrankopion. Forigu ĝin nur se la originala seanco estas fermita.",
+  "workspace.dialog.deleteSnippets.description": "Ĉu forigi {count} kodfragmentojn? Tio ne povas esti malfarita.",
+  "workspace.dialog.deleteUnfinishedLog.description": "Ĉi tiu protokolo enhavas nek fintempon nek terminalan registraĵon. Forigu ĝin nur se la origina seanco jam finiĝis.",
   "workspace.empty.forwarding.description": "Aldonu pordplusendan regulon por direkti lokan, foran aŭ dinamikan trafikon tra SSH.",
   "workspace.empty.hosts.description": "Aldonu gastiganton por konservi la konektajn agordojn kaj rapide malfermi forajn seancojn.",
-  "workspace.empty.keychain.description": "Aldonu ŝlosilojn kaj identecojn unufoje, tiam reuzi ilin trans viaj savitaj gastigantoj.",
+  "workspace.empty.keychain.description": "Aldonu ŝlosilojn kaj identecojn unufoje kaj reuzu ilin por viaj konservitaj gastigantoj.",
   "workspace.empty.proxies.description": "Aldonu prokurilon unufoje kaj reuzu ĝin por gastigantoj kun la sama konekta vojo.",
   "workspace.empty.snippets.description": "Konservu ofte uzatajn komandojn kiel kodfragmentojn por reuzi ilin en ĉiu terminalo.",
-  "workspace.exit.waitingForBackgroundWork": "Atendante la finon de la laboro…",
+  "workspace.exit.waitingForBackgroundWork": "Atendante la finon de fonaj taskoj…",
   "workspace.exit.closing.title": "Fermo de {appName}",
-  "workspace.exit.restarting.title": "Restarigo de {appName}",
-  "workspace.export.hosts.empty": "Neniuj gastigantoj estas eksportitaj.",
-  "workspace.export.hosts.success": "Eksportis {count} gastigantojn al CSV.",
+  "workspace.exit.restarting.title": "Restartigo de {appName}",
+  "workspace.export.hosts.empty": "Neniu gastiganto por eksporti.",
+  "workspace.export.hosts.success": "Gastigantoj eksportitaj al CSV: {count}.",
   "workspace.export.hosts.failure": "Malsukcesis eksporti gastigantojn: {error}",
-  "workspace.group.validation.depth": "Grupoj povas nur esti nestitaj du niveloj profundaj.",
+  "workspace.group.hosts.count": "{count} gastigantoj",
+  "workspace.group.hosts.single": "1 gastiganto",
+  "workspace.group.validation.depth": "Eblas nestigi grupojn ĝis du niveloj.",
   "workspace.history.loading": "Ŝargante la historion de la ŝelo…",
   "workspace.history.clearShell.description": "Tio forviŝas la komandhistorion konservitan de la aplikaĵo. La lokaj kaj foraj historidosieroj de la ŝelo restas.",
-  "workspace.history.error.recordingChanged": "La registrado ŝanĝiĝis. Refreŝigu kaj provu denove.",
+  "workspace.history.error.recordingChanged": "La registraĵo ŝanĝiĝis. Aktualigu la liston kaj reprovu.",
   "workspace.host.darkTheme": "Malhela temo",
   "workspace.host.lightTheme": "Hela temo",
   "workspace.host.credentials.clearSavedPassword": "Forigi la konservitan pasvorton",
-  "workspace.host.credentials.loading": "Ŝarĝi pasvorton…",
-  "workspace.host.environment.description": "Iuj SSH-serviloj akceptas nur la ĉirkaŭaĵajn variablojn permesitajn de sia agordo AcceptEnv.",
-  "workspace.host.environment.edit.description": "Agordu ĉirkaŭaĵajn variablojn por {host}.",
-  "workspace.host.environment.validation.duplicateName": "La nomoj de la ĉirkaŭaĵaj variabloj devas esti unikaj.",
+  "workspace.host.credentials.loading": "Ŝargado de pasvorto…",
+  "workspace.host.environment.description": "Iuj SSH-serviloj akceptas nur la medivariablojn permesitajn de sia agordo AcceptEnv.",
+  "workspace.host.environment.edit.description": "Agordi medivariablojn por {host}.",
+  "workspace.host.environment.validation.duplicateName": "La nomoj de medivariabloj devas esti unikaj.",
   "workspace.host.error.unavailable": "Gastiganto ne estas disponebla.",
   "workspace.host.protocol.add": "Aldoni protokolon",
-  "workspace.host.protocol.portLabel": "{protocol} sur {port} haveno",
+  "workspace.host.protocol.portLabel": "{protocol} ĉe pordo {port}",
   "workspace.host.protocol.remove": "Forigi la protokolon",
-  "workspace.host.protocol.showMore": "Montri ankoraŭ pli",
-  "workspace.host.protocol.telnetActions": "Telnet-Agoj",
+  "workspace.host.protocol.showMore": "Montri pli",
+  "workspace.host.protocol.telnetActions": "Agoj por Telnet",
   "workspace.host.ssh.compatibilityMode.label": "Kongrua reĝimo",
   "workspace.host.ssh.compatibilityMode.description": "Preterlasi ŝeldetekton kaj uzi kongruajn SSH-algoritmojn.",
   "workspace.import.title": "Importi al Vaults",
-  "workspace.import.empty": "Neniuj subtenaj gastigantoj aŭ ŝlosiloj estis trovitaj.",
-  "workspace.import.chooseAgain": "Elektu ankoraŭfoje",
-  "workspace.import.filePickerFailed": "Ne eblis malfermi la import-dosierujon.",
-  "workspace.import.filesSkipped": "Nelegeblaj aŭ superdimensiaj dosieroj saltis ({count}).",
-  "workspace.import.fromTitle": "Enporto de {source}",
-  "workspace.import.importing": "Importado estas…",
-  "workspace.import.loading": "Ŝarĝi importadon…",
+  "workspace.import.empty": "Neniuj subtenataj gastigantoj aŭ ŝlosiloj estis trovitaj.",
+  "workspace.import.chooseAgain": "Elekti denove",
+  "workspace.import.filePickerFailed": "Ne eblis malfermi la dosierelektilon por importado.",
+  "workspace.import.filesSkipped": "Nelegeblaj aŭ tro grandaj dosieroj estis preterlasitaj ({count}).",
+  "workspace.import.fromTitle": "Importi el {source}",
+  "workspace.import.importing": "Importado…",
+  "workspace.import.loading": "Ŝargado de importotaj datumoj…",
   "workspace.import.noMatchingEntries": "Neniu kongrua gastiganto aŭ ŝlosilo.",
   "workspace.import.noMatchingKeys": "Neniu kongrua ŝlosilo",
   "workspace.import.selectedCount": "Importi ({count})",
@@ -1171,30 +1173,30 @@
   "workspace.import.result.reusedKeys": "Ŝlosiloj reuzitaj ({count}).",
   "workspace.import.result.skipped": "Eroj preterlasitaj ({count}).",
   "workspace.import.result.unconfiguredHostKeys": "Gastigantoj kun nekonfiguritaj ŝlosiloj ({count}).",
-  "workspace.import.source.description": "Elektu fonton. Vi povas revizii gastigantojn kaj ŝlosilojn antaŭ ol io estas savita.",
-  "workspace.import.source.csv.label": "CSV dosiero",
+  "workspace.import.source.description": "Elektu fonton. Vi povos revizii la gastigantojn kaj ŝlosilojn antaŭ la konservado.",
+  "workspace.import.source.csv.label": "CSV-dosiero",
   "workspace.import.source.csv.description": "Gastigantoj, grupoj, etikedoj kaj akreditaĵoj",
-  "workspace.import.source.mobaXterm.description": "Seancoj de .mxtsessions aŭ .ini dosiero",
+  "workspace.import.source.mobaXterm.description": "Seancoj el dosiero .mxtsessions aŭ .ini",
   "workspace.import.source.openSsh.description": "Gastigantoj kaj ŝlosiloj de la kompleta SSH-dosierujo",
   "workspace.import.source.openSsh.folderRequired": "Elektu SSH-dosierujon.",
   "workspace.import.source.putty.description": "Seancoj el eksportita .reg-dosiero",
   "workspace.import.source.secureCrt.description": "Seancoj de SecureCRT-dosierujo",
   "workspace.keys.generate": "Generi",
-  "workspace.keys.generateAndSave": "Krei & Ŝparu",
-  "workspace.keys.generating": "Ĝi estas generita…",
-  "workspace.keys.action.copyPublicKey": "Kopiu publikan ŝlosilon",
+  "workspace.keys.generateAndSave": "Generi kaj konservi",
+  "workspace.keys.generating": "Generado…",
+  "workspace.keys.action.copyPublicKey": "Kopii la publikan ŝlosilon",
   "workspace.keys.action.hidePassphrase": "Kaŝi la pasfrazon",
   "workspace.keys.action.showPassphrase": "Montri la pasfrazon",
   "workspace.keys.export.description": "Eksportas la publikan ŝlosilon al UNIX-gastiganto. La celdosierujo kaj dosiero estos kreitaj kun sekuraj alirpermesoj.",
   "workspace.keys.export.empty": "Neniuj eksporteblaj ŝlosildatumoj.",
   "workspace.keys.export.checkRemoteFile": "Kontrolu la foran dosieron antaŭ ol reprovi. La komando eble parte plenumiĝis.",
-  "workspace.keys.export.failedTitle": "Ŝlosila eksporto malsukcesis",
-  "workspace.keys.export.failure": "Malsukcesis eksporti ŝlosilon: {error}",
+  "workspace.keys.export.failedTitle": "Eksporto de la ŝlosilo malsukcesis",
+  "workspace.keys.export.failure": "Ne eblis eksporti la ŝlosilon: {error}",
   "workspace.keys.export.fileSuccess": "Unu ŝlosildosiero eksportita al {path}.",
   "workspace.keys.export.filesSuccess": "{count} ŝlosildosieroj eksportitaj al {path}.",
   "workspace.keys.export.hostSuccess": "Ŝlosilo estis sukcese eksportita.",
-  "workspace.keys.export.inProgress": "Eksportado estas…",
-  "workspace.keys.export.inProgressTitle": "Eksporti Ŝlosilon…",
+  "workspace.keys.export.inProgress": "Eksportado…",
+  "workspace.keys.export.inProgressTitle": "Eksportado de ŝlosilo…",
   "workspace.keys.export.invalidFilename": "Enigu validan dosiernomon.",
   "workspace.keys.export.locationRequired": "Loko estas bezonata.",
   "workspace.keys.export.publicKeyRequired": "Por tio necesas valida publika ŝlosilo.",
@@ -1204,27 +1206,27 @@
   "workspace.keys.export.validation.hostRequired": "Elektu la gastiganton.",
   "workspace.keys.fido2.label": "Ŝlosilo de FIDO2",
   "workspace.keys.fido2.confirmDevice": "Tuŝu aŭ konfirmu la FIDO2-aparaton por fini generi la ŝlosilon.",
-  "workspace.keys.fido2.generate": "Krei la ŝlosilon de FIDO2",
-  "workspace.keys.fido2.insertDevice": "Enmetu la FIDO2 aparato",
+  "workspace.keys.fido2.generate": "Generi FIDO2-ŝlosilon",
+  "workspace.keys.fido2.insertDevice": "Konektu la FIDO2-aparaton",
   "workspace.keys.fido2.pinRequired": "Enigu la PIN-kodon de la sekureca ŝlosilo.",
-  "workspace.keys.fido2.privateKeyProtection": "Privata Ŝlosilo Protekto",
-  "workspace.keys.fido2.privateKeyProtectionDescription": "Pli altaj valoroj protektas la privatan ŝlosilon pli forte sed prenas pli longe por malŝlosi.",
+  "workspace.keys.fido2.privateKeyProtection": "Protekto de la privata ŝlosilo",
+  "workspace.keys.fido2.privateKeyProtectionDescription": "Pli alta valoro pli bone protektas la privatan ŝlosilon, sed plilongigas la malŝlosadon.",
   "workspace.keys.fido2.requirePin": "Postuli PIN",
   "workspace.keys.fido2.requirePinDescription": "Postulu la PIN-kodon de la aŭtentigilo por ĉiu SSH-subskribo.",
   "workspace.keys.fido2.requireUserPresence": "Postuli ĉeeston de la uzanto",
   "workspace.keys.fido2.requireUserPresenceDescription": "Tuŝu la sekurecan ŝlosilon por ĉiu SSH-subskribo.",
-  "workspace.keys.fido2.roundsRange": "Rondoj devas esti inter 16 kaj 2000.",
-  "workspace.keys.fido2.scanningDevices": "Skanado de FIDO2-aparatoj",
+  "workspace.keys.fido2.roundsRange": "La nombro de rondoj devas esti inter 16 kaj 2000.",
+  "workspace.keys.fido2.scanningDevices": "Serĉado de FIDO2-aparatoj…",
   "workspace.keys.fido2.selectAuthenticator": "Elektu la FIDO2-aŭtentigilon, kiu tenos ĉi tiun ŝlosilon.",
-  "workspace.keys.fido2.unlocking": "malŝlosas ĝin…",
-  "workspace.keys.fido2.waitingForDevice": "Atendante la ŝlosilon de sekureco",
-  "workspace.keys.fido2.cipher.label": "Ĉifrado",
+  "workspace.keys.fido2.unlocking": "Malŝlosado…",
+  "workspace.keys.fido2.waitingForDevice": "Atendante la sekurecan ŝlosilon…",
+  "workspace.keys.fido2.cipher.label": "Ĉifra algoritmo",
   "workspace.keys.fido2.discard.title": "Ĉu forĵeti la generitan ŝlosilon?",
-  "workspace.keys.fido2.discard.description": "Ĉi tiu ŝlosilo estis generita sur la aŭtentigilo sed ne estis savita al la programo. Se vi forĵetas ĝin, la programo ne plu povas aliri la ŝlosilon.",
-  "workspace.keys.fido2.discard.keep": "Tenu la ŝlosilon",
-  "workspace.keys.fido2.empty.description": "Konekti vian FIDO2 aparaton por montri ĉi tie.",
+  "workspace.keys.fido2.discard.description": "La ŝlosilo estis generita en la aŭtentigilo, sed ankoraŭ ne estas konservita en la aplikaĵo. Se vi forĵetos ĝin, la aplikaĵo ne plu povos aliri ĝin.",
+  "workspace.keys.fido2.discard.keep": "Konservi la ŝlosilon",
+  "workspace.keys.fido2.empty.description": "Konektu vian FIDO2-aparaton por ke ĝi aperu ĉi tie.",
   "workspace.keys.fido2.field.label": "Etikedo",
-  "workspace.keys.fido2.pending.title": "Ŝlosilo generita",
+  "workspace.keys.fido2.pending.title": "Generita ŝlosilo",
   "workspace.keys.fido2.pending.description": "La ŝlosilo ankoraŭ ne estas konservita. Reprovu konservi la saman ŝlosilon.",
   "workspace.keys.fido2.pending.saveError": "La ŝlosilo estis generita, sed ne eblis konservi ĝin: {error}",
   "workspace.keys.fido2.unlockDevice.description": "Enigu la PIN-kodon por malŝlosi {device}.",
@@ -1240,10 +1242,10 @@
   "workspace.keys.import.failure": "Ne eblas importi ŝlosilon: {error}",
   "workspace.keys.import.fileTooLarge": "La elektita dosiero estas tro granda.",
   "workspace.keys.import.fromFile": "Importi el ŝlosildosiero",
-  "workspace.keys.import.importing": "Importado estas…",
+  "workspace.keys.import.importing": "Importado…",
   "workspace.keys.import.invalidPrivateKey": "La elektita dosiero ne estas privata ŝlosilo.",
   "workspace.keys.import.missingPrivateKey": "La privata ŝlosilo ne estis trovita apud la atestilo.",
-  "workspace.keys.import.pickerFailed": "Ne eblis malfermi la ŝlosil-import-keston.",
+  "workspace.keys.import.pickerFailed": "Ne eblis malfermi la dosierelektilon por importi ŝlosilon.",
   "workspace.keys.import.privateKeyExpected": "Elektu dosieron kun privata ŝlosilo, ne kun publika ŝlosilo.",
   "workspace.keys.label.publicAndPrivateKey": "Publika kaj privata ŝlosilo",
   "workspace.keys.label.savePassphrase": "Konservi la pasfrazon",
@@ -1254,10 +1256,10 @@
   "workspace.knownHosts.import.empty": "Neniuj novaj konataj gastigantoj por importi.",
   "workspace.knownHosts.import.success": "Importis {count} konatajn gastigantojn.",
   "workspace.knownHosts.import.failure": "Malsukcesis importi konatajn gastigantojn: {error}",
-  "workspace.knownHosts.import.fileRequired": "Elektu dosieron known_hosts.",
-  "workspace.knownHosts.import.successOne": "Importis 1 konata gastiganto.",
-  "workspace.knownHosts.invalidLines.description": "{count} nerekonita linio(j) estas konservita en la dosiero.",
-  "workspace.knownHosts.load.loading": "Ŝarĝante konatajn gastigantojn…",
+  "workspace.knownHosts.import.fileRequired": "Elektu ordinaran dosieron known_hosts.",
+  "workspace.knownHosts.import.successOne": "Unu konata gastiganto estis importita.",
+  "workspace.knownHosts.invalidLines.description": "Nerekonitaj linioj konservitaj en la dosiero: {count}.",
+  "workspace.knownHosts.load.loading": "Ŝargado de konataj gastigantoj…",
   "workspace.label.addForwarding": "Aldoni pordplusendon",
   "workspace.label.addHost": "Aldoni gastiganton",
   "workspace.label.addKey": "Aldoni ŝlosilon",
@@ -1266,7 +1268,7 @@
   "workspace.label.addVariable": "Aldoni variablon",
   "workspace.label.advanced": "Altnivelaj agordoj",
   "workspace.label.attachFiles": "Aldoni dosierojn",
-  "workspace.label.backToConversation": "Reiri al Konversacio",
+  "workspace.label.backToConversation": "Reiri al la konversacio",
   "workspace.label.backToSnippets": "Reen al kodfragmentoj",
   "workspace.label.baudRate": "Baŭdrapido",
   "workspace.label.bindAddress": "Adreso por aŭskulti",
@@ -1276,7 +1278,7 @@
   "workspace.label.clearSelection": "Nuligi la elekton",
   "workspace.label.closeTerminal": "Fermi la terminalon",
   "workspace.label.closeWorkspace": "Fermi la laborspacon",
-  "workspace.label.comingSoon": "Baldaŭ venos",
+  "workspace.label.comingSoon": "Baldaŭ",
   "workspace.label.connectSave": "Konekti kaj konservi",
   "workspace.label.connectWithMosh": "Konekti per Mosh",
   "workspace.label.connectWithSftp": "Konekti per SFTP",
@@ -1286,20 +1288,20 @@
   "workspace.label.connectionFailedWithConnectionLog": "Konekto malsukcesis. Konekta protokolo:",
   "workspace.label.continueSave": "Daŭrigi kaj konservi",
   "workspace.label.conversationHistory": "Historio de konversacioj",
-  "workspace.label.convertToHost": "Konvertiĝi al gastiganto",
+  "workspace.label.convertToHost": "Konverti al gastiganto",
   "workspace.label.copyDiagnostics": "Kopii diagnozajn informojn",
-  "workspace.label.copyHost": "Kopiu gastiganton",
-  "workspace.label.copySshCommand": "Kopiu SSH komandon",
+  "workspace.label.copyHost": "Kopii gastiganton",
+  "workspace.label.copySshCommand": "Kopii SSH-komandon",
   "workspace.label.cpu": "CPU",
   "workspace.label.createIdentity": "Krei identecon",
   "workspace.label.dataBits": "Datumbitoj",
-  "workspace.label.deleteGroup": "Forigi la grupon",
-  "workspace.label.deleteHost": "Forigo de gastiganto",
-  "workspace.label.deleteIdentity": "Forigi la identecon",
+  "workspace.label.deleteGroup": "Forigi grupon",
+  "workspace.label.deleteHost": "Forigi gastiganton",
+  "workspace.label.deleteIdentity": "Forigi identecon",
   "workspace.label.deleteKey": "Forigi ŝlosilon",
   "workspace.label.deleteLogAndCapture": "Forigi protokolon kaj registraĵon",
   "workspace.label.deleteProxy": "Forigi prokurilon",
-  "workspace.label.deleteTag": "Forigu la etikedon",
+  "workspace.label.deleteTag": "Forigi etikedon",
   "workspace.label.dismissReconnectStatus": "Kaŝi la rekonektan staton",
   "workspace.label.duplicateGroup": "Duobligi grupon",
   "workspace.label.editForward": "Redakti pordplusendon",
@@ -1311,16 +1313,16 @@
   "workspace.label.editSnippet": "Redakti kodfragmenton",
   "workspace.label.enterKeyPassphrase": "Enigu la pasfrazon de la ŝlosilo",
   "workspace.label.enterUsername": "Enigu uzantnomon",
-  "workspace.label.environmentVariables": "Ĉirkaŭaĵaj variabloj",
+  "workspace.label.environmentVariables": "Medivariabloj",
   "workspace.label.exportKey": "Eksporti ŝlosilon",
   "workspace.label.exportTerminalCapture": "Eksporti terminalan registraĵon",
   "workspace.label.exportToFile": "Eksporti al dosiero",
   "workspace.label.exportToHost": "Eksporti al gastiganto",
-  "workspace.label.favoritePaths": "Plej ŝatataj vojoj",
+  "workspace.label.favoritePaths": "Preferataj vojoj",
   "workspace.label.filesystems": "Dosiersistemoj",
   "workspace.label.filterFiles": "Filtri dosierojn",
   "workspace.label.filterHostsAndKeys": "Filtri gastigantojn kaj ŝlosilojn",
-  "workspace.label.flowControl": "Fluregilo",
+  "workspace.label.flowControl": "Fluregado",
   "workspace.label.generateKey": "Generi ŝlosilon",
   "workspace.label.hostIcon": "Bildsimbolo de la gastiganto",
   "workspace.label.import": "Importi…",
@@ -1329,7 +1331,7 @@
   "workspace.label.more": "Pliaj",
   "workspace.label.moshServerCommand": "Komando de la Mosh-servilo",
   "workspace.label.newConnect": "Nova konekto",
-  "workspace.label.newForwarding": "Nova plusendo de pordoj",
+  "workspace.label.newForwarding": "Nova pordplusendo",
   "workspace.label.newGroup": "Nova grupo",
   "workspace.label.newHost": "Nova gastiganto",
   "workspace.label.newHostInGroup": "Nova gastiganto en la grupo",
@@ -1339,25 +1341,25 @@
   "workspace.label.newSnippet": "Nova kodfragmento",
   "workspace.label.newSnippetPackage": "Nova pakaĵo de kodfragmentoj",
   "workspace.label.newWorkspace": "Nova laborspaco",
-  "workspace.label.noForwardingRulesFound": "Neniu kongruo kun antaŭaj reguloj",
-  "workspace.label.noForwardingRulesYet": "Ankoraŭ neniaj reguloj",
+  "workspace.label.noForwardingRulesFound": "Neniu kongrua plusenda regulo",
+  "workspace.label.noForwardingRulesYet": "Ankoraŭ neniu plusenda regulo",
   "workspace.label.noGroup": "Neniu grupo",
-  "workspace.label.noGroups": "Neniujn grupojn",
+  "workspace.label.noGroups": "Neniuj grupoj",
   "workspace.label.noHosts": "Neniuj gastigantoj",
   "workspace.label.noHostsFound": "Neniuj gastigantoj estis trovitaj.",
-  "workspace.label.noHostsInGroup": "Neniuj membroj de tiu grupo.",
-  "workspace.label.noHostsYet": "Ankoraŭ ne gastigis",
+  "workspace.label.noHostsInGroup": "Neniu gastiganto en ĉi tiu grupo.",
+  "workspace.label.noHostsYet": "Ankoraŭ neniu gastiganto",
   "workspace.label.noKeychainItemsFound": "Neniu ero de la ŝlosilaro trovita.",
-  "workspace.label.noKeychainItemsYet": "Neniuj ŝlosilvortoj ankoraŭ",
-  "workspace.label.noKnownHostsFound": "Neniu matĉo konata gastigantoj.",
-  "workspace.label.noKnownHostsYet": "Ankoraŭ neniu konata gastejo.",
-  "workspace.label.noMatches": "Ne estas matĉoj",
-  "workspace.label.noMatchingIcons": "Neniu kongruas kun ikonoj",
-  "workspace.label.noMatchingSshHosts": "Neniu matĉo SSH gastigantoj",
-  "workspace.label.noProxiesFound": "Neniu kongrua prokurilo trovita.",
-  "workspace.label.noProxiesYet": "Ankoraŭ mankas prokuriloj.",
+  "workspace.label.noKeychainItemsYet": "La ŝlosilaro ankoraŭ estas malplena",
+  "workspace.label.noKnownHostsFound": "Neniu kongrua konata gastiganto.",
+  "workspace.label.noKnownHostsYet": "Ankoraŭ neniu konata gastiganto.",
+  "workspace.label.noMatches": "Neniuj kongruoj",
+  "workspace.label.noMatchingIcons": "Neniu kongrua bildsimbolo",
+  "workspace.label.noMatchingSshHosts": "Neniu kongrua SSH-gastiganto",
+  "workspace.label.noProxiesFound": "Neniu kongrua prokurilo",
+  "workspace.label.noProxiesYet": "Ankoraŭ neniu prokurilo",
   "workspace.label.noSnippetsFound": "Neniu kodfragmento trovita.",
-  "workspace.label.noSnippetsYet": "Ankoraŭ mankas kodfragmentoj",
+  "workspace.label.noSnippetsYet": "Ankoraŭ neniu kodfragmento",
   "workspace.label.noSshSession": "Neniu seanco de SSH",
   "workspace.label.noTerminalSessions": "Neniuj terminalaj seancoj",
   "workspace.label.noTerminalSessionsRecorded": "Ankoraŭ neniu terminala seanco registrita.",
@@ -1365,32 +1367,32 @@
   "workspace.label.openInNewWorkspace": "Malfermi en nova laborspaco",
   "workspace.label.openTerminalTab": "Malfermi terminalan langeton",
   "workspace.label.parentGroup": "Patra grupo",
-  "workspace.label.portForwarding": "Plusendo de pordoj",
-  "workspace.label.processingTerminalReplay": "Traktado de terminala ripeto…",
+  "workspace.label.portForwarding": "Pordplusendo",
+  "workspace.label.processingTerminalReplay": "Preparado de terminala reludado…",
   "workspace.label.proxyName": "Nomo de la prokurilo",
   "workspace.label.publicKey": "Publika ŝlosilo",
-  "workspace.label.rawTerminalStreamAnsi": "Kruda terminala fluo (.ansi)",
+  "workspace.label.rawTerminalStreamAnsi": "Kruda datumfluo de la terminalo (.ansi)",
   "workspace.label.readableTextTxt": "Legebla teksto (.txt)",
-  "workspace.label.refreshHistory": "Refreŝigi historion",
-  "workspace.label.refreshSerialDevices": "Refreŝigi seriajn aparatojn",
-  "workspace.label.refreshSystemInformation": "Refreŝigi sistemajn informojn",
+  "workspace.label.refreshHistory": "Aktualigi la historion",
+  "workspace.label.refreshSerialDevices": "Aktualigi la liston de seriaj aparatoj",
+  "workspace.label.refreshSystemInformation": "Aktualigi sistemajn informojn",
   "workspace.label.removeVariable": "Forigi la variablon",
   "workspace.label.renameSnippetPackage": "Alinomi pakaĵon de kodfragmentoj",
   "workspace.label.renameTag": "Alinomi etikedon",
-  "workspace.label.renameWorkspace": "Renomu la laborspacon",
+  "workspace.label.renameWorkspace": "Alinomi laborspacon",
   "workspace.label.ruleName": "Nomo de la regulo",
   "workspace.label.save": "KONSERVI",
-  "workspace.label.savePassphrase": "Konservi pasfrazon",
-  "workspace.label.searchHostsOrTags": "Serĉu gastigantojn aŭ etikedojn",
-  "workspace.label.searchIcons": "Serĉu ikonojn",
-  "workspace.label.searchTags": "Serĉu etikedojn",
+  "workspace.label.savePassphrase": "Konservi la pasfrazon",
+  "workspace.label.searchHostsOrTags": "Serĉi gastigantojn aŭ etikedojn",
+  "workspace.label.searchIcons": "Serĉi bildsimbolojn",
+  "workspace.label.searchTags": "Serĉi etikedojn",
   "workspace.label.security": "Sekureco",
   "workspace.label.serialDevice": "Seria aparato",
   "workspace.label.serialPort": "Seria pordo",
   "workspace.label.serverFingerprint": "Fingrospuro de la servilo:",
   "workspace.label.shellHistory": "Historio de la ŝelo",
-  "workspace.label.sortByDate": "Ordigu laŭ dato",
-  "workspace.label.startAConversation": "Komencu konversacion",
+  "workspace.label.sortByDate": "Ordigi laŭ dato",
+  "workspace.label.startAConversation": "Komenci konversacion",
   "workspace.label.startOver": "Rekomenci",
   "workspace.label.startupSnippet": "Lanĉa kodfragmento",
   "workspace.label.stopBits": "Haltbitoj",
@@ -1399,42 +1401,42 @@
   "workspace.label.systemInformation": "Sistemaj informoj",
   "workspace.label.terminalAppearance": "Aspekto de la terminalo",
   "workspace.label.terminalTools": "Terminalaj iloj",
-  "workspace.label.topProcesses": "Plej gravaj procezoj",
+  "workspace.label.topProcesses": "Ĉefaj procezoj",
   "workspace.label.trustSave": "Fidi kaj konservi",
   "workspace.label.unableToLoadFolder": "Ne eblas ŝargi dosierujon",
-  "workspace.label.unableToLoadSystemInformation": "Ne eblas ŝarĝi sistemajn informojn",
+  "workspace.label.unableToLoadSystemInformation": "Ne eblas ŝargi sistemajn informojn",
   "workspace.label.unsaved": "Nekonservita",
   "workspace.label.withMosh": "Per Mosh",
-  "workspace.label.withSftp": "Kun SFTP",
-  "workspace.label.withSsh": "Kun SSH",
-  "workspace.label.withTelnet": "Kun Telnet",
+  "workspace.label.withSftp": "Per SFTP",
+  "workspace.label.withSsh": "Per SSH",
+  "workspace.label.withTelnet": "Per Telnet",
   "workspace.label.workDir": "Labordosierujo",
   "workspace.localDataKey.title": "Ne eblas malŝlosi lokajn datumojn",
-  "workspace.localDataKey.description": "Ne eblis akiri la ĉifran ŝlosilon por via datumbazo kaj registradoj el la sistema konservujo de salutdatumoj.",
-  "workspace.localDataKey.keychainDescription": "Ne eblis akiri la ĉifran ŝlosilon por via datumbazo kaj registradoj. Malŝlosu la sisteman ŝlosilaron aŭ permesu aliron kiam la sistemo petas, kaj poste reprovu.",
+  "workspace.localDataKey.description": "Ne eblis akiri el la sistema konservejo de akreditaĵoj la ĉifran ŝlosilon por via datumbazo kaj registraĵoj.",
+  "workspace.localDataKey.keychainDescription": "Ne eblis akiri la ĉifran ŝlosilon por via datumbazo kaj registraĵoj. Malŝlosu la sisteman ŝlosilaron aŭ permesu aliron kiam la sistemo petos ĝin, kaj poste reprovu.",
   "workspace.localDataKey.relaunchFailed": "Ne eblis lanĉi novan ekzempleron. Fermu kaj remalfermu la aplikaĵon.",
-  "workspace.logs.action.deleteFinished": "Forigi elektitajn protokolojn",
+  "workspace.logs.action.deleteFinished": "Forigi la elektitajn protokolojn de finitaj seancoj",
   "workspace.logs.action.sessionDetails": "Detaloj de la seanco",
   "workspace.logs.date.label": "{year}-{month}-{day}",
   "workspace.logs.date.dayOffset": "(+{days} t)",
-  "workspace.logs.delete.action": "Forigi finitajn protokolojn kaj registradojn",
+  "workspace.logs.delete.action": "Forigi protokolojn kaj registraĵojn de finitaj seancoj",
   "workspace.logs.delete.closeSessionsFirst": "Ne estas protokoloj de finitaj seancoj por forigi. Fermu seancon antaŭ ol forigi ĝian protokolon.",
   "workspace.logs.delete.noneFinished": "Ne estas protokoloj de finitaj seancoj por forigi.",
   "workspace.logs.details.directory": "Dosierujo: {cwd}",
-  "workspace.logs.details.ended": "Finiĝis ĉe {time}",
-  "workspace.logs.details.eventsError": "Ne eblis ŝarĝi seancokazaĵojn. {error}",
+  "workspace.logs.details.ended": "Finiĝis je {time}",
+  "workspace.logs.details.eventsError": "Ne eblis ŝargi la eventojn de la seanco. {error}",
   "workspace.logs.details.live": "Seanco estas aktiva",
-  "workspace.logs.details.loadingEvents": "Ŝarĝante eventojn…",
+  "workspace.logs.details.loadingEvents": "Ŝargado de eventoj…",
   "workspace.logs.details.localTerminal": "Loka terminalo",
   "workspace.logs.details.started": "Komenciĝis je {time}",
   "workspace.logs.export.raw.success": "La kruda datumfluo de la terminalo estas eksportita.",
   "workspace.logs.export.readable.success": "La legebla transskribo de la terminalo estas eksportita.",
   "workspace.logs.load.loading": "Ŝargante protokolojn…",
   "workspace.logs.load.retry": "Reprovi ŝargi la protokolojn",
-  "workspace.logs.load.unavailable": "La historio de la seanco ne disponeblas.",
+  "workspace.logs.load.unavailable": "La historio de seancoj ne disponeblas.",
   "workspace.logs.replay.retryFromLogs": "Fermu ĉi tiun langeton. Post solvo de la registra eraro, reprovu el la paĝo Protokoloj.",
   "workspace.logs.row.accessibility": "Seanca protokolo: {name}",
-  "workspace.logs.storage.size": "Konservado de {size}",
+  "workspace.logs.storage.size": "Spaco uzata de registraĵoj: {size}",
   "workspace.overview.sessions.count": "{count} seancoj",
   "workspace.overview.sessions.single": "1 seanco",
   "workspace.portForward.activeConnections": "Aktivaj konektoj: {count}",
@@ -1445,41 +1447,41 @@
   "workspace.portForward.field.intermediateHost": "Peranta gastiganto",
   "workspace.portForward.field.localPort": "Numero de la loka pordo",
   "workspace.portForward.field.remoteHost": "Fora gastiganto",
-  "workspace.portForward.field.remotePort": "Fora pordo numero",
+  "workspace.portForward.field.remotePort": "Numero de la fora pordo",
   "workspace.portForward.section.intermediateHost": "Peranta gastiganto",
-  "workspace.portForward.section.localPortAddress": "Adreso de la haveno",
+  "workspace.portForward.section.localPortAddress": "Adreso de la loka pordo",
   "workspace.portForward.section.remoteHost": "Fora gastiganto",
-  "workspace.portForward.section.remotePortAddress": "Fora adreso de la haveno",
-  "workspace.portForward.validation.destinationAddressRequired": "Adreso estas bezonata.",
-  "workspace.portForward.validation.destinationPortRequired": "Numero de la celpordo estas bezonata.",
-  "workspace.portForward.validation.intermediateHostRequired": "Elektu la mezan gastiganton.",
-  "workspace.portForward.validation.localPortRequired": "La loka havennumero estas necesa.",
-  "workspace.portForward.validation.nameRequired": "Nomo de regulo estas bezonata.",
-  "workspace.portForward.validation.remoteHostRequired": "Elektu malproksiman gastiganton.",
-  "workspace.portForward.validation.remotePortRequired": "Fora havennumero estas postulata.",
+  "workspace.portForward.section.remotePortAddress": "Adreso de la fora pordo",
+  "workspace.portForward.validation.destinationAddressRequired": "Necesas la celadreso.",
+  "workspace.portForward.validation.destinationPortRequired": "Necesas la numero de la celpordo.",
+  "workspace.portForward.validation.intermediateHostRequired": "Elektu perantan gastiganton.",
+  "workspace.portForward.validation.localPortRequired": "Necesas la numero de la loka pordo.",
+  "workspace.portForward.validation.nameRequired": "Necesas nomo de la regulo.",
+  "workspace.portForward.validation.remoteHostRequired": "Elektu foran gastiganton.",
+  "workspace.portForward.validation.remotePortRequired": "Necesas la numero de la fora pordo.",
   "workspace.proxies.load.loading": "Ŝargante prokurilojn…",
   "workspace.proxy.validation.hostRequired": "Adreso de la prokurilo estas bezonata.",
   "workspace.proxy.validation.nameRequired": "Nomo de la prokurilo estas bezonata.",
   "workspace.proxy.validation.portRequired": "Pordo de la prokurilo estas bezonata.",
-  "workspace.quickConnect.host.accessibility": "Konektu al {host}",
+  "workspace.quickConnect.host.accessibility": "Konekti al {host}",
   "workspace.quickConnect.shells.empty": "Neniu loka ŝelo trovita.",
   "workspace.quit.activeForwards": "Ankoraŭ estas aktivaj pordplusendoj ({count}). Ĉu tamen eliri?",
   "workspace.quit.openTab": "Unu terminala langeto ankoraŭ estas malfermita. Ĉu tamen eliri?",
   "workspace.quit.openTabs": "Ankoraŭ estas malfermitaj terminalaj langetoj ({count}). Ĉu tamen eliri?",
   "workspace.quit.openTabsAndForwards": "Ankoraŭ estas malfermitaj terminalaj langetoj ({tabs}) kaj aktivaj pordplusendoj ({forwards}). Ĉu tamen eliri?",
   "workspace.restore.dontAskAgain": "Ne demandu plu",
-  "workspace.restore.restoreWorkspace": "Restarigi Laborspacon",
+  "workspace.restore.restoreWorkspace": "Restarigi laborspacon",
   "workspace.restore.startFresh": "Komenci de nulo",
   "workspace.restore.forwards.description": "Ĉu restarigi la antaŭan laborspacon? Aktivaj pordplusendoj rekomenciĝos.",
   "workspace.restore.sessions.description": "Ĉu restarigi la antaŭan laborspacon? La terminaloj rekonektiĝos.",
   "workspace.restore.sessionsAndForwards.description": "Ĉu restarigi la antaŭan laborspacon? La terminaloj rekonektiĝos kaj aktivaj pordplusendoj rekomenciĝos.",
-  "workspace.restore.startup.title": "Restarigi antaŭan laborspacon?",
+  "workspace.restore.startup.title": "Ĉu restarigi la antaŭan laborspacon?",
   "workspace.restore.unexpectedExit.title": "{appName} fermiĝis neatendite",
   "workspace.search.hosts.placeholder": "Serĉu laŭ {hostFilter}, {groupFilter}, {usernameFilter}, {tagFilter} aŭ {addressExample}",
   "workspace.search.quickConnect.placeholder": "Serĉu laŭ {hostFilter}, {groupFilter}, {tagFilter} aŭ {addressExample}",
-  "workspace.selection.dragCount": "{count} estas artikoloj",
+  "workspace.selection.dragCount": "{count} eroj",
   "workspace.serial.invalidSettings": "Enigu serian pordon kaj validan pozitivan baŭdrapidon.",
-  "workspace.serial.scanning": "Skanado de seriaj aparatoj",
+  "workspace.serial.scanning": "Serĉado de seriaj aparatoj…",
   "workspace.serial.empty.description": "Neniu seria aparato trovita. Enigu la vojon permane.",
   "workspace.sidebar.collapse.label": "Maletendi la flankpanelon",
   "workspace.sidebar.expand.label": "Etendi la flankpanelon",
@@ -1488,44 +1490,46 @@
   "workspace.sidebar.keychain.label": "Ŝlosilaro",
   "workspace.sidebar.knownHosts.label": "Konataj gastigantoj",
   "workspace.sidebar.logs.label": "Protokoloj",
-  "workspace.sidebar.portForwarding.label": "Plusendo de pordoj",
+  "workspace.sidebar.portForwarding.label": "Pordplusendo",
   "workspace.sidebar.proxies.label": "Prokuriloj",
   "workspace.sidebar.settings.label": "Agordoj",
   "workspace.sidebar.snippets.label": "Kodfragmentoj",
   "workspace.snippet.untitled": "Sentitola kodfragmento",
   "workspace.snippets.load.loading": "Ŝargante kodfragmentojn…",
+  "workspace.snippets.package.count": "{count} kodfragmentoj",
+  "workspace.snippets.package.single": "1 kodfragmento",
   "workspace.snippets.targets.availableOn": "Disponebla ĉe {target}",
-  "workspace.snippets.targets.selectOriginalPane": "Elektu la originalan terminalan panelon antaŭ ol konservi ĉi tiun tranĉeton.",
-  "workspace.sort.nameAscending": "Nomo de A-Z",
-  "workspace.sort.nameDescending": "Antaŭnomo Z-A",
-  "workspace.sort.newestFirst": "Nova al la plej malnova",
-  "workspace.sort.oldestFirst": "Plej malnova al plej nova",
+  "workspace.snippets.targets.selectOriginalPane": "Elektu la originan terminalan panelon antaŭ ol konservi ĉi tiun kodfragmenton.",
+  "workspace.sort.nameAscending": "Nomo A–Z",
+  "workspace.sort.nameDescending": "Nomo Z–A",
+  "workspace.sort.newestFirst": "De plej nova al plej malnova",
+  "workspace.sort.oldestFirst": "De plej malnova al plej nova",
   "workspace.systemInfo.architecture": "Arkitekturo",
-  "workspace.systemInfo.connectFirst": "Sisteminformoj estas haveblaj post ligado kun SSH.",
+  "workspace.systemInfo.connectFirst": "Sistemaj informoj disponeblas post konektiĝo per SSH.",
   "workspace.systemInfo.kernel": "Kernelo",
   "workspace.systemInfo.loadAverage": "Meza ŝarĝo",
-  "workspace.systemInfo.noData": "La gastiganto resendis neniujn sisteminformojn.",
+  "workspace.systemInfo.noData": "La gastiganto liveris neniujn sistemajn informojn.",
   "workspace.systemInfo.operatingSystem": "Operaciumo",
-  "workspace.systemInfo.updatesPaused": "Ĝisdatigoj paŭzis",
+  "workspace.systemInfo.updatesPaused": "Ĝisdatigoj paŭzigitaj",
   "workspace.systemInfo.uptime": "Tempo ekde ekfunkciigo",
   "workspace.systemInfo.details.title": "Sistemo",
   "workspace.tags.action.createNamed": "Krei etikedon {name}",
-  "workspace.tags.action.remove": "Forigo de {name}",
-  "workspace.tags.action.showOptions": "Montri etikedon opcioj",
+  "workspace.tags.action.remove": "Forigi {name}",
+  "workspace.tags.action.showOptions": "Montri etikedajn opciojn",
   "workspace.terminalTools.action.copyToPrompt": "Kopii al la terminala komandlinio",
   "workspace.terminalTools.ai.waiting.description": "La AI-asistanto disponeblas post malfermo de terminalo.",
-  "workspace.terminalTools.empty.noMatches": "Ne kongruas kun la rezultoj.",
+  "workspace.terminalTools.empty.noMatches": "Neniu kongrua rezulto.",
   "workspace.terminalTools.mode.ai": "AI",
   "workspace.terminalTools.mode.settings": "Terminalaj agordoj",
   "workspace.terminalTools.mode.sftp": "SFTP",
   "workspace.terminalTools.mode.shellHistory": "Historio de la ŝelo",
   "workspace.terminalTools.mode.snippets": "Kodfragmentoj",
-  "workspace.terminalTools.mode.systemInfo": "Sistemo Informoj",
+  "workspace.terminalTools.mode.systemInfo": "Sistemaj informoj",
   "workspace.terminalTools.mode.settings.description": "Ĉi tie aperos tiparaj agordoj kaj antaŭrigardoj de terminalaj temoj.",
-  "workspace.terminalTools.mode.sftp.description": "Foliumi dosierojn por la nuna SSH-seanco.",
+  "workspace.terminalTools.mode.sftp.description": "Foliumu la dosierojn de la aktuala SSH-seanco.",
   "workspace.terminalTools.mode.snippets.description": "Rulu kaj administru reuzeblajn kodfragmentojn ĉi tie.",
-  "workspace.terminalTools.mode.systemInfo.description": "Inspektu CPU, memoron, diskon kaj gastigajn detalojn.",
-  "workspace.terminalTools.sftp.noSession.description": "SFTP estas havebla post ligado kun SSH.",
+  "workspace.terminalTools.mode.systemInfo.description": "Kontrolu detalojn pri la CPU, la memoro, la disko kaj la gastiganto.",
+  "workspace.terminalTools.sftp.noSession.description": "SFTP disponeblas post konektiĝo per SSH.",
   "workspace.terminalTools.shellHistory.empty": "Ĉi tiu terminalo ne havas historion de la ŝelo.",
   "workspace.terminalTools.shellHistory.run": "Ruli la komandon",
   "workspace.terminalTools.shellHistory.search": "Serĉi komandojn",
@@ -1534,26 +1538,26 @@
   "workspace.terminalTools.snippets.currentHost": "Aktuala gastiganto",
   "workspace.terminalTools.snippets.run": "Ruli la kodfragmenton",
   "workspace.terminalTools.snippets.search": "Serĉi kodfragmentojn",
-  "workspace.themeGallery.loadError.description": "Ĝi ne ŝarĝis temojn.",
-  "workspace.tooltip.filterByTags": "Filtrilo laŭ etikedoj",
-  "workspace.tooltip.gridView": "Vido de la krado",
-  "workspace.tooltip.listView": "Listo de vidoj",
+  "workspace.themeGallery.loadError.description": "Ne eblis ŝargi la temojn.",
+  "workspace.tooltip.filterByTags": "Filtri laŭ etikedoj",
+  "workspace.tooltip.gridView": "Krada vido",
+  "workspace.tooltip.listView": "Lista vido",
   "workspace.tooltip.sort": "Ordigi laŭ {order}",
   "workspace.validation.scriptRequired": "Skripto estas bezonata.",
-  "workspace.validation.usernameRequired": "Uzantonomo estas bezonata.",
-  "workspace.validation.workspaceNameRequired": "Nomo de la laborgrupo necesas.",
+  "workspace.validation.usernameRequired": "Necesas uzantnomo.",
+  "workspace.validation.workspaceNameRequired": "Necesas nomo de la laborspaco.",
   "_patterns": [
     {
       "pattern": "^Restore the local backup from ([\\s\\S]*?)\\? Saved data will be replaced and open resource editors will close\\. A backup of the current data is kept before restoring\\.$",
-      "replacement": "Restarigu la lokan sekurkopion de {1}?Savitaj datumoj estos anstataŭigitaj kaj malfermfontaj redaktoroj fermos. Sekurkopio de la nunaj datumoj estas konservita antaŭ restarigado."
+      "replacement": "Ĉu restarigi la lokan sekurkopion de {1}? La konservitaj datumoj estos anstataŭigitaj kaj la malfermitaj rimedredaktiloj fermiĝos. Antaŭ la restarigo, la nunaj datumoj estos sekurkopiitaj."
     },
     {
       "pattern": "^([\\s\\S]*?)\n\nExternal edit sessions will close\\. Stable pending saves are uploaded only when safe; unsent edits are retained in private local folders\\.$",
-      "replacement": "{1} Eksteraj redaktaj kunsidoj fermiĝos. Stabilaj sekurkopioj estas alŝutitaj nur kiam sekuraj; nedezirataj redaktoj estas retenitaj en privataj lokaj dosierujoj."
+      "replacement": "{1}\n\nLa seancoj de ekstera redaktado fermiĝos. La pritraktotaj ŝanĝoj estos alŝutitaj nur se la dosieroj ne plu ŝanĝiĝas kaj la alŝuto estas sekura. La nesenditaj ŝanĝoj restos en privataj lokaj dosierujoj."
     },
     {
       "pattern": "^([\\s\\S]*?)\\. Check the destination for partial changes, then choose With sudo again to authenticate\\. This task will not be replayed automatically\\.$",
-      "replacement": "{1}. Kontrolu la agordon por partaj ŝanĝoj, tiam elektu kun sudo denove por aŭtentikigi. Tiu tasko ne estos ripetita aŭtomate."
+      "replacement": "{1}. Kontrolu, ĉu iuj ŝanĝoj jam okazis ĉe la celo. Poste reelektu «Kun sudo» por aŭtentigi vin. La tasko ne ripetiĝos aŭtomate."
     },
     {
       "pattern": "^Proxies were imported, but migration metadata could not be saved: ([\\s\\S]*?)\\. Original metadata is preserved; refresh to retry\\.$",
@@ -1561,7 +1565,7 @@
     },
     {
       "pattern": "^Workspace references were updated, but deletion cleanup could not be acknowledged: ([\\s\\S]*?)\\. Refresh to retry\\.$",
-      "replacement": "Laborspaco referencoj estis ĝisdatigitaj, sed forigo purigado ne povus esti agnoskita: {1}. Refreŝigu por reprovi."
+      "replacement": "La referencoj de la laborspaco estis ĝisdatigitaj, sed ne eblis konfirmi la purigon post la forigo: {1}. Aktualigu la vidon por reprovi."
     },
     {
       "pattern": "^([\\s\\S]*?) active port forward\\(s\\) will stop\\. Running terminal sessions and SFTP work will also be disconnected\\.$",
@@ -1577,59 +1581,59 @@
     },
     {
       "pattern": "^([\\s\\S]*?)\\. Check the task queue before submitting again; some items may already have been queued\\.$",
-      "replacement": "{1}. Kontrolu la taskan atendovicon antaŭ ol sendi denove; iuj eroj eble jam estis vicigitaj."
+      "replacement": "{1}. Kontrolu la taskovicon antaŭ ol resendi la peton. Iuj eroj eble jam estas en la vico."
     },
     {
       "pattern": "^The transfer completed but verification failed: ([\\s\\S]*?)\\. Check the destination before retrying\\.$",
-      "replacement": "La translokigo finita sed konfirmo malsukcesis: {1}. Kontrolu la pasvorton antaŭ reprovo."
+      "replacement": "La transigo finiĝis, sed la kontrolo malsukcesis: {1}. Kontrolu la celon antaŭ ol reprovi."
     },
     {
       "pattern": "^([\\s\\S]*?) Check the task queue before trying again; some downloads may already have been queued\\.$",
-      "replacement": "{1} Kontrolu la taskan atendovicon antaŭ ol provi denove; iuj elŝutoj eble jam estis vicigitaj."
+      "replacement": "{1} Kontrolu la taskovicon antaŭ ol reprovi. Iuj elŝutoj eble jam estas en la vico."
     },
     {
       "pattern": "^The import contains ([\\s\\S]*?) invalid or unsupported known-host entries\\. Nothing was imported\\.$",
-      "replacement": "La importo enhavas {1} nevalidajn aŭ nesubtenatajn konatajn gastigintojn. Nenio estis importita."
+      "replacement": "Nevalidaj aŭ nesubtenataj eroj en la listo de konataj gastigantoj: {1}. Nenio estis importita."
     },
     {
       "pattern": "^([\\s\\S]*?)\\. Some new proxy copies could not be rolled back; refresh the list before retrying\\.$",
-      "replacement": "{1}. Kelkaj novaj anstataŭantokopioj ne povus esti rulitaj reen; refreŝigu la liston antaŭ reprovi."
+      "replacement": "{1}. Ne eblis forigi kelkajn novajn kopiojn de prokuriloj. Aktualigu la liston antaŭ ol reprovi."
     },
     {
       "pattern": "^([\\s\\S]*?)\\. Some copies could not be rolled back; refresh the keychain before retrying\\.$",
-      "replacement": "{1}. Kelkaj kopioj ne povus esti rulitaj reen; refreŝigu la ŝlosilĉenon antaŭ reprovi."
+      "replacement": "{1}. Ne eblis forigi kelkajn kopiojn. Aktualigu la ŝlosilaron antaŭ ol reprovi."
     },
     {
       "pattern": "^Could not consume recovery: ([\\s\\S]*?)\\. Restoring the previous metadata also failed: ([\\s\\S]*?)$",
-      "replacement": "Ne povis konsumi reakiron: {1}. Restarigo de la antaŭaj metadatenoj ankaŭ malsukcesis: {2}"
+      "replacement": "Ne eblis marki la restarigon kiel finitan: {1}. Ankaŭ ne eblis restarigi la antaŭajn metadatumojn: {2}"
     },
     {
       "pattern": "^Key export stopped after creating ([\\s\\S]*?)\\. The remaining files were not published\\.$",
-      "replacement": "Esenca eksporto ĉesis post kreado de {1}. La ceteraj dosieroj ne estis publikigitaj."
+      "replacement": "La eksportado de ŝlosiloj ĉesis post la kreo de {1}. La ceteraj dosieroj ne estis publikigitaj."
     },
     {
       "pattern": "^Workspace recovery is unavailable; the original file was preserved: ([\\s\\S]*?)$",
-      "replacement": "Laborspaco normaligo estas neatingebla; la origina dosiero estis konservita: {1}"
+      "replacement": "Ne eblas restarigi la laborspacon. La originala dosiero estis konservita: {1}"
     },
     {
       "pattern": "^Imported ([0-9]+) Hosts and ([\\s\\S]*?) keys\\. ([\\s\\S]*?) duplicate Hosts skipped; ([\\s\\S]*?) keys reused\\.([\\s\\S]*?)$",
-      "replacement": "Importita {1} Gastigantoj kaj {2} ŝlosiloj. {3} duoble Gastigantoj saltis; {4} ŝlosiloj reuzataj.{5}"
+      "replacement": "Importitaj gastigantoj: {1}. Importitaj ŝlosiloj: {2}. Preterlasitaj duoblaĵoj de gastigantoj: {3}. Reuzitaj ŝlosiloj: {4}.{5}"
     },
     {
       "pattern": "^Settings were saved, but a running terminal could not apply them: ([\\s\\S]*?)$",
-      "replacement": "Agordoj estis ŝparitaj, sed kuranta terminalo ne povis uzi ilin: {1}"
+      "replacement": "La agordoj estis konservitaj, sed aktiva terminalo ne povis apliki ilin: {1}"
     },
     {
       "pattern": "^AI provider returned HTTP ([\\s\\S]*?)\\. Check the endpoint, model and API key\\.$",
-      "replacement": "AI-provizanto resendis HTTP {1}. Kontrolu la finpunkton, modelon kaj API ŝlosilon."
+      "replacement": "La AI-provizanto respondis per HTTP {1}. Kontrolu la finpunkton, la modelon kaj la API-ŝlosilon."
     },
     {
       "pattern": "^The provider returned an invalid authorization response \\(HTTP ([\\s\\S]*?)\\)\\.$",
-      "replacement": "La provizanto resendis malvalidan rajtigrespondon (HTTP {1})."
+      "replacement": "La provizanto liveris nevalidan respondon al la rajtiga peto (HTTP {1})."
     },
     {
       "pattern": "^Skipped ([0-9]+) saved forwarding rule\\(s\\) that are no longer available\\.$",
-      "replacement": "Transsaltita {1} ŝparis antaŭan regulon (j) kiuj jam ne estas haveblaj."
+      "replacement": "Konservitaj plusendaj reguloj preterlasitaj pro maldisponeblo: {1}."
     },
     {
       "pattern": "^SSH keepalive must be a whole number of seconds between 0 and ([\\s\\S]*?)\\.$",
@@ -1637,15 +1641,15 @@
     },
     {
       "pattern": "^([\\s\\S]*?) The previous destination is preserved in ([\\s\\S]*?) \\(restore failed: ([\\s\\S]*?)\\)\\.$",
-      "replacement": "{1} La antaŭa prezento estas konservita en {2} (restoracio malsukcesis: {3})."
+      "replacement": "{1} La antaŭa celo restas en {2} (restarigo malsukcesis: {3})."
     },
     {
       "pattern": "^Could not save settings: ([\\s\\S]*?)\\. Running sessions were not changed\\.$",
-      "replacement": "Ne povis konservi agordojn: {1}. Kurado ne estis ŝanĝita."
+      "replacement": "Ne eblis konservi la agordojn: {1}. La aktivaj seancoj ne ŝanĝiĝis."
     },
     {
       "pattern": "^Close \"([\\s\\S]*?)\" and its ([0-9]+) ([\\s\\S]*?)\\? Running sessions will be disconnected\\.$",
-      "replacement": "Proksime\" {1}\" kaj ĝia {2} {3}? Kurantaj seancoj estos malkonektitaj."
+      "replacement": "Ĉu fermi «{1}» ({2} {3})? La aktivaj seancoj estos malkonektitaj."
     },
     {
       "pattern": "^Proxy reference cleanup failed: ([\\s\\S]*?)\\. Open Proxies and retry\\.$",
@@ -1653,23 +1657,23 @@
     },
     {
       "pattern": "^Recording settings were saved, but could not be applied: ([\\s\\S]*?)$",
-      "replacement": "Registradvaloroj estis ŝparitaj, sed ne povus esti uzitaj: {1}"
+      "replacement": "La agordoj de registrado estis konservitaj, sed ne eblis apliki ilin: {1}"
     },
     {
       "pattern": "^([\\s\\S]*?): Authentication renewed; checking changes before saving\\.$",
-      "replacement": "{1}: Aŭtentigo renovigita; kontrolanta ŝanĝojn antaŭ ŝparado."
+      "replacement": "{1}: Aŭtentigo renovigita. Kontrolado de ŝanĝoj antaŭ konservado."
     },
     {
       "pattern": "^Settings updated; encrypted environment cleanup failed: ([\\s\\S]*?)$",
-      "replacement": "Agordoj ĝisdatigitaj; ĉifrita media purigo malsukcesis: {1}"
+      "replacement": "La agordoj estis ĝisdatigitaj, sed ne eblis forigi la ĉifritajn medivariablojn: {1}"
     },
     {
       "pattern": "^Scrollback lines must be a whole number between 0 and ([\\s\\S]*?)\\.$",
-      "replacement": "Scrollback linioj devas esti tuta nombro inter 0 kaj {1}."
+      "replacement": "La nombro de linioj en la eliga historio devas esti entjero inter 0 kaj {1}."
     },
     {
       "pattern": "^Unable to detect editors: ([\\s\\S]*?)\\. The saved editor was kept\\.$",
-      "replacement": "Ne eblis detekti redaktorojn: {1}. La savita redaktilo konserviĝis."
+      "replacement": "Ne eblis detekti redaktilojn: {1}. La konservita redaktilo restis elektita."
     },
     {
       "pattern": "^Enter this code on GitHub\\. It expires after ([\\s\\S]*?) minutes\\.$",
@@ -1685,7 +1689,7 @@
     },
     {
       "pattern": "^Sync key cache cleared\\. Could not refresh status: ([\\s\\S]*?)$",
-      "replacement": "Ŝlosila kaŝmemoro malbarita. Ne eblis refreŝigi statuson: {1}"
+      "replacement": "La sinkroniga ŝlosilo estis forigita el la kaŝmemoro. Ne eblis aktualigi la staton: {1}"
     },
     {
       "pattern": "^Proxy saved, but the list could not be refreshed: ([\\s\\S]*?)$",
@@ -1693,11 +1697,11 @@
     },
     {
       "pattern": "^Delete \"(.+)\"\\? Hosts in this group will be ungrouped\\.$",
-      "replacement": "Forigu {1}? Gastigantoj en ĉi tiu grupo estos sengrupigitaj."
+      "replacement": "Ĉu forigi «{1}»? La gastigantoj de ĉi tiu grupo restos sen grupo."
     },
     {
       "pattern": "^([\\s\\S]*?) unrecognized line\\(s\\) are preserved in the file\\.$",
-      "replacement": "{1} nerekonita linio(j) estas konservita en la dosiero."
+      "replacement": "Nerekonitaj linioj konservitaj en la dosiero: {1}."
     },
     {
       "pattern": "^Unable to configure nested shell integration: ([\\s\\S]*?)$",
@@ -1709,55 +1713,55 @@
     },
     {
       "pattern": "^Could not save the workspace before closing: ([\\s\\S]*?)$",
-      "replacement": "Ne povis konservi la laborspacon antaŭ fermi: {1}"
+      "replacement": "Ne eblis konservi la laborspacon antaŭ la fermo: {1}"
     },
     {
       "pattern": "^Could not refresh data after automatic sync: ([\\s\\S]*?)$",
-      "replacement": "Ne eblis refreŝigi datumojn post aŭtomata sinkronigo: {1}"
+      "replacement": "Ne eblis aktualigi la datumojn post aŭtomata sinkronigo: {1}"
     },
     {
       "pattern": "^Update check failed \\(HTTP ([\\s\\S]*?)\\)\\. Try again later\\.$",
-      "replacement": "Ĝisdatigo ĉeko malsukcesis (HTTP {1}). Provu denove poste."
+      "replacement": "Ne eblis serĉi ĝisdatigojn (HTTP {1}). Reprovu poste."
     },
     {
       "pattern": "^Could not open the verified update package: ([\\s\\S]*?)$",
-      "replacement": "Ne eblis malfermi la konfirmitan ĝisdatigan pakon: {1}"
+      "replacement": "Ne eblis malfermi la kontrolitan ĝisdatigan pakaĵon: {1}"
     },
     {
       "pattern": "^([\\s\\S]*?) unreadable or oversized files were skipped\\.$",
-      "replacement": "{1} nelegeblaj aŭ superdimensiaj dosieroj estis transsaltitaj."
+      "replacement": "Dosieroj preterlasitaj pro nelegeblo aŭ troa grandeco: {1}."
     },
     {
       "pattern": "^Could not save workspace recovery on exit: ([\\s\\S]*?)$",
-      "replacement": "Ne povis savi laborspacon: {1}"
+      "replacement": "Ne eblis konservi la restarigajn datumojn de la laborspaco ĉe eliro: {1}"
     },
     {
       "pattern": "^Baud rate must be a positive number up to ([\\s\\S]*?)\\.$",
-      "replacement": "Baŭd-frekvenco devas esti pozitiva nombro ĝis {1}."
+      "replacement": "La baŭdrapido devas esti pli granda ol nul kaj ne superi {1}."
     },
     {
       "pattern": "^ ([\\s\\S]*?) Host key references remain unconfigured\\.$",
-      "replacement": "{1} Gastiganta ŝlosilajn referencojn restas nekonfigurita."
+      "replacement": " Neagorditaj referencoj al ŝlosiloj de gastigantoj: {1}."
     },
     {
       "pattern": "^Some terminal themes could not be loaded: ([\\s\\S]*?)$",
-      "replacement": "Iuj terminalaj temoj ne povas esti ŝarĝitaj: {1}"
+      "replacement": "Ne eblis ŝargi kelkajn terminalajn temojn: {1}"
     },
     {
       "pattern": "^Could not initialize workspace recovery: ([\\s\\S]*?)$",
-      "replacement": "Ne eblis lanĉi laborspacon: {1}"
+      "replacement": "Ne eblis komenci la restarigon de la laborspaco: {1}"
     },
     {
       "pattern": "^([\\s\\S]*?) ([\\s\\S]*?)\\? ([\\s\\S]*?) Remote backup files will be retained\\.$",
-      "replacement": "{1} {2} {3} Malproksimaj rezervaj dosieroj estos retenitaj."
+      "replacement": "Ĉu {1} {2}? {3} La foraj sekurkopioj estos konservitaj."
     },
     {
       "pattern": "^Could not load bundled terminal symbols: ([\\s\\S]*?)$",
-      "replacement": "Ne povis ŝargi faskigitajn terminalajn simbolojn: {1}"
+      "replacement": "Ne eblis ŝargi la terminalajn simbolojn liveritajn kun la aplikaĵo: {1}"
     },
     {
       "pattern": "^Operation completed, but refresh failed: ([\\s\\S]*?)$",
-      "replacement": "Operacio kompletigis, sed refreŝiga malsukcesis: {1}"
+      "replacement": "La operacio finiĝis, sed ne eblis aktualigi la vidon: {1}"
     },
     {
       "pattern": "^([\\s\\S]*?) is not a supported image or text file\\.$",
@@ -1765,15 +1769,15 @@
     },
     {
       "pattern": "^([\\s\\S]*?) grew beyond its attachment size limit\\.$",
-      "replacement": "{1} kreskis preter ĝia alligitaĵa grandeclimo."
+      "replacement": "{1} superas la maksimuman grandecon de aldonaĵo."
     },
     {
       "pattern": "^Could not finalize workspace recovery: ([\\s\\S]*?)$",
-      "replacement": "Ne eblis fini laborspacon: {1}"
+      "replacement": "Ne eblis fini la restarigon de la laborspaco: {1}"
     },
     {
       "pattern": "^Unsupported workspace metadata version ([\\s\\S]*?)$",
-      "replacement": "Nesubtenata laborspaco metadatuma versio {1}"
+      "replacement": "Nesubtenata versio de la metadatumoj de la laborspaco: {1}"
     },
     {
       "pattern": "^([\\s\\S]*?): Unable to open external application: ([\\s\\S]*?)$",
@@ -1781,19 +1785,19 @@
     },
     {
       "pattern": "^Could not prepare workspace recovery: ([\\s\\S]*?)$",
-      "replacement": "Ne eblis prepari laborspacon: {1}"
+      "replacement": "Ne eblis prepari la restarigon de la laborspaco: {1}"
     },
     {
       "pattern": "^Could not download AI presets \\(HTTP ([\\s\\S]*?)\\)\\.$",
-      "replacement": "Ne povis elŝuti AI-prefiksojn (HTTP {1})."
+      "replacement": "Ne eblis elŝuti la antaŭagordojn de AI (HTTP {1})."
     },
     {
       "pattern": "^Could not save connection settings: ([\\s\\S]*?)$",
-      "replacement": "Ne povis konservi konektajn agordojn: {1}"
+      "replacement": "Ne eblis konservi la agordojn de la konekto: {1}"
     },
     {
       "pattern": "^Unable to snapshot the edited file: ([\\s\\S]*?)$",
-      "replacement": "Ne eblas momentfoti la redaktitan dosieron: {1}"
+      "replacement": "Ne eblis krei momentkopion de la redaktita dosiero: {1}"
     },
     {
       "pattern": "^Unable to enumerate serial devices: ([\\s\\S]*?)$",
@@ -1801,127 +1805,127 @@
     },
     {
       "pattern": "^([\\s\\S]*?) · revision ([\\s\\S]*?) · imported ([\\s\\S]*?) · ([\\s\\S]*?) records\\.$",
-      "replacement": "{1} {2}; importis {3} {4} rekordojn"
+      "replacement": "{1} · revizio {2} · {3} importitaj · entute {4} rikordoj."
     },
     {
       "pattern": "^Delete \"([\\s\\S]*?)\" from conversation history\\?$",
-      "replacement": "Ĉu forigi {1} de konversacia historio?"
+      "replacement": "Ĉu forigi «{1}» el la konversacia historio?"
     },
     {
       "pattern": "^Delete \"(.+)\" from conversation history\\?$",
-      "replacement": "Ĉu forigi {1} de konversacia historio?"
+      "replacement": "Ĉu forigi «{1}» el la konversacia historio?"
     },
     {
       "pattern": "^Unable to open recording location: ([\\s\\S]*?)$",
-      "replacement": "Ne eblis malfermi la dosieron: {1}"
+      "replacement": "Ne eblis malfermi la dosierujon de la registraĵo: {1}"
     },
     {
       "pattern": "^Could not save workspace recovery: ([\\s\\S]*?)$",
-      "replacement": "Ne eblis savi laborspacon: {1}"
+      "replacement": "Ne eblis konservi la restarigajn datumojn de la laborspaco: {1}"
     },
     {
       "pattern": "^Forwarding rule #([\\s\\S]*?) no longer exists\\.$",
-      "replacement": "Regulo {1} ne plu ekzistas."
+      "replacement": "La plusenda regulo #{1} ne plu ekzistas."
     },
     {
       "pattern": "^Could not delete forwarding rules: ([\\s\\S]*?)$",
-      "replacement": "Ne eblis forigi antaŭajn regulojn: {1}"
+      "replacement": "Ne eblis forigi la plusendajn regulojn: {1}"
     },
     {
       "pattern": "^This operation runs with sudo on ([\\s\\S]*?)@([\\s\\S]*?)\\.$",
-      "replacement": "Tiu operacio funkcias kun sudo sur {1}@{2}."
+      "replacement": "Ĉi tiu operacio ruliĝas per sudo ĉe {1}@{2}."
     },
     {
       "pattern": "^([\\s\\S]*?); encrypted draft cleanup failed: ([\\s\\S]*?)$",
-      "replacement": "{1}; ĉifrita redakta purigo malsukcesis: {2}"
+      "replacement": "{1}. Ne eblis forigi la ĉifritan malneton: {2}"
     },
     {
       "pattern": "^Could not refresh terminal theme: ([\\s\\S]*?)$",
-      "replacement": "Ne eblis refreŝigi finan temon: {1}"
+      "replacement": "Ne eblis aktualigi la terminalan temon: {1}"
     },
     {
       "pattern": "^Cannot bind native menu shortcut: ([\\s\\S]*?)$",
-      "replacement": "Ne povas ligi denaskan menuon mallongigo: {1}"
+      "replacement": "Ne eblis asigni klavkombinon al la sistema menuo: {1}"
     },
     {
       "pattern": "^([\\s\\S]*?); restoring metadata also failed: ([\\s\\S]*?)$",
-      "replacement": "{1}; restarigante metadatenojn ankaŭ malsukcesis: {2}"
+      "replacement": "{1}. Ankaŭ ne eblis restarigi la metadatumojn: {2}"
     },
     {
       "pattern": "^Could not load default settings: ([\\s\\S]*?)$",
-      "replacement": "Ne povis ŝargi defaŭltajn agordojn: {1}"
+      "replacement": "Ne eblis ŝargi la defaŭltajn agordojn: {1}"
     },
     {
       "pattern": "^Encrypted import cleanup failed: ([\\s\\S]*?)$",
-      "replacement": "Ĉifrita importado malsukcesis: {1}"
+      "replacement": "Ne eblis forigi la ĉifritajn importajn datumojn: {1}"
     },
     {
       "pattern": "^Unable to replay this recording: ([\\s\\S]*?)$",
-      "replacement": "Ne eblas ripeti ĉi tiun registradon: {1}"
+      "replacement": "Ne eblis reludi ĉi tiun registraĵon: {1}"
     },
     {
       "pattern": "^Cannot read default window size: ([\\s\\S]*?)$",
-      "replacement": "Ne povas legi defaŭltan fenestrograndecon: {1}"
+      "replacement": "Ne eblis legi la defaŭltan grandecon de la fenestro: {1}"
     },
     {
       "pattern": "^Invalid or duplicate metadata id ([\\s\\S]*?)$",
-      "replacement": "Nevalida aŭ duobligita metadatenoj-identigilo {1}"
+      "replacement": "Nevalida aŭ duobligita identigilo de metadatumoj: {1}"
     },
     {
       "pattern": "^Could not start session history: ([\\s\\S]*?)$",
-      "replacement": "Ne eblis ensaluti historion: {1}"
+      "replacement": "Ne eblis komenci la historion de seancoj: {1}"
     },
     {
       "pattern": "^Unsaved remote edits retained at ([\\s\\S]*?)$",
-      "replacement": "Nesekuraj malproksimaj redaktoj retenitaj ĉe {1}"
+      "replacement": "Nekonservitaj foraj ŝanĝoj restas en {1}"
     },
     {
       "pattern": "^Delete \"(.+)\"\\? This cannot be undone\\.$",
-      "replacement": "Forigi \"{1}?\" Tio ne povas esti malfarita."
+      "replacement": "Ĉu forigi «{1}»? Tiu ago ne estas malfarebla."
     },
     {
       "pattern": "^Delete \"([\\s\\S]*?)\" and its saved API key\\?$",
-      "replacement": "Ĉu forigi {1} kaj ĝian savitan API-ŝlosilon?"
+      "replacement": "Ĉu forigi «{1}» kaj la konservitan API-ŝlosilon?"
     },
     {
       "pattern": "^([\\s\\S]*?) Could not refresh sync status: ([\\s\\S]*?)$",
-      "replacement": "{1} Ne eblis refreŝi sinkronigi statuson: {2}"
+      "replacement": "{1} Ne eblis aktualigi la staton de sinkronigo: {2}"
     },
     {
       "pattern": "^Could not save forwarding rule: ([\\s\\S]*?)$",
-      "replacement": "Ne povis konservi antaŭan regulon: {1}"
+      "replacement": "Ne eblis konservi la plusendan regulon: {1}"
     },
     {
       "pattern": "^Could not save AI conversation: ([\\s\\S]*?)$",
-      "replacement": "Ne povis savi AI-konversacion: {1}"
+      "replacement": "Ne eblis konservi la konversacion kun AI: {1}"
     },
     {
       "pattern": "^Could not finish shutting down ([\\s\\S]*?)\\.$",
-      "replacement": "Ne eblis fermi {1}."
+      "replacement": "Ne eblis fini la fermon de {1}."
     },
     {
       "pattern": "^Skipped ([\\s\\S]*?) unavailable file paths\\.$",
-      "replacement": "transsaltis {1} neatingeblajn dosierliniojn."
+      "replacement": "Preterlasitaj nedisponeblaj dosiervojoj: {1}."
     },
     {
       "pattern": "^Capture cleanup was refused \\(([\\s\\S]*?)\\): ([\\s\\S]*?)$",
-      "replacement": "Kaptopurigo estis rifuzita ({1}): {2}"
+      "replacement": "Forigo de la registraĵo estis rifuzita ({1}): {2}"
     },
     {
       "pattern": "^Could not refresh sync status: ([\\s\\S]*?)$",
-      "replacement": "Ne eblis refreŝi sinkronigi statuson: {1}"
+      "replacement": "Ne eblis aktualigi la staton de sinkronigo: {1}"
     },
     {
       "pattern": "^([\\s\\S]*?) Refreshing saved data failed: ([\\s\\S]*?)$",
-      "replacement": "{1} Refreŝigi konservitajn datumojn malsukcesis: {2}"
+      "replacement": "{1} Ne eblis aktualigi la konservitajn datumojn: {2}"
     },
     {
       "pattern": "^Could not save terminal theme: ([\\s\\S]*?)$",
-      "replacement": "Ne povis savi finan temon: {1}"
+      "replacement": "Ne eblis konservi la terminalan temon: {1}"
     },
     {
       "pattern": "^Update download failed \\(HTTP ([\\s\\S]*?)\\)\\.$",
-      "replacement": "Ĝisdatigita elŝuto malsukcesis (HTTP {1})."
+      "replacement": "Ne eblis elŝuti la ĝisdatigon (HTTP {1})."
     },
     {
       "pattern": "^([\\s\\S]*?) exceeds the 512 KiB text limit\\.$",
@@ -1929,19 +1933,19 @@
     },
     {
       "pattern": "^Set environment variables for ([\\s\\S]*?)\\.$",
-      "replacement": "Ŝanĝi la medion por {1}."
+      "replacement": "Agordi medivariablojn por {1}."
     },
     {
       "pattern": "^Set environment variables for (.+)\\.$",
-      "replacement": "Ŝanĝi la medion por {1}."
+      "replacement": "Agordi medivariablojn por {1}."
     },
     {
       "pattern": "^Could not reload key details: ([\\s\\S]*?)$",
-      "replacement": "Ne eblis reŝargi ŝlosilajn detalojn: {1}"
+      "replacement": "Ne eblis reŝargi la detalojn de la ŝlosilo: {1}"
     },
     {
       "pattern": "^Could not save terminal font: ([\\s\\S]*?)$",
-      "replacement": "Ne povis savi terminalfonton: {1}"
+      "replacement": "Ne eblis konservi la tiparon de la terminalo: {1}"
     },
     {
       "pattern": "^([\\s\\S]*?) exceeds the 5 MiB image limit\\.$",
@@ -1953,47 +1957,47 @@
     },
     {
       "pattern": "^Unable to save: ([\\s\\S]*?)\\. Local copy: ([\\s\\S]*?)$",
-      "replacement": "Ne eblas savi: {1}. Loka kopio: {2}"
+      "replacement": "Ne eblas konservi: {1}. Loka kopio: {2}"
     },
     {
       "pattern": "^Unsaved edits are retained in ([\\s\\S]*?)$",
-      "replacement": "Nesekuraj redaktoj estas retenitaj en {1}"
+      "replacement": "La nekonservitaj ŝanĝoj restas en {1}"
     },
     {
       "pattern": "^Session history unavailable: ([\\s\\S]*?)$",
-      "replacement": "Sesiohistorio neatingebla: {1}"
+      "replacement": "Historio de seancoj nedisponebla: {1}"
     },
     {
       "pattern": "^Authorization failed \\(HTTP ([\\s\\S]*?)\\)\\.$",
-      "replacement": "Permeso malsukcesis (HTTP {1})."
+      "replacement": "Rajtigo malsukcesis (HTTP {1})."
     },
     {
       "pattern": "^Could not refresh keychain: ([\\s\\S]*?)$",
-      "replacement": "Ne eblis refreŝigi klavoĉenon: {1}"
+      "replacement": "Ne eblis aktualigi la ŝlosilaron: {1}"
     },
     {
       "pattern": "^Unable to open remote file: ([\\s\\S]*?)$",
-      "replacement": "Ne eblis malfermi fora dosiero: {1}"
+      "replacement": "Ne eblis malfermi la foran dosieron: {1}"
     },
     {
       "pattern": "^Output capture unavailable: ([\\s\\S]*?)$",
-      "replacement": "Eligo neatingebla: {1}"
+      "replacement": "Ne eblas kapti la eligon: {1}"
     },
     {
       "pattern": "^Finalizing session history: ([\\s\\S]*?)$",
-      "replacement": "Antaŭa Antaŭa afiŝo: {1}"
+      "replacement": "Finado de la historio de seancoj: {1}"
     },
     {
       "pattern": "^Unavailable terminal theme: ([\\s\\S]*?)$",
-      "replacement": "Neatingebla terminala temo: {1}"
+      "replacement": "Nedisponebla terminala temo: {1}"
     },
     {
       "pattern": "^Cannot initialize Sparkle: ([\\s\\S]*?)$",
-      "replacement": "Ne eblas lanĉi ekbrilon: {1}"
+      "replacement": "Ne eblas pravalorizi Sparkle: {1}"
     },
     {
       "pattern": "^Forwarding cleanup failed: ([\\s\\S]*?)$",
-      "replacement": "Malsukcesa ĝisdatigo: {1}"
+      "replacement": "Ne eblis fini la purigon de plusendoj: {1}"
     },
     {
       "pattern": "^Unable to open SSH editor: ([\\s\\S]*?)$",
@@ -2001,15 +2005,15 @@
     },
     {
       "pattern": "^Capture cleanup failed \\(([\\s\\S]*?)\\): ([\\s\\S]*?)$",
-      "replacement": "Kaptopurigo malsukcesis ({1}): {2}"
+      "replacement": "Ne eblis forigi la registraĵon ({1}): {2}"
     },
     {
       "pattern": "^Delete \"(.+)\" from known hosts\\?$",
-      "replacement": "Ĉu forigi {1} de konataj gastigantoj?"
+      "replacement": "Ĉu forigi «{1}» el la listo de konataj gastigantoj?"
     },
     {
       "pattern": "^Could not load more logs: ([\\s\\S]*?)$",
-      "replacement": "Ne povis ŝargi pli da protokoloj: {1}"
+      "replacement": "Ne eblis ŝargi pliajn protokolojn: {1}"
     },
     {
       "pattern": "^Could not open settings: ([\\s\\S]*?)$",
@@ -2017,19 +2021,19 @@
     },
     {
       "pattern": "^Delete ([\\s\\S]*?) selected item\\(s\\)\\?$",
-      "replacement": "Ĉu forigi {1} elektitan objekton(j)n?"
+      "replacement": "Ĉu forigi la elektitajn erojn ({1})?"
     },
     {
       "pattern": "^Recording storage usage: ([\\s\\S]*?)$",
-      "replacement": "Registrado de stokado de uzo: {1}"
+      "replacement": "Spaco uzata de registraĵoj: {1}"
     },
     {
       "pattern": "^Delete ([\\s\\S]*?) finished log\\(s\\)\\?$",
-      "replacement": "Ĉu forigi {1} finis log(s)n?"
+      "replacement": "Ĉu forigi la protokolojn de finitaj seancoj ({1})?"
     },
     {
       "pattern": "^Open recording location ([\\s\\S]*?)$",
-      "replacement": "Malfermu registradlokon {1}"
+      "replacement": "Malfermi la dosierujon de registraĵoj {1}"
     },
     {
       "pattern": "^Unable to choose files: ([\\s\\S]*?)$",
@@ -2041,7 +2045,7 @@
     },
     {
       "pattern": "^Saving session history: ([\\s\\S]*?)$",
-      "replacement": "Ŝparu la dosieron: {1}"
+      "replacement": "Konservado de la historio de seancoj: {1}"
     },
     {
       "pattern": "^Automatic sync failed: ([\\s\\S]*?)$",
@@ -2049,27 +2053,27 @@
     },
     {
       "pattern": "^([\\s\\S]*?) · Credentials required$",
-      "replacement": "{1} > estas bezonataj"
+      "replacement": "{1} · Akreditaĵoj necesas"
     },
     {
       "pattern": "^Unavailable snippet \\(#([\\s\\S]*?)\\)$",
-      "replacement": "Nehavebla kaŝmemoro (#{1})"
+      "replacement": "Nedisponebla kodfragmento (#{1})"
     },
     {
       "pattern": "^Exported ([0-9]+) hosts to CSV\\.$",
-      "replacement": "Eksportis {1} gastigantojn al CSV."
+      "replacement": "Gastigantoj eksportitaj al CSV: {1}."
     },
     {
       "pattern": "^Cannot open directory: ([\\s\\S]*?)$",
-      "replacement": "Ne povas malfermi dosierujon: {1}"
+      "replacement": "Ne eblas malfermi la dosierujon: {1}"
     },
     {
       "pattern": "^Cannot read directory: ([\\s\\S]*?)$",
-      "replacement": "Ne povas legi dosierujon: {1}"
+      "replacement": "Ne eblas legi la dosierujon: {1}"
     },
     {
       "pattern": "^CONNECTED PROVIDERS · ([\\s\\S]*?)$",
-      "replacement": "Konektitaj provizantoj; {1}"
+      "replacement": "KONEKTITAJ PROVIZANTOJ · {1}"
     },
     {
       "pattern": "^Unsupported protocol: ([\\s\\S]*?)$",
@@ -2081,19 +2085,19 @@
     },
     {
       "pattern": "^Delete ([\\s\\S]*?) known host\\(s\\)\\?$",
-      "replacement": "Forigi {1} konata gastiganto(j)?"
+      "replacement": "Ĉu forigi la elektitajn konatajn gastigantojn ({1})?"
     },
     {
       "pattern": "^Delete ([\\s\\S]*?) proxy/proxies\\?$",
-      "replacement": "Ĉu forigi {1} prokurilojn?"
+      "replacement": "Ĉu forigi la elektitajn prokurilojn ({1})?"
     },
     {
       "pattern": "^Failed to export key: ([\\s\\S]*?)$",
-      "replacement": "Malsukcesis eksporti ŝlosilon: {1}"
+      "replacement": "Ne eblis eksporti la ŝlosilon: {1}"
     },
     {
       "pattern": "^Capture finalization: ([\\s\\S]*?)$",
-      "replacement": "Fino de la fino: {1}"
+      "replacement": "Finado de la registrado: {1}"
     },
     {
       "pattern": "^Could not duplicate: ([\\s\\S]*?)$",
@@ -2101,7 +2105,7 @@
     },
     {
       "pattern": "^Recording retention: ([\\s\\S]*?)$",
-      "replacement": "Rekordo: {1}"
+      "replacement": "Konservado de registraĵoj: {1}"
     },
     {
       "pattern": "^Unable to open file: ([\\s\\S]*?)$",
@@ -2109,7 +2113,7 @@
     },
     {
       "pattern": "^Host export failed: ([\\s\\S]*?)$",
-      "replacement": "Gastiganto eksporto malsukcesis: {1}"
+      "replacement": "Ne eblis eksporti la gastigantojn: {1}"
     },
     {
       "pattern": "^Invalid remote host ([\\s\\S]*?)$",
@@ -2117,11 +2121,11 @@
     },
     {
       "pattern": "^Recording recovery: ([\\s\\S]*?)$",
-      "replacement": "Aŭtoro: {1}"
+      "replacement": "Restarigo de registraĵo: {1}"
     },
     {
       "pattern": "^Could not recover ([\\s\\S]*?): ([\\s\\S]*?)$",
-      "replacement": "Ne povis rekuperi {1}: {2}"
+      "replacement": "Ne eblis restarigi {1}: {2}"
     },
     {
       "pattern": "^Unable to download: ([\\s\\S]*?)$",
@@ -2129,27 +2133,27 @@
     },
     {
       "pattern": "^Reconnecting in ([\\s\\S]*?)s\\.\\.\\.$",
-      "replacement": "estas en {1}s"
+      "replacement": "Rekonekto post {1} s…"
     },
     {
       "pattern": "^Connect to ([\\s\\S]*?) with SSH$",
-      "replacement": "Konektu al {1} kun SSH"
+      "replacement": "Konekti al {1} per SSH"
     },
     {
       "pattern": "^Capture checkpoint: ([\\s\\S]*?)$",
-      "replacement": "Antaŭa: {1}"
+      "replacement": "Kontrolpunkto de la registrado: {1}"
     },
     {
       "pattern": "^Unavailable host \\(([\\s\\S]*?)\\)$",
-      "replacement": "Nehavebla gastiganto ({1})"
+      "replacement": "Nedisponebla gastiganto ({1})"
     },
     {
       "pattern": "^Exported ([\\s\\S]*?) key ([\\s\\S]*?) to ([\\s\\S]*?)\\.$",
-      "replacement": "Eksportita {1} ŝlosilo {2} al {3}."
+      "replacement": "La ŝlosilo {1} {2} estis eksportita al {3}."
     },
     {
       "pattern": "^Recording cleanup: ([\\s\\S]*?)$",
-      "replacement": "Antaŭa Antaŭa afiŝo: {1}"
+      "replacement": "Purigo de registraĵoj: {1}"
     },
     {
       "pattern": "^Could not delete: ([\\s\\S]*?)$",
@@ -2157,35 +2161,35 @@
     },
     {
       "pattern": "^Capture storage  ([\\s\\S]*?)$",
-      "replacement": "Konservado de {1}"
+      "replacement": "Spaco uzata de registraĵoj: {1}"
     },
     {
       "pattern": "^Connecting to (.+)\\.\\.\\.$",
-      "replacement": "estas en {1}"
+      "replacement": "Konektado al {1}…"
     },
     {
       "pattern": "^([\\s\\S]*?) SSH Certificate$",
-      "replacement": "{1} SSH atestilo"
+      "replacement": "SSH-atestilo {1}"
     },
     {
       "pattern": "^Deleted ([0-9]+) log\\(s\\)\\.$",
-      "replacement": "Forigis {1} log(s)."
+      "replacement": "Forigitaj protokoloj: {1}."
     },
     {
       "pattern": "^Change ([\\s\\S]*?) shortcut$",
-      "replacement": "Ŝanĝo {1} mallongigo"
+      "replacement": "Ŝanĝi la klavkombinon por {1}"
     },
     {
       "pattern": "^Could not save: ([\\s\\S]*?)$",
-      "replacement": "Ne povas savi: {1}"
+      "replacement": "Ne eblis konservi: {1}"
     },
     {
       "pattern": "^Unavailable ([\\s\\S]*?) \\(#([\\s\\S]*?)\\)$",
-      "replacement": "Nehavebla {1} (#{2})"
+      "replacement": "{1} nedisponebla (#{2})"
     },
     {
       "pattern": "^Session status: ([\\s\\S]*?)$",
-      "replacement": "Seanco statuso: {1}"
+      "replacement": "Stato de la seanco: {1}"
     },
     {
       "pattern": "^Could not open ([\\s\\S]*?)\\.$",
@@ -2193,15 +2197,15 @@
     },
     {
       "pattern": "^Terminal theme: ([\\s\\S]*?)$",
-      "replacement": "Terminalo: {1}"
+      "replacement": "Terminala temo: {1}"
     },
     {
       "pattern": "^(.+) license notices$",
-      "replacement": "{1} Permesila avizo"
+      "replacement": "{1} permesilaj avizoj"
     },
     {
       "pattern": "^Authorized as @(.+)\\.$",
-      "replacement": "Aprobita kiel @{1}."
+      "replacement": "Rajtigita kiel @{1}."
     },
     {
       "pattern": "^Search results: (.+)$",
@@ -2209,39 +2213,39 @@
     },
     {
       "pattern": "^Local Terminal ([\\s\\S]*?)$",
-      "replacement": "Situo de Terminal {1}"
+      "replacement": "Loka terminalo {1}"
     },
     {
       "pattern": "^Terminal pane ([\\s\\S]*?)$",
-      "replacement": "Terminala Pano {1}"
+      "replacement": "Terminala panelo {1}"
     },
     {
       "pattern": "^Workspace ([\\s\\S]*?) — ([0-9]+) ([\\s\\S]*?)$",
-      "replacement": "Laborspaco {1} - {2} {3}"
+      "replacement": "Laborspaco {1} — {2} {3}"
     },
     {
       "pattern": "^([\\s\\S]*?) baud, ([\\s\\S]*?)([\\s\\S]*?)([\\s\\S]*?), flow ([\\s\\S]*?)$",
-      "replacement": "{1} baud, {2}{3}{4}, fluo {5}"
+      "replacement": "{1} baŭdoj, {2}{3}{4}, fluoregado: {5}"
     },
     {
       "pattern": "^Save paused · ([\\s\\S]*?)$",
-      "replacement": "Ŝparu paŭzon · {1}"
+      "replacement": "Konservado paŭzigita · {1}"
     },
     {
       "pattern": "^Connected to (.+)\\.$",
-      "replacement": "estas konektita al {1}"
+      "replacement": "Konektita al {1}."
     },
     {
       "pattern": "^Search error: (.+)$",
-      "replacement": "Serĉo eraro: {1}"
+      "replacement": "Serĉeraro: {1}"
     },
     {
       "pattern": "^Session log: ([\\s\\S]*?)$",
-      "replacement": "Antaŭa: {1}"
+      "replacement": "Seanca protokolo: {1}"
     },
     {
       "pattern": "^([\\s\\S]*?)\nLocal copy: ([\\s\\S]*?)$",
-      "replacement": "{1} Loka kopio: {2}"
+      "replacement": "{1}\nLoka kopio: {2}"
     },
     {
       "pattern": "^Available on ([\\s\\S]*?)$",
@@ -2253,19 +2257,19 @@
     },
     {
       "pattern": "^Cannot read ([\\s\\S]*?)$",
-      "replacement": "Mi ne povas legi {1}"
+      "replacement": "Ne eblas legi {1}"
     },
     {
       "pattern": "^Keep remote ([\\s\\S]*?)$",
-      "replacement": "Daŭrigu {1}"
+      "replacement": "Konservi la foran version de {1}"
     },
     {
       "pattern": "^([\\s\\S]*?) \\(redacted\\)$",
-      "replacement": "{1} (redaktita)"
+      "replacement": "{1} (enhavo kaŝita)"
     },
     {
       "pattern": "^Directory: ([\\s\\S]*?)$",
-      "replacement": "Aŭtoro: {1}"
+      "replacement": "Dosierujo: {1}"
     },
     {
       "pattern": "^New Folder ([0-9]+)$",
@@ -2273,15 +2277,15 @@
     },
     {
       "pattern": "^Select Tab ([\\s\\S]*?)$",
-      "replacement": "Elekti la tabon {1}"
+      "replacement": "Elekti langeton {1}"
     },
     {
       "pattern": "^Connect to ([\\s\\S]*?)$",
-      "replacement": "Konektu al {1}"
+      "replacement": "Konekti al {1}"
     },
     {
       "pattern": "^Keep both: ([\\s\\S]*?)$",
-      "replacement": "Ambaŭ: {1}"
+      "replacement": "Konservi ambaŭ: {1}"
     },
     {
       "pattern": "^Create tag ([\\s\\S]*?)$",
@@ -2289,19 +2293,19 @@
     },
     {
       "pattern": "^Opening (.+)\\.\\.\\.$",
-      "replacement": "Malfermiĝis {1}"
+      "replacement": "Malfermado de {1}…"
     },
     {
       "pattern": "^Updated: ([\\s\\S]*?)\\.$",
-      "replacement": "Antaŭa: {1}"
+      "replacement": "Ĝisdatigita: {1}."
     },
     {
       "pattern": "^([\\s\\S]*?) with sudo$",
-      "replacement": "{1} kun la sudo"
+      "replacement": "{1} per sudo"
     },
     {
       "pattern": "^Retrying (.+)\\.$",
-      "replacement": "Retiriĝi {1}."
+      "replacement": "Nova provo konekti al {1}."
     },
     {
       "pattern": "^(.+) \\(default\\)$",
@@ -2309,51 +2313,51 @@
     },
     {
       "pattern": "^Started: ([\\s\\S]*?)$",
-      "replacement": "Antaŭa: {1}"
+      "replacement": "Komenco: {1}"
     },
     {
       "pattern": "^([\\s\\S]*?) Snippets$",
-      "replacement": "{1} Ŝraŭboj"
+      "replacement": "{1} kodfragmentoj"
     },
     {
       "pattern": "^Close \"([\\s\\S]*?)\"\\?$",
-      "replacement": "Serĉis por \"{1}\"."
+      "replacement": "Ĉu fermi «{1}»?"
     },
     {
       "pattern": "^([\\s\\S]*?) History$",
-      "replacement": "{1} Antaŭhistorio"
+      "replacement": "Historio de {1}"
     },
     {
       "pattern": "^Hosts \\(([\\s\\S]*?)\\)$",
-      "replacement": "Aŭtoro ({1})"
+      "replacement": "Gastigantoj ({1})"
     },
     {
       "pattern": "^Replay: ([\\s\\S]*?)$",
-      "replacement": "Antaŭa: {1}"
+      "replacement": "Reludado: {1}"
     },
     {
       "pattern": "^Saving ([\\s\\S]*?)…$",
-      "replacement": "Ŝparu {1}"
+      "replacement": "Konservado de {1}…"
     },
     {
       "pattern": "^queued #([0-9]+)$",
-      "replacement": "Antaŭa Antaŭa afiŝo {1}"
+      "replacement": "en la atendovico (#{1})"
     },
     {
       "pattern": "^([\\s\\S]*?) free / ([\\s\\S]*?)$",
-      "replacement": "{1} libera / {2}"
+      "replacement": "{1} liberaj / {2}"
     },
     {
       "pattern": "^Sort by (.+)$",
-      "replacement": "Antaŭa: {1}"
+      "replacement": "Ordigi laŭ {1}"
     },
     {
       "pattern": "^(.+) actions$",
-      "replacement": "{1} Akcioj"
+      "replacement": "Agoj por {1}"
     },
     {
       "pattern": "^Exited ([\\s\\S]*?)$",
-      "replacement": "Forigo de {1}"
+      "replacement": "Elirkodo: {1}"
     },
     {
       "pattern": "^Select ([\\s\\S]*?)$",
@@ -2361,7 +2365,7 @@
     },
     {
       "pattern": "^Ended: ([\\s\\S]*?)$",
-      "replacement": "Antaŭa: {1}"
+      "replacement": "Fino: {1}"
     },
     {
       "pattern": "^Window ([\\s\\S]*?)$",
@@ -2369,7 +2373,7 @@
     },
     {
       "pattern": "^([\\s\\S]*?) ([\\s\\S]*?) color$",
-      "replacement": "{1} {2} koloro"
+      "replacement": "Koloro: {1} {2}"
     },
     {
       "pattern": "^Keys \\(([\\s\\S]*?)\\)$",
@@ -2377,75 +2381,75 @@
     },
     {
       "pattern": "^([\\s\\S]*?) active$",
-      "replacement": "{1} estas aktiva"
+      "replacement": "Aktivaj konektoj: {1}"
     },
     {
       "pattern": "^Remove (.+)$",
-      "replacement": "Forigo de {1}"
+      "replacement": "Forigi {1}"
     },
     {
       "pattern": "^(.+) active$",
-      "replacement": "{1} estas aktiva"
+      "replacement": "Aktivaj konektoj: {1}"
     },
     {
       "pattern": "^Import (.+)$",
-      "replacement": "Enportis {1}"
+      "replacement": "Importi {1}"
     },
     {
       "pattern": "^([\\s\\S]*?) items$",
-      "replacement": "{1} estas artikoloj"
+      "replacement": "{1} eroj"
     },
     {
       "pattern": "^([0-9]+) Hosts$",
-      "replacement": "{1} Gastigantoj"
+      "replacement": "{1} gastigantoj"
     },
     {
       "pattern": "^Saved ([\\s\\S]*?)$",
-      "replacement": "Ŝparu {1}"
+      "replacement": "Konservita: {1}"
     },
     {
       "pattern": "^From: ([\\s\\S]*?)$",
-      "replacement": "Antaŭa: {1}"
+      "replacement": "De: {1}"
     },
     {
       "pattern": "^([\\s\\S]*?) cores$",
-      "replacement": "{1} estas"
+      "replacement": "Kernoj: {1}"
     },
     {
       "pattern": "^Clear (.+)$",
-      "replacement": "Klara {1}"
+      "replacement": "Malplenigi {1}"
     },
     {
       "pattern": "^port: (.+)$",
-      "replacement": "Aŭtoro: {1}"
+      "replacement": "pordo: {1}"
     },
     {
       "pattern": "^([\\s\\S]*?) port$",
-      "replacement": "{1} haveno"
+      "replacement": "Pordo {1}"
     },
     {
       "pattern": "^([\\s\\S]*?) File$",
-      "replacement": "{1} dosiero"
+      "replacement": "Dosiero {1}"
     },
     {
       "pattern": "^Open ([\\s\\S]*?)$",
-      "replacement": "Malfermu {1}"
+      "replacement": "Malfermi {1}"
     },
     {
       "pattern": "^Save ([\\s\\S]*?)$",
-      "replacement": "Ŝparu {1}"
+      "replacement": "Konservi {1}"
     },
     {
       "pattern": "^load ([\\s\\S]*?)$",
-      "replacement": "Ŝarĝo {1}"
+      "replacement": "ŝarĝo {1}"
     },
     {
       "pattern": "^([\\s\\S]*?) days$",
-      "replacement": "{1} estas tagoj"
+      "replacement": "{1} tagoj"
     },
     {
       "pattern": "^([\\s\\S]*?)d ([\\s\\S]*?)h ([\\s\\S]*?)m$",
-      "replacement": "{1}d {2}h {3}m"
+      "replacement": "{1} t {2} h {3} min"
     },
     {
       "pattern": "^SFTP (.+)$",
@@ -2453,15 +2457,15 @@
     },
     {
       "pattern": "^(\\d+) days$",
-      "replacement": "{1} estas tagoj"
+      "replacement": "{1} tagoj"
     },
     {
       "pattern": "^([\\s\\S]*?) key$",
-      "replacement": "{1} Ŝlosilo"
+      "replacement": "Ŝlosilo {1}"
     },
     {
       "pattern": "^via ([\\s\\S]*?)$",
-      "replacement": "Antaŭa {1}"
+      "replacement": "per {1}"
     },
     {
       "pattern": "^(.+) ms$",

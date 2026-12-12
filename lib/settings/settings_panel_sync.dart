@@ -4744,10 +4744,8 @@ int _masterKeyCharacterClassCount(String value) => <bool>[
   _masterKeyHasSymbol(value),
 ].where((present) => present).length;
 
-String? _masterKeyValidationError(
-  String value, {
-  String subject = 'Master Key',
-}) {
+String? _masterKeyValidationError(String value, {String? subject}) {
+  subject ??= tr('common.label.masterKey', fallback: 'Master Key');
   if (value.characters.length < _masterKeyMinimumLength) {
     return tr(
       'settings.sync.masterKey.error.length',

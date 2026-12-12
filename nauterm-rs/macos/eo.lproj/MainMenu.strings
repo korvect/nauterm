@@ -1,7 +1,7 @@
 /* Native menu titles. Shared entries reuse the Flutter MainMenu.xib object IDs. */
 "5kV-Vb-QxS.title" = "Pri Nauterm RS";
 "LE2-aR-0XJ.title" = "Alporti ĉiujn fenestrojn al la fronto";
-"Nau-Upd-Che.title" = "Kontroli pri ĝisdatigoj…";
+"Nau-Upd-Che.title" = "Serĉi ĝisdatigojn…";
 "Nau-Close-Tab.title" = "Fermi langeton";
 "Close-Window.title" = "Fermi fenestron";
 "x3v-GG-iWU.title" = "Kopii";

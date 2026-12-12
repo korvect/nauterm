@@ -402,7 +402,7 @@ impl Render for HostPicker {
                         self.row(
                             format!("pick-group-{id}"),
                             group.name,
-                            format!("{count} Hosts"),
+                            crate::localization::host_count_label(cx, count),
                             leading,
                         )
                         .on_click(cx.listener(move |this, _, _, cx| {

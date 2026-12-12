@@ -213,6 +213,8 @@
   "workspace.sidebar.keychain.label": "金鑰鏈",
   "workspace.sidebar.snippets.label": "程式碼片段",
   "workspace.snippets.load.loading": "正在載入程式碼片段…",
+  "workspace.snippets.package.count": "{count} 個程式碼片段",
+  "workspace.snippets.package.single": "1 個程式碼片段",
   "workspace.systemInfo.kernel": "核心",
   "workspace.terminalTools.mode.snippets": "程式碼片段",
   "workspace.terminalTools.mode.settings.description": "在這裡調整字型並預覽終端主題。",

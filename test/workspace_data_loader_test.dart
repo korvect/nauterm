@@ -636,6 +636,10 @@ void main() {
     await tester.pumpAndSettle();
 
     final group = find.byKey(const ValueKey('workspace-item-card:group:41'));
+    expect(
+      find.descendant(of: group, matching: find.text('0 个主机')),
+      findsOneWidget,
+    );
     await tester.tap(group);
     await tester.pump();
     await tester.tap(group);
@@ -774,6 +778,14 @@ void main() {
       );
       setAppLanguage(language);
       await tester.pump();
+      await tester.enterText(hostSearch, '');
+      await tester.pump();
+      expect(
+        find.text(
+          language == AppLanguage.esperanto ? '1 gastiganto' : '1 equipo',
+        ),
+        findsOneWidget,
+      );
       expect(
         tester.widget<TextField>(hostSearch).decoration!.hintText,
         '$prefix host:, group:, username:, tag: $conjunction user@example.com',
