@@ -25,6 +25,9 @@ class _AboutSettingsPage extends StatefulWidget {
 class _AboutSettingsPageState extends State<_AboutSettingsPage> {
   static const _githubRepositoryUrl = 'https://github.com/korvect/nauterm';
 
+  DesktopUpdateMode? _updateMode;
+  bool _savingUpdateMode = false;
+  final _configStore = NautermConfigStore(NautermPaths.resolve());
   DesktopUpdateService? _service;
   final MacosSparkleUpdater _sparkle = const MacosSparkleUpdater();
   bool? _sparkleConfigured;
@@ -58,7 +61,30 @@ class _AboutSettingsPageState extends State<_AboutSettingsPage> {
   void initState() {
     super.initState();
     unawaited(_loadVersion());
+    unawaited(_loadUpdateMode());
     if (_usesSparkle) unawaited(_loadSparkleConfiguration());
+  }
+
+  Future<void> _loadUpdateMode() async {
+    try {
+      final config = await _configStore.loadConfig(initialize: false);
+      if (mounted) setState(() => _updateMode = config.updateMode);
+    } on Object catch (error) {
+      _showError(error);
+    }
+  }
+
+  Future<void> _saveUpdateMode(DesktopUpdateMode mode) async {
+    if (_savingUpdateMode || mode == _updateMode) return;
+    setState(() => _savingUpdateMode = true);
+    try {
+      await _configStore.saveUpdateMode(mode);
+      if (mounted) setState(() => _updateMode = mode);
+    } on Object catch (error) {
+      _showError(error);
+    } finally {
+      if (mounted) setState(() => _savingUpdateMode = false);
+    }
   }
 
   Future<void> _loadSparkleConfiguration() async {
@@ -123,7 +149,10 @@ class _AboutSettingsPageState extends State<_AboutSettingsPage> {
       final service = _service ??=
           settingsDesktopUpdateServiceFactoryOverride?.call() ??
           DesktopUpdateService();
-      final result = await service.check(_currentVersion);
+      final result = await service.check(
+        _currentVersion,
+        currentBuild: int.tryParse(_buildNumber),
+      );
       if (!mounted) return;
       setState(() {
         _release = result.release;
@@ -135,7 +164,7 @@ class _AboutSettingsPageState extends State<_AboutSettingsPage> {
                 'settings.update.status.available',
                 args: {
                   'appName': _applicationName,
-                  'version': result.release!.version,
+                  'version': result.release!.displayVersion,
                 },
               )
             : tr('settings.update.status.current');
@@ -300,7 +329,7 @@ class _AboutSettingsPageState extends State<_AboutSettingsPage> {
         context: context,
         barrierDismissible: false,
         builder: (_) => _UpdateInstalledDialog(
-          version: release.version,
+          version: release.displayVersion,
           packageInstalled: packageInstalled,
           applicationName: _applicationName,
         ),
@@ -542,7 +571,7 @@ class _AboutSettingsPageState extends State<_AboutSettingsPage> {
                       trailing: Align(
                         alignment: Alignment.centerRight,
                         child: Text(
-                          release.version,
+                          release.displayVersion,
                           style: TextStyle(color: _primary, fontSize: 14),
                         ),
                       ),
@@ -608,11 +637,37 @@ class _AboutSettingsPageState extends State<_AboutSettingsPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (_updateMode case final mode?) ...[
+                    _SettingsRow(
+                      title: 'Automatic Updates',
+                      subtitle: 'Choose how {appName} checks for and downloads updates.',
+                      localizationKey: 'settings.update.automatic',
+                      trailing: IgnorePointer(
+                        ignoring: _savingUpdateMode,
+                        child: _SettingsSelect(
+                          label: 'settings.update.automatic.label',
+                          showLabel: false,
+                          value: mode.name,
+                          values: DesktopUpdateMode.values
+                              .map((mode) => mode.name)
+                              .toList(),
+                          format: (value) =>
+                              context.tr('settings.update.automatic.$value'),
+                          onChanged: (value) => unawaited(
+                            _saveUpdateMode(
+                              DesktopUpdateMode.values.byName(value),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                  ],
                   if (_usesSparkle) ...[
                     Text(
                       context.tr(
                         'settings.update.sparkle.managed',
-                        fallback: 'Updates are managed by Sparkle.',
+                        fallback: 'Sparkle handles manual update checks.',
                       ),
                       style: TextStyle(color: _mutedText, fontSize: 12),
                     ),

@@ -65,6 +65,27 @@ void main() {
     expect(const NautermSyncConfig().interval, 3 * 24 * 60 * 60 * 1000);
   });
 
+  test(
+    'automatic update mode persists across runtime settings saves',
+    () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'nauterm_config_',
+      );
+      addTearDown(() => directory.delete(recursive: true));
+      final store = NautermConfigStore(
+        NautermPaths(configDirectory: directory, dataDirectory: directory),
+      );
+
+      expect((await store.loadConfig()).updateMode, DesktopUpdateMode.check);
+      final settings = await store.loadRuntimeSettings();
+      for (final mode in DesktopUpdateMode.values) {
+        await store.saveUpdateMode(mode);
+        await store.saveRuntimeSettings(settings);
+        expect((await store.loadConfig()).updateMode, mode);
+      }
+    },
+  );
+
   test('terminal emulation engine round trips through schema version 1', () {
     final config = NautermConfig.fromJson(const {
       'schemaVersion': 1,

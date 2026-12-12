@@ -69,6 +69,7 @@ import '../terminal/terminal_replay_sanitizer.dart';
 import '../terminal/system_font_catalog.dart';
 import '../terminal/system_shells.dart';
 import '../terminal/terminal_theme.dart';
+import '../update/desktop_update.dart';
 import '../update/startup_update.dart';
 import '../terminal/terminal_widget.dart';
 import '../window/file_drop_channel.dart';
@@ -100,6 +101,7 @@ part 'workspace_sftp_tasks.dart';
 part 'workspace_sftp.dart';
 part 'workspace_dialogs.dart';
 part 'workspace_serial_connection.dart';
+part 'workspace_update.dart';
 part 'workspace_item_mapping.dart';
 part 'workspace_completion_isolates.dart';
 part 'workspace_helpers.dart';
@@ -627,6 +629,8 @@ class _NautermWorkspaceState extends ConsumerState<NautermWorkspace>
   set _notification(_WorkspaceNotification? value) {
     _workspaceModel.notification = value;
   }
+
+  ValueNotifier<StartupUpdateNotice?>? _updateDialogNotice;
 
   StartupUpdateNotice? get _updateNotice => _workspaceModel.updateNotice;
 
@@ -1514,8 +1518,6 @@ class _NautermWorkspaceState extends ConsumerState<NautermWorkspace>
                         notification: _notification!,
                         onDismissed: _dismissWorkspaceNotification,
                       ),
-                    if (_updateNotice != null)
-                      _WorkspaceUpdateToast(notice: _updateNotice!),
                   ],
                 ),
               ),

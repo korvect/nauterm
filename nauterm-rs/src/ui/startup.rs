@@ -85,6 +85,7 @@ impl Nauterm {
                         this.data = data;
                         this.storage_error = None;
                         this.sync_app_theme(window, cx);
+                        this.schedule_updates(window, cx);
                         if this.data.hosts.iter().any(|host| host.credential.is_some()) {
                             this.ensure_keychain(cx);
                         }

@@ -413,7 +413,7 @@ void main() {
       }
       expect(
         english.tr('settings.update.sparkle.managed'),
-        'Updates are managed by Sparkle.',
+        'Sparkle handles manual update checks.',
       );
       expect(
         chinese.tr('settings.update.sparkle.notConfigured'),

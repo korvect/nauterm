@@ -64,6 +64,7 @@ mod telnet;
 mod telnet_config;
 mod terminal_files;
 mod themes;
+mod updates;
 pub use restoration::initial_window_bounds;
 
 #[cfg(feature = "window-diagnostics")]
@@ -442,6 +443,7 @@ pub struct Nauterm {
     host_os_requests: BTreeSet<crate::host_platform::Target>,
     snippet_state: snippets::SnippetState,
     automatic_sync: sync::Automatic,
+    updates: updates::State,
     secure_preload: Option<Task<()>>,
 }
 
@@ -729,6 +731,7 @@ impl Nauterm {
             host_os_requests: BTreeSet::new(),
             snippet_state: Default::default(),
             automatic_sync: Default::default(),
+            updates: Default::default(),
             secure_preload: None,
         };
         this.notice = recovery_error;
@@ -2901,6 +2904,9 @@ impl Nauterm {
                             )),
                     ),
             )
+            .when(self.updates.visible(), |bar| {
+                bar.child(self.update_button(plain_style, foreground, window, cx))
+            })
             .when(self.assistant_available(), |bar| {
                 bar.child(
                     Button::new("toggle-ai-assistant")
@@ -4690,6 +4696,7 @@ impl Render for Nauterm {
             .when_some(self.workspace_overlay(cx), |view, overlay| {
                 view.child(overlay)
             })
+            .when_some(self.update_dialog(cx), |view, dialog| view.child(dialog))
             .when_some(self.recovery_overlay(cx), |view, overlay| {
                 view.child(overlay)
             })

@@ -3,7 +3,7 @@ use super::*;
 use crate::typography::{FontWeights, SettingsText};
 use crate::{
     about::{
-        self as model,
+        self as model, UpdateMode,
         licenses::Catalog,
         releases::{Release, Repository, Target},
     },
@@ -15,12 +15,15 @@ use std::sync::Arc;
 mod download;
 pub enum Event {
     Restart,
+    UpdateMode(UpdateMode),
 }
 impl EventEmitter<Event> for Panel {}
 mod licenses;
 
 pub(super) struct Panel {
     dark: bool,
+    update_mode: SelectModel<UpdateMode>,
+    _update_mode_events: Subscription,
     repository: Result<Repository, String>,
     checking: bool,
     release: Option<Release>,
@@ -53,6 +56,7 @@ pub(super) struct Panel {
 impl Panel {
     pub fn new(
         dark: bool,
+        update_mode: UpdateMode,
         update_directory: PathBuf,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -74,8 +78,28 @@ impl Panel {
                 this.filter_licenses(window, cx);
             }
         });
+        let update_mode = SelectModel::new(
+            UpdateMode::ALL
+                .into_iter()
+                .map(|mode| SelectOption::localized(mode, mode.label()))
+                .collect(),
+            Some(update_mode),
+            window,
+            cx,
+        );
+        let update_mode_events = cx.subscribe_in(
+            &update_mode.state,
+            window,
+            |_, _, event: &SelectEvent<UpdateMode>, _, cx| {
+                if let SelectEvent::Confirm(Some(Some(mode))) = event {
+                    cx.emit(Event::UpdateMode(*mode));
+                }
+            },
+        );
         Self {
             dark,
+            update_mode,
+            _update_mode_events: update_mode_events,
             repository: Repository::configured().map_err(|error| error.to_string()),
             checking: false,
             release: None,
@@ -148,7 +172,12 @@ impl Panel {
         self.download_notice = None;
         self.check_task = Some(cx.spawn_in(window, async move |this, cx| {
             let result = smol::unblock(move || {
-                model::releases::check(repository, model::VERSION, Target::current())
+                model::releases::check(
+                    repository,
+                    model::VERSION,
+                    model::BUILD.parse().ok(),
+                    Target::current(),
+                )
             })
             .await;
             let _ = this.update_in(cx, |this, window, cx| {
@@ -278,24 +307,19 @@ impl Panel {
                 );
             }
             if let Some(release) = &self.release {
+                let version = release.display_version();
                 let message = if release.asset.is_none() {
                     crate::localization::format(
                         cx,
                         "settings.update.status.noPackage",
-                        &[
-                            ("appName", crate::APPLICATION_NAME),
-                            ("version", &release.version),
-                        ],
+                        &[("appName", crate::APPLICATION_NAME), ("version", &version)],
                     )
                     .to_string()
                 } else if release.newer {
                     crate::localization::format_for(
                         crate::localization::language(cx),
                         "settings.update.status.available",
-                        &[
-                            ("appName", crate::APPLICATION_NAME),
-                            ("version", &release.version),
-                        ],
+                        &[("appName", crate::APPLICATION_NAME), ("version", &version)],
                     )
                     .to_string()
                 } else {
@@ -307,7 +331,7 @@ impl Panel {
                         .text_color(p.muted)
                         .child(crate::localization::message(cx, &message)),
                 );
-                if release.newer && release.asset.is_some() && release.checksums.is_none() {
+                if release.newer && release.asset.is_some() && !release.can_download_in_app() {
                     updates = updates.child(div().text_size(px(12.)).text_color(p.muted).child(
                         crate::localization::text(cx, "settings.update.status.browserOnly"),
                     ));
@@ -395,7 +419,21 @@ impl Panel {
 }
 impl Render for Panel {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let updates = self.update_controls(cx);
+        let updates = div()
+            .flex()
+            .flex_col()
+            .gap(px(14.))
+            .child(
+                self.row(
+                    "settings.update.automatic.label",
+                    "settings.update.automatic.description",
+                    div().w(px(270.)).child(
+                        self.update_mode
+                            .control("settings.update.automatic.label", cx),
+                    ),
+                ),
+            )
+            .child(self.update_controls(cx));
         let mut content = sections::stack()
             .track_focus(&self.focus)
             .child(

@@ -646,7 +646,10 @@ void main() {
       findsOneWidget,
     );
     if (Platform.isMacOS) {
-      expect(find.text('Updates are managed by Sparkle.'), findsOneWidget);
+      expect(
+        find.text('Sparkle handles manual update checks.'),
+        findsOneWidget,
+      );
       expect(
         find.text(
           'This build does not include a Sparkle update feed and public key.',

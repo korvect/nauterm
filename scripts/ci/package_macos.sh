@@ -46,21 +46,8 @@ if [ "${GITHUB_REF_TYPE:-}" = "tag" ] && [ -z "${SPARKLE_PUBLIC_ED_KEY:-}" ]; th
   exit 1
 fi
 
-if [ -n "${SPARKLE_PUBLIC_ED_KEY:-}" ]; then
-  if [ -z "$UPDATE_REPOSITORY" ]; then
-    echo "NAUTERM_UPDATE_REPOSITORY is required when Sparkle updates are enabled." >&2
-    exit 1
-  fi
-  mkdir -p macos/Flutter/ephemeral
-  ESCAPED_PUBLIC_KEY="${SPARKLE_PUBLIC_ED_KEY//\//\$(SLASH)}"
-  {
-    printf '%s\n' 'SLASH = /'
-    printf 'SPARKLE_PUBLIC_ED_KEY = %s\n' "$ESCAPED_PUBLIC_KEY"
-    printf 'SPARKLE_FEED_URL = https:/$()/raw.githubusercontent.com/%s/nauterm-update-feeds/flutter/appcast-%s.xml\n' \
-      "$UPDATE_REPOSITORY" "$ARCH"
-  } > macos/Flutter/ephemeral/Sparkle.xcconfig
-else
-  rm -f macos/Flutter/ephemeral/Sparkle.xcconfig
+NAUTERM_UPDATE_REPOSITORY="$UPDATE_REPOSITORY" bash scripts/configure_flutter_sparkle.sh "$ARCH"
+if [ -z "${SPARKLE_PUBLIC_ED_KEY:-}" ]; then
   echo "Warning: SPARKLE_PUBLIC_ED_KEY is empty; this package cannot use Sparkle updates." >&2
 fi
 

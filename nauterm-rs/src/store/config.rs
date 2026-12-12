@@ -62,6 +62,9 @@ impl Document {
         )?;
         self.read("/ai/presetsUrl", &mut state.ai.presets_url)?;
         state.general = self.general_preferences()?;
+        if let Some(mode) = self.0.pointer("/updates/mode") {
+            state.update_mode = serde_json::from_value(mode.clone()).unwrap_or_default();
+        }
         self.read("/appearance/theme", &mut state.theme)?;
         self.read("/appearance/hostIcon", &mut state.host_icons)?;
         self.read("/shortcuts", &mut state.shortcuts)?;
@@ -369,6 +372,7 @@ impl Document {
         self.put("/window/height", state.general.window.height)?;
         self.put("/tabs/confirmOnClose", state.general.confirm_on_close)?;
         self.put("/workspace/enabled", state.general.workspace_enabled)?;
+        self.put("/updates/mode", state.update_mode)?;
         self.put("/workspace/restoreBehavior", state.restore_behavior)?;
         let t = &state.terminal;
         // Preserve unavailable theme IDs/custom metadata when an unrelated

@@ -85,6 +85,22 @@ impl Store {
         })
     }
 
+    pub(crate) async fn skipped_update_version(&self) -> Result<Option<String>> {
+        self.vault()?
+            .dispatch(|db| Ok(db.inner.get_app_meta("rs_skipped_update_version")?))
+            .await
+    }
+
+    pub(crate) async fn skip_update_version(&self, version: String) -> Result<()> {
+        self.vault()?
+            .dispatch(move |db| {
+                Ok(db
+                    .inner
+                    .set_app_meta("rs_skipped_update_version", &version)?)
+            })
+            .await
+    }
+
     pub fn database_path(&self) -> PathBuf {
         self.paths.database()
     }

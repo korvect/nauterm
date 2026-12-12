@@ -62,6 +62,7 @@ pub struct Values {
     pub recordings: crate::recordings::Preferences,
     pub ai: crate::ai::Preferences,
     pub sync: crate::sync::Preferences,
+    pub update_mode: crate::about::UpdateMode,
 }
 impl Values {
     pub fn from_state(data: &AppState) -> Self {
@@ -79,6 +80,7 @@ impl Values {
             recordings: data.recordings,
             ai: data.ai.clone(),
             sync: data.sync,
+            update_mode: data.update_mode,
         }
     }
 }
@@ -524,11 +526,26 @@ impl Settings {
                 cx,
             )
         });
-        let about = cx.new(|cx| about::Panel::new(values.dark, update_directory, window, cx));
-        let about_events =
-            cx.subscribe_in(&about, window, |this, _, _: &about::Event, window, cx| {
-                this.request_exit(ExitAction::Restart, window, cx);
-            });
+        let about = cx.new(|cx| {
+            about::Panel::new(
+                values.dark,
+                values.update_mode,
+                update_directory,
+                window,
+                cx,
+            )
+        });
+        let about_events = cx.subscribe_in(
+            &about,
+            window,
+            |this, _, event: &about::Event, window, cx| match *event {
+                about::Event::Restart => this.request_exit(ExitAction::Restart, window, cx),
+                about::Event::UpdateMode(mode) => {
+                    this.values.update_mode = mode;
+                    this.changed(window, cx);
+                }
+            },
+        );
         let sync_events = cx.subscribe_in(
             &sync,
             window,

@@ -6,10 +6,15 @@ const _topBarColorTransitionDuration = Duration(milliseconds: 180);
 const _topBarColorTransitionCurve = Curves.easeOutCubic;
 const _topBarTabSizeTransitionDuration = Duration(milliseconds: 280);
 const _topBarTabSizeTransitionCurve = Curves.easeOutExpo;
+const _topBarUpdateTransitionDuration = Duration(milliseconds: 180);
 const double _topBarWorkspaceTabMaxWidth = 160;
 const double _topBarWorkspaceTabChromeWidth = 39;
 const double _topBarCollapsibleTabChromeWidth = 8 * 2 + 14 + 7;
 const double _topBarIconButtonWidth = 34;
+const double _topBarActionButtonSize = 30;
+const double _topBarActionIconSize = 18;
+const double _topBarUpdateProgressSize = 24;
+const double _topBarDownloadingIconSize = 12;
 const double _topBarControlGap = 10;
 const double _topBarOverlayFadeWidth = 24;
 
@@ -34,6 +39,8 @@ class _TopBar extends StatelessWidget {
     required this.onTerminalTabClosed,
     required this.onWorkspaceSelected,
     required this.onQuickConnect,
+    this.updateNotice,
+    required this.onUpdateDetails,
     required this.aiAssistantAvailable,
     required this.aiAssistantOpen,
     required this.onAiAssistant,
@@ -61,6 +68,8 @@ class _TopBar extends StatelessWidget {
   final ValueChanged<int> onTerminalTabClosed;
   final VoidCallback onWorkspaceSelected;
   final VoidCallback onQuickConnect;
+  final StartupUpdateNotice? updateNotice;
+  final VoidCallback onUpdateDetails;
   final bool aiAssistantAvailable;
   final bool aiAssistantOpen;
   final VoidCallback onAiAssistant;
@@ -87,11 +96,17 @@ class _TopBar extends StatelessWidget {
         : terminalChrome
         ? terminalTheme.primary.foreground
         : _topBarForeground;
+    final actionHover = connectionPageChrome
+        ? _blend(background, foreground, 0.09)
+        : terminalChrome
+        ? _blend(background, foreground, 0.13)
+        : _topBarTabActive;
     final workspaceTabWidth = math.min(
       _topBarWorkspaceTabMaxWidth,
       _topBarWorkspaceTabNaturalWidth(context, currentWorkspace.name),
     );
     final rightControlAreaWidth =
+        (updateNotice != null ? _topBarIconButtonWidth : 0) +
         (aiAssistantAvailable ? _topBarIconButtonWidth : 0) +
         (terminalToolsAvailable ? _topBarIconButtonWidth : 0) +
         (usesCustomWindowControls
@@ -276,6 +291,25 @@ class _TopBar extends StatelessWidget {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
+                      if (updateNotice case final notice?)
+                        _TopBarIconButton(
+                          key: const ValueKey('workspace-update-button'),
+                          tooltip: context.tr(
+                            notice.phase.statusKey,
+                            args: {'version': notice.version},
+                          ),
+                          icon: notice.phase.icon,
+                          color: foreground,
+                          background: background,
+                          hoverBackground: actionHover,
+                          onPressed: onUpdateDetails,
+                          showProgress: notice.phase.transferring,
+                          progress: switch (notice.phase) {
+                            StartupUpdatePhase.preparing => 0,
+                            StartupUpdatePhase.verifying => 1,
+                            _ => notice.progress,
+                          },
+                        ),
                       if (aiAssistantAvailable)
                         _TopBarIconButton(
                           tooltip: context.tr(
@@ -289,6 +323,7 @@ class _TopBar extends StatelessWidget {
                               ? terminalTheme.primary.accent
                               : foreground,
                           background: background,
+                          hoverBackground: actionHover,
                         ),
                       if (terminalToolsAvailable)
                         _TopBarIconButton(
@@ -303,6 +338,7 @@ class _TopBar extends StatelessWidget {
                               ? terminalTheme.primary.accent
                               : foreground,
                           background: background,
+                          hoverBackground: actionHover,
                         ),
                       if (usesCustomWindowControls) ...[
                         SizedBox(width: _topBarControlGap),
@@ -603,11 +639,15 @@ class _WindowDragHandleState extends State<_WindowDragHandle> {
 
 class _TopBarIconButton extends StatelessWidget {
   const _TopBarIconButton({
+    super.key,
     required this.tooltip,
     required this.icon,
     required this.color,
     required this.background,
     required this.onPressed,
+    this.hoverBackground,
+    this.showProgress = false,
+    this.progress,
   });
 
   final String tooltip;
@@ -615,9 +655,42 @@ class _TopBarIconButton extends StatelessWidget {
   final Color color;
   final Color background;
   final VoidCallback onPressed;
+  final Color? hoverBackground;
+  final bool showProgress;
+  final double? progress;
 
   @override
   Widget build(BuildContext context) {
+    final pressColor = color.withValues(alpha: 0.14);
+    final style = switch (hoverBackground) {
+      final hover? =>
+        IconButton.styleFrom(
+          fixedSize: const Size.square(_topBarActionButtonSize),
+          animationDuration: _topBarMotionDuration(
+            context,
+            const Duration(milliseconds: 50),
+          ),
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(7)),
+          ),
+          hoverColor: Colors.transparent,
+          highlightColor: pressColor,
+          focusColor: pressColor,
+          splashFactory: MediaQuery.disableAnimationsOf(context)
+              ? NoSplash.splashFactory
+              : InkRipple.splashFactory,
+        ).copyWith(
+          backgroundColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.hovered)
+                ? hover
+                : hover.withValues(alpha: 0),
+          ),
+        ),
+      null => IconButton.styleFrom(
+        hoverColor: _blend(background, color, 0.08),
+        highlightColor: _blend(background, color, 0.16),
+      ),
+    };
     return _TopBarInteractiveRegion(
       child: SizedBox(
         width: _topBarIconButtonWidth,
@@ -626,13 +699,13 @@ class _TopBarIconButton extends StatelessWidget {
           child: IconButton(
             tooltip: tooltip,
             visualDensity: VisualDensity.compact,
-            constraints: const BoxConstraints.tightFor(width: 30, height: 30),
+            constraints: const BoxConstraints.tightFor(
+              width: _topBarActionButtonSize,
+              height: _topBarActionButtonSize,
+            ),
             padding: EdgeInsets.zero,
             onPressed: onPressed,
-            style: IconButton.styleFrom(
-              hoverColor: _blend(background, color, 0.08),
-              highlightColor: _blend(background, color, 0.16),
-            ),
+            style: style,
             icon: TweenAnimationBuilder<Color?>(
               tween: ColorTween(end: color),
               duration: _topBarMotionDuration(
@@ -641,7 +714,48 @@ class _TopBarIconButton extends StatelessWidget {
               ),
               curve: _topBarColorTransitionCurve,
               builder: (context, animatedColor, child) {
-                return Icon(icon, size: 18, color: animatedColor ?? color);
+                final currentColor = animatedColor ?? color;
+                if (!showProgress) {
+                  return Icon(
+                    icon,
+                    size: _topBarActionIconSize,
+                    color: currentColor,
+                  );
+                }
+                return TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0, end: 1),
+                  duration: _topBarMotionDuration(
+                    context,
+                    _topBarUpdateTransitionDuration,
+                  ),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, amount, _) {
+                    final alpha = currentColor.a * amount;
+                    final iconSize =
+                        _topBarActionIconSize +
+                        (_topBarDownloadingIconSize - _topBarActionIconSize) *
+                            amount;
+                    return SizedBox.square(
+                      dimension: _topBarUpdateProgressSize,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          Positioned.fill(
+                            child: CircularProgressIndicator(
+                              value: progress,
+                              strokeWidth: 2,
+                              color: currentColor.withValues(alpha: alpha),
+                              backgroundColor: currentColor.withValues(
+                                alpha: alpha * 0.18,
+                              ),
+                            ),
+                          ),
+                          Icon(icon, size: iconSize, color: currentColor),
+                        ],
+                      ),
+                    );
+                  },
+                );
               },
             ),
           ),

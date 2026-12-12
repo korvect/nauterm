@@ -5,6 +5,9 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:nauterm/app/nauterm_app.dart';
 import 'package:nauterm/app/nauterm_localizations.dart';
 import 'package:nauterm/terminal/terminal_config.dart';
+import 'package:nauterm/update/desktop_update.dart';
+import 'package:nauterm/update/startup_update.dart';
+import 'package:nauterm/workspace/nauterm_workspace.dart';
 
 void main() {
   setUp(() async {
@@ -79,6 +82,160 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
   }
+
+  testWidgets('background download completion only changes the top bar', (
+    tester,
+  ) async {
+    final controller = NautermWorkspaceController();
+    addTearDown(controller.dispose);
+    await _pumpApp(tester, controller: controller);
+    final release = DesktopUpdateRelease(
+      version: '9.1.2',
+      title: 'Test release',
+      notes: 'Test release notes',
+      releaseUri: Uri.https('example.com', '/releases/9.1.2'),
+      asset: DesktopUpdateAsset(
+        name: 'test.dmg',
+        downloadUri: Uri.https('example.com', '/test.dmg'),
+        size: 100,
+        kind: DesktopUpdateAssetKind.macosDiskImage,
+      ),
+      checksumsUri: Uri.https('example.com', '/SHA256SUMS.txt'),
+    );
+    var installRequests = 0;
+    void show(StartupUpdatePhase phase, {double? progress}) {
+      controller.showUpdateNotice(
+        StartupUpdateNotice(
+          release: release,
+          phase: phase,
+          progress: progress,
+          onUpdate: () => installRequests++,
+          onSkip: () {},
+          onReleaseDetails: () {},
+        ),
+      );
+    }
+
+    final button = find.byKey(const ValueKey('workspace-update-button'));
+    expect(button, findsNothing);
+    await tester.tap(find.text('Terminal'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    final assistant = find.widgetWithIcon(IconButton, LucideIcons.sparkles);
+    final tools = find.widgetWithIcon(IconButton, LucideIcons.panelRight);
+    final update = find.descendant(
+      of: button,
+      matching: find.byType(IconButton),
+    );
+    Size paintedSize(Finder control) => tester.getSize(
+      find.descendant(of: control, matching: find.byType(Material)),
+    );
+
+    const surfaceSize = Size.square(30);
+    expect(paintedSize(assistant), surfaceSize);
+    expect(paintedSize(tools), surfaceSize);
+    final hitArea = tester.getSize(assistant);
+    expect(hitArea, tester.getSize(tools));
+
+    show(StartupUpdatePhase.available);
+    await tester.pump();
+    expect(tester.getSize(update), hitArea);
+    expect(paintedSize(update), surfaceSize);
+    final glyph = find.descendant(
+      of: button,
+      matching: find.byIcon(LucideIcons.arrowDownToLine),
+    );
+    final iconSize = tester.getSize(find.byIcon(LucideIcons.sparkles));
+    expect(tester.getSize(glyph), iconSize);
+
+    final hoverState = {WidgetState.hovered};
+    final pressedState = {WidgetState.hovered, WidgetState.pressed};
+    final assistantStyle = tester.widget<IconButton>(assistant).style!;
+    for (final finder in [tools, update]) {
+      final style = tester.widget<IconButton>(finder).style!;
+      expect(
+        style.shape!.resolve(hoverState),
+        const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(7)),
+        ),
+      );
+      expect(style.splashFactory, InkRipple.splashFactory);
+      expect(
+        style.backgroundColor!.resolve(hoverState),
+        assistantStyle.backgroundColor!.resolve(hoverState),
+      );
+      expect(
+        style.overlayColor!.resolve(pressedState),
+        assistantStyle.overlayColor!.resolve(pressedState),
+      );
+    }
+
+    show(StartupUpdatePhase.downloading, progress: 0.42);
+    await tester.pump();
+    expect(tester.getSize(update), hitArea);
+    expect(paintedSize(update), surfaceSize);
+    expect(tester.getSize(glyph), iconSize);
+    final ring = find.descendant(
+      of: button,
+      matching: find.byType(CircularProgressIndicator),
+    );
+    expect(tester.widget<CircularProgressIndicator>(ring).value, 0.42);
+    expect(tester.widget<CircularProgressIndicator>(ring).color!.a, 0);
+    expect(find.text('Update Details'), findsNothing);
+
+    await tester.pump(const Duration(milliseconds: 60));
+    final middleWidth = tester.getSize(glyph).width;
+    expect(middleWidth, inExclusiveRange(12, 18));
+    final middleOpacity = tester
+        .widget<CircularProgressIndicator>(ring)
+        .color!
+        .a;
+    expect(middleOpacity, inExclusiveRange(0, 1));
+    expect(paintedSize(update), surfaceSize);
+
+    show(StartupUpdatePhase.downloading, progress: 0.57);
+    await tester.pump();
+    expect(tester.getSize(glyph).width, middleWidth);
+    expect(tester.widget<CircularProgressIndicator>(ring).value, 0.57);
+    expect(
+      tester.widget<CircularProgressIndicator>(ring).color!.a,
+      middleOpacity,
+    );
+    await tester.pump(const Duration(milliseconds: 180));
+    expect(tester.getSize(glyph), const Size.square(12));
+    expect(tester.widget<CircularProgressIndicator>(ring).color!.a, 1);
+    expect(paintedSize(update), surfaceSize);
+
+    show(StartupUpdatePhase.downloadFailed);
+    await tester.pump();
+    expect(
+      find.descendant(
+        of: button,
+        matching: find.byIcon(LucideIcons.circleAlert),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Update Details'), findsNothing);
+
+    show(StartupUpdatePhase.ready);
+    await tester.pump();
+    expect(ring, findsNothing);
+    expect(find.text('Update Details'), findsNothing);
+    expect(installRequests, 0);
+
+    await tester.tap(button);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('Update Details'), findsOneWidget);
+    expect(installRequests, 0);
+    await tester.tap(find.text('Open verified package'));
+    await tester.pump();
+    expect(installRequests, 1);
+    await tester.tap(find.text('Close'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets('rapid tab switching retargets the current width and colors', (
     tester,
@@ -278,12 +435,17 @@ void main() {
   }, variant: TargetPlatformVariant({TargetPlatform.macOS}));
 }
 
-Future<void> _pumpApp(WidgetTester tester) async {
+Future<void> _pumpApp(
+  WidgetTester tester, {
+  NautermWorkspaceController? controller,
+}) async {
   tester.view.physicalSize = const Size(1200, 800);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
-  await tester.pumpWidget(NautermApp(onOpenSettings: () {}));
+  await tester.pumpWidget(
+    NautermApp(onOpenSettings: () {}, workspaceController: controller),
+  );
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 500));
 }

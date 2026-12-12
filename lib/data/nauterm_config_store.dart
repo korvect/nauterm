@@ -16,6 +16,8 @@ const String nautermLinuxDefaultConfigAsset =
 const String nautermWindowsDefaultConfigAsset =
     'assets/config/default-windows.json';
 
+final nautermUpdatePreferencesRevision = ValueNotifier<int>(0);
+
 class NautermConfigStore {
   NautermConfigStore(this.paths, {AssetBundle? bundle})
     : _bundle = bundle ?? rootBundle;
@@ -186,6 +188,7 @@ class NautermConfigStore {
         ),
         recording: settings.recording,
         sync: existing.sync,
+        updateMode: existing.updateMode,
       );
       await _writeConfig(config);
     });
@@ -222,6 +225,14 @@ class NautermConfigStore {
 
   Future<NautermSyncConfig> loadSyncConfig() async {
     return (await loadConfig()).sync;
+  }
+
+  Future<void> saveUpdateMode(DesktopUpdateMode mode) {
+    return _enqueueSave(() async {
+      final config = await loadConfig();
+      await _writeConfig(config.copyWith(updateMode: mode));
+      nautermUpdatePreferencesRevision.value++;
+    });
   }
 
   Future<void> saveSyncConfig(NautermSyncConfig sync) {

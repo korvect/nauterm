@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Publish client update pointers and signed appcasts to their stable Git URLs."""
+"""Publish client update manifests and signed appcasts to their stable Git URLs."""
 
 import argparse
 import json
@@ -10,10 +10,14 @@ import subprocess
 import sys
 import tempfile
 
+from .verify_release_packages import ARCHITECTURES, PLATFORMS, package_specs
+
 
 FEEDS_REF = "refs/heads/nauterm-update-feeds"
 CLIENTS = {"all": ("flutter", "rs"), "flutter": ("flutter",), "rust": ("rs",)}
 TAG_PREFIX = {"all": "v", "flutter": "flutter-v", "rust": "rs-v"}
+SHA256_LINE = re.compile(r"([0-9a-fA-F]{64}) [ *](.+)")
+MAX_PACKAGE_BYTES = 4 * 1024 * 1024 * 1024
 VERSION = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
 
 
@@ -59,16 +63,69 @@ def current_order(repository, parent, path):
     return version_key(previous.get("version")), build
 
 
-def publish(repository, client, version, tag, build, artifacts):
+def read_checksums(artifacts):
+    checksums = {}
+    for line in (artifacts / "SHA256SUMS.txt").read_text(encoding="utf-8").splitlines():
+        if not (match := SHA256_LINE.fullmatch(line)):
+            raise ValueError("Invalid release checksum entry")
+        digest, name = match.groups()
+        if name in checksums:
+            raise ValueError(f"Duplicate release checksum for {name}")
+        checksums[name] = digest.lower()
+    return checksums
+
+
+def update_manifest(channel, version, tag, build, artifacts, repository, notes, checksums):
+    release_base = f"https://github.com/{repository}/releases"
+    packages = []
+    for platform in PLATFORMS:
+        for arch in ARCHITECTURES:
+            specs = package_specs(channel, platform, arch, version, build)
+            for kind, name in specs.items():
+                size = (artifacts / name).stat().st_size
+                if not 0 < size <= MAX_PACKAGE_BYTES:
+                    raise ValueError(f"Invalid release package size for {name}")
+                if name not in checksums:
+                    raise ValueError(f"Missing release checksum for {name}")
+                packages.append({
+                    "platform": platform,
+                    "arch": arch,
+                    "format": kind,
+                    "name": name,
+                    "url": f"{release_base}/download/{tag}/{name}",
+                    "size": size,
+                    "sha256": checksums[name],
+                })
+    payload = {
+        "version": version,
+        "tag": tag,
+        "build": build,
+        "release_url": f"{release_base}/tag/{tag}",
+        "release_notes": notes[:65536],
+        "packages": packages,
+    }
+    return (json.dumps(payload, ensure_ascii=False) + "\n").encode()
+
+
+def publish(repository, client, version, tag, build, artifacts, *, update_repository, notes):
     order = version_key(version), build
     if tag != f"{TAG_PREFIX[client]}{version}":
         raise ValueError(f"Tag {tag!r} does not match client={client} version={version}")
     if not 1 <= build <= 65535:
         raise ValueError("Build number must be from 1 through 65535")
-    pointer = (json.dumps({"version": version, "tag": tag, "build": build}) + "\n").encode()
+    parts = update_repository.split("/")
+    if len(parts) != 2 or any(
+        part in (".", "..") or not re.fullmatch(r"[A-Za-z0-9_.-]+", part)
+        for part in parts
+    ):
+        raise ValueError("The update repository must be owner/repository")
+    checksums = read_checksums(artifacts)
     feeds = {}
     for channel in CLIENTS[client]:
-        files = {f"{channel}/latest.json": pointer}
+        manifest = update_manifest(
+            channel, version, tag, build, artifacts, update_repository, notes, checksums
+        )
+        files = {f"{channel}/latest.json": manifest}
         prefix = "appcast-rs" if channel == "rs" else "appcast"
         for arch in ("x86_64", "arm64"):
             name = f"{prefix}-{arch}.xml"
@@ -129,9 +186,15 @@ def main():
     parser.add_argument("--tag", required=True)
     parser.add_argument("--build", type=int, required=True)
     parser.add_argument("--artifacts", type=Path, required=True)
+    parser.add_argument("--repository", required=True)
+    parser.add_argument("--release-notes", type=Path, required=True)
     args = parser.parse_args()
     try:
-        publish(Path.cwd(), args.client, args.version, args.tag, args.build, args.artifacts)
+        publish(
+            Path.cwd(), args.client, args.version, args.tag, args.build, args.artifacts,
+            update_repository=args.repository,
+            notes=args.release_notes.read_text(encoding="utf-8"),
+        )
     except (OSError, RuntimeError, ValueError) as error:
         print(error, file=sys.stderr)
         return 1

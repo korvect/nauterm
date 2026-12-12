@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+project_root="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 platform="$(uname -s)"
 set -- run
 case "$platform" in
+  Darwin)
+    bash "$project_root/scripts/configure_flutter_sparkle.sh" "$(uname -m)"
+    ;;
   MINGW*|MSYS*|CYGWIN*)
     # The Windows debug runner can coexist with the installed client when it
     # uses a separate profile. Keep this profile across rebuilds and cleans.
@@ -13,7 +17,6 @@ case "$platform" in
 esac
 
 if [[ -z "${NAUTERM_MOSH_LIB_DIR:-}" ]]; then
-  project_root="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
   case "$platform" in
     Darwin)
       case "$(uname -m)" in

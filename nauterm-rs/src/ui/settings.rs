@@ -291,6 +291,7 @@ impl Nauterm {
         next.recordings = values.recordings;
         next.ai = values.ai.clone();
         next.sync = values.sync;
+        next.update_mode = values.update_mode;
         let saved = if self.storage_loading {
             Err(anyhow::anyhow!(
                 "Saved resources are still loading. Please retry after unlocking Keychain."
@@ -313,6 +314,7 @@ impl Nauterm {
         let recording_settings_changed = self.data.recordings != next.recordings;
         let host_icons_changed = self.data.host_icons != next.host_icons;
         let sync_changed = self.data.sync != next.sync;
+        let update_mode_changed = self.data.update_mode != next.update_mode;
         let shortcuts_changed = self.data.shortcuts != next.shortcuts;
         let language_changed = self.data.general.language != next.general.language;
         self.data = next;
@@ -327,6 +329,9 @@ impl Nauterm {
                     )
                 });
             }
+        }
+        if update_mode_changed {
+            self.schedule_updates(window, cx);
         }
         if sync_changed {
             let _ = self.automatic_sync.wake.try_send(());

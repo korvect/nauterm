@@ -601,7 +601,14 @@ jobs:
 
       - name: Publish client update feeds
         if: env.RELEASE_PRERELEASE == 'false'
-        run: >-
-          python3 scripts/ci/publish_update_feeds.py --client "$RELEASE_CLIENT"
-          --version "$RELEASE_VERSION" --tag "$GITHUB_REF_NAME"
-          --build "$NAUTERM_BUILD_NUMBER" --artifacts release-artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          notes="$RUNNER_TEMP/nauterm-release-notes.md"
+          gh release view "$GITHUB_REF_NAME" --json body --jq .body > "$notes"
+          python3 -m scripts.ci.publish_update_feeds --client "$RELEASE_CLIENT" \
+            --version "$RELEASE_VERSION" --tag "$GITHUB_REF_NAME" \
+            --build "$NAUTERM_BUILD_NUMBER" --artifacts release-artifacts \
+            --repository "$NAUTERM_UPDATE_REPOSITORY" --release-notes "$notes"

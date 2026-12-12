@@ -12,17 +12,7 @@ pub(super) enum PackageAction {
 }
 impl PackageAction {
     async fn apply(self, ready: Arc<Verified>) -> anyhow::Result<()> {
-        #[cfg(target_os = "linux")]
-        if self == Self::Install {
-            return smol::unblock(move || ready.install()).await;
-        }
-        let path = smol::unblock(move || ready.retain_for_handoff()).await?;
-        crate::external_application::open_editor(&path, None)?
-            .recv()
-            .await
-            .map_err(|_| {
-                anyhow::anyhow!("The system did not confirm opening the update package.")
-            })?
+        transfer::apply_verified_package(ready, self == Self::Install).await
     }
 }
 

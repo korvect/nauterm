@@ -22,7 +22,7 @@ enum DesktopUpdatePlatform { macos, windows, linux }
 enum DesktopUpdateArchitecture { x86_64, arm64 }
 
 enum DesktopUpdateAssetKind {
-  macosArchive,
+  macosDiskImage,
   windowsInstaller,
   deb,
   rpm,
@@ -126,12 +126,14 @@ class DesktopUpdateAsset {
     required this.downloadUri,
     required this.size,
     required this.kind,
+    this.sha256,
   });
 
   final String name;
   final Uri downloadUri;
   final int size;
   final DesktopUpdateAssetKind kind;
+  final String? sha256;
 }
 
 class DesktopUpdateRelease {
@@ -142,16 +144,27 @@ class DesktopUpdateRelease {
     required this.releaseUri,
     required this.asset,
     required this.checksumsUri,
+    this.buildNumber,
   });
 
   final String version;
+  final int? buildNumber;
   final String title;
   final String notes;
   final Uri releaseUri;
   final DesktopUpdateAsset asset;
   final Uri? checksumsUri;
 
-  bool get canDownloadInApp => checksumsUri != null;
+  bool get canDownloadInApp => asset.sha256 != null || checksumsUri != null;
+
+  String get identifier =>
+      buildNumber == null ? version : '$version+$buildNumber';
+
+  String get displayVersion =>
+      buildNumber == null ? version : '$version ($buildNumber)';
+
+  bool isNewerThan(String otherVersion, int? otherBuild) =>
+      _isNewerUpdate(version, buildNumber, otherVersion, otherBuild);
 }
 
 class DesktopUpdateCheck {
@@ -225,10 +238,14 @@ class DesktopUpdateService {
   final DesktopUpdateTarget target;
   static const Duration _requestTimeout = Duration(seconds: 20);
   static const Duration _downloadIdleTimeout = Duration(seconds: 30);
+  static const int _maximumChannelBytes = 512 * 1024;
   static const int _maximumChecksumsBytes = 512 * 1024;
   static const int _maximumPackageBytes = 4 * 1024 * 1024 * 1024;
 
-  Future<DesktopUpdateCheck> check(String currentVersion) async {
+  Future<DesktopUpdateCheck> check(
+    String currentVersion, {
+    int? currentBuild,
+  }) async {
     final operation = NautermLog.begin(
       'update',
       'Check for updates',
@@ -236,14 +253,18 @@ class DesktopUpdateService {
         'platform': target.platform.name,
         'architecture': target.architecture.name,
         'current_version': currentVersion,
+        'current_build': ?currentBuild,
       },
     );
     try {
-      final result = await _check(currentVersion);
+      final result = await _check(currentVersion, currentBuild);
       operation.succeed(
         fields: {
           'update_available': result.updateAvailable,
-          if (result.release != null) 'latest_version': result.release!.version,
+          if (result.release case final release?) ...{
+            'latest_version': release.version,
+            'latest_build': ?release.buildNumber,
+          },
         },
       );
       return result;
@@ -253,7 +274,10 @@ class DesktopUpdateService {
     }
   }
 
-  Future<DesktopUpdateCheck> _check(String currentVersion) async {
+  Future<DesktopUpdateCheck> _check(
+    String currentVersion,
+    int? currentBuild,
+  ) async {
     if (repository.trim().isEmpty) {
       throw const DesktopUpdateException(
         'Application updates are not configured. Build with '
@@ -270,26 +294,46 @@ class DesktopUpdateService {
         .timeout(_requestTimeout);
 
     String? tag;
+    int? buildNumber;
     if (channel.statusCode != 404) {
       if (channel.statusCode != 200) {
         throw DesktopUpdateException(
           'Unable to read the Flutter update channel (HTTP ${channel.statusCode}).',
         );
       }
+      if (channel.bodyBytes.length > _maximumChannelBytes) {
+        throw const DesktopUpdateException(
+          'The Flutter update channel is too large.',
+        );
+      }
       final pointer = _decodeUpdateObject(channel.bodyBytes);
       final channelTag = pointer['tag'];
       final version = pointer['version'];
+      final build = pointer['build'];
       if (channelTag is! String ||
           version is! String ||
-          _flutterReleaseTag.firstMatch(channelTag)?.group(1) != version) {
+          _flutterReleaseTag.firstMatch(channelTag)?.group(1) != version ||
+          (build != null && (build is! int || build < 1 || build > 65535))) {
         throw const DesktopUpdateException(
           'The Flutter update channel is invalid.',
         );
       }
-      if (compareVersions(version, currentVersion) <= 0) {
+      buildNumber = build as int?;
+      if (!_isNewerUpdate(version, buildNumber, currentVersion, currentBuild)) {
         return DesktopUpdateCheck(
           currentVersion: currentVersion,
           release: null,
+        );
+      }
+      if (pointer.containsKey('packages')) {
+        return DesktopUpdateCheck(
+          currentVersion: currentVersion,
+          release: _releaseFromChannel(
+            pointer,
+            channelTag,
+            version,
+            buildNumber,
+          ),
         );
       }
       tag = channelTag;
@@ -318,12 +362,119 @@ class DesktopUpdateService {
       _decodeUpdateObject(response.bodyBytes),
       target,
       expectedTag: tag,
+      buildNumber: buildNumber,
     );
-    if (release == null ||
-        compareVersions(release.version, currentVersion) <= 0) {
+    if (release == null || !release.isNewerThan(currentVersion, currentBuild)) {
       return DesktopUpdateCheck(currentVersion: currentVersion, release: null);
     }
     return DesktopUpdateCheck(currentVersion: currentVersion, release: release);
+  }
+
+  DesktopUpdateRelease? _releaseFromChannel(
+    Map<String, dynamic> channel,
+    String tag,
+    String version,
+    int? buildNumber,
+  ) {
+    final packages = channel['packages'];
+    final notes = channel['release_notes'];
+    final releaseUri = Uri.https(
+      'github.com',
+      '/$repository/releases/tag/$tag',
+    );
+    if (packages is! List ||
+        packages.isEmpty ||
+        packages.length > 256 ||
+        channel['release_url'] != releaseUri.toString() ||
+        notes is! String) {
+      throw const DesktopUpdateException(
+        'The Flutter update manifest is invalid.',
+      );
+    }
+    final assets =
+        <String, ({Uri uri, int size, String sha256, String format})>{};
+    final digestPattern = RegExp(r'^[a-fA-F0-9]{64}$');
+    for (final package in packages) {
+      if (package is! Map<String, dynamic>) {
+        throw const DesktopUpdateException(
+          'The Flutter update package is invalid.',
+        );
+      }
+      if (package['platform'] != target.platform.name ||
+          package['arch'] != target.architecture.name) {
+        continue;
+      }
+      final name = package['name'];
+      final size = package['size'];
+      final sha256 = package['sha256'];
+      final format = package['format'];
+      if (name is! String ||
+          !_validUpdatePackageName(name) ||
+          assets.containsKey(name) ||
+          size is! int ||
+          size < 1 ||
+          size > _maximumPackageBytes ||
+          sha256 is! String ||
+          !digestPattern.hasMatch(sha256) ||
+          format is! String) {
+        throw const DesktopUpdateException(
+          'The Flutter update package is invalid.',
+        );
+      }
+      final uri = Uri.https(
+        'github.com',
+        '/$repository/releases/download/$tag/$name',
+      );
+      if (package['url'] != uri.toString()) {
+        throw const DesktopUpdateException(
+          'The Flutter update package URL is invalid.',
+        );
+      }
+      assets[name] = (
+        uri: uri,
+        size: size,
+        sha256: sha256.toLowerCase(),
+        format: format,
+      );
+    }
+    final match = selectUpdateAsset(
+      [
+        for (final entry in assets.entries)
+          (name: entry.key, uri: entry.value.uri, size: entry.value.size),
+      ],
+      target,
+      version,
+    );
+    if (match == null) return null;
+    final (selected, kind) = match;
+    final asset = assets[selected.name]!;
+    final format = switch (kind) {
+      DesktopUpdateAssetKind.macosDiskImage => 'dmg',
+      DesktopUpdateAssetKind.windowsInstaller => 'exe',
+      DesktopUpdateAssetKind.appImage => 'appimage',
+      DesktopUpdateAssetKind.deb => 'deb',
+      DesktopUpdateAssetKind.rpm => 'rpm',
+    };
+    if (asset.format != format) {
+      throw const DesktopUpdateException(
+        'The Flutter update package format is invalid.',
+      );
+    }
+    return DesktopUpdateRelease(
+      version: version,
+      buildNumber: buildNumber,
+      title: tag,
+      notes: notes,
+      releaseUri: releaseUri,
+      asset: DesktopUpdateAsset(
+        name: selected.name,
+        downloadUri: asset.uri,
+        size: asset.size,
+        kind: kind,
+        sha256: asset.sha256,
+      ),
+      checksumsUri: null,
+    );
   }
 
   Future<VerifiedDesktopUpdate> download(
@@ -362,27 +513,13 @@ class DesktopUpdateService {
     void Function(int received, int total)? onProgress,
   ) async {
     final asset = release.asset;
-    final checksumUri = release.checksumsUri;
     token._check();
-    if (checksumUri == null) {
-      throw const DesktopUpdateException(
-        'This release has no SHA-256 checksum manifest.',
-      );
-    }
-    if (asset.name.isEmpty ||
-        asset.name == '.' ||
-        asset.name == '..' ||
-        asset.name.contains(RegExp(r'[:/\\\x00]'))) {
+    if (!_validUpdatePackageName(asset.name)) {
       throw const DesktopUpdateException('Invalid update package name.');
     }
-    onStage?.call(DesktopUpdateDownloadStage.checkingChecksums);
-    final checksums = await _loadChecksums(checksumUri, token);
-    final expected = checksums[asset.name]?.toLowerCase();
-    if (expected == null) {
-      throw DesktopUpdateException(
-        'The release does not contain a checksum for ${asset.name}.',
-      );
-    }
+    final publishedDigest = asset.sha256;
+    final expected =
+        publishedDigest ?? await _legacyChecksum(release, token, onStage);
 
     final directory = await _stagingRoot.createTemp('nauterm-update-');
     final file = File(
@@ -400,7 +537,17 @@ class DesktopUpdateService {
           );
         }
 
-        final total = response.contentLength ?? asset.size;
+        final contentLength = response.contentLength;
+        final total = publishedDigest != null
+            ? asset.size
+            : contentLength ?? asset.size;
+        if (publishedDigest != null &&
+            contentLength != null &&
+            contentLength != total) {
+          throw const DesktopUpdateException(
+            'The release asset changed. Check for updates again.',
+          );
+        }
         if (total > _maximumPackageBytes) {
           throw const DesktopUpdateException(
             'The update package exceeds the download limit.',
@@ -421,12 +568,22 @@ class DesktopUpdateService {
                 'The update package exceeds the download limit.',
               );
             }
+            if (publishedDigest != null && received > total) {
+              throw const DesktopUpdateException(
+                'The release asset changed. Check for updates again.',
+              );
+            }
             await output.writeFrom(chunk);
             hashSink.add(chunk);
             onProgress?.call(received, total);
           }
           if (received == 0) {
             throw const DesktopUpdateException('The update package is empty.');
+          }
+          if (publishedDigest != null && received != total) {
+            throw const DesktopUpdateException(
+              'The update package download is incomplete.',
+            );
           }
           await output.flush();
         } finally {
@@ -447,6 +604,28 @@ class DesktopUpdateService {
       await download.discard();
       rethrow;
     }
+  }
+
+  Future<String> _legacyChecksum(
+    DesktopUpdateRelease release,
+    DesktopUpdateCancellation token,
+    void Function(DesktopUpdateDownloadStage stage)? onStage,
+  ) async {
+    final uri = release.checksumsUri;
+    if (uri == null) {
+      throw const DesktopUpdateException(
+        'This release has no SHA-256 checksum manifest.',
+      );
+    }
+    onStage?.call(DesktopUpdateDownloadStage.checkingChecksums);
+    final checksums = await _loadChecksums(uri, token);
+    final expected = checksums[release.asset.name]?.toLowerCase();
+    if (expected == null) {
+      throw DesktopUpdateException(
+        'The release does not contain a checksum for ${release.asset.name}.',
+      );
+    }
+    return expected;
   }
 
   Future<T> _withDownloadResponse<T>(
@@ -527,8 +706,10 @@ class DesktopUpdateService {
     DesktopUpdateAssetKind kind,
   ) async {
     switch (kind) {
-      case DesktopUpdateAssetKind.macosArchive:
-        throw UnsupportedError('macOS updates are installed through Sparkle.');
+      case DesktopUpdateAssetKind.macosDiskImage:
+        final result = await _processRunner('/usr/bin/open', [file.path]);
+        _requireSuccessfulInstallation(result);
+        return DesktopUpdateInstallDisposition.installerLaunched;
       case DesktopUpdateAssetKind.windowsInstaller:
         await Process.start(
           file.path,
@@ -694,6 +875,12 @@ rmdir "\$helper_dir"
   void close() => _client.close();
 }
 
+bool _validUpdatePackageName(String name) =>
+    name.isNotEmpty &&
+    name != '.' &&
+    name != '..' &&
+    !name.contains(RegExp(r'[:/\\\x00]'));
+
 bool _isUpdateWebUri(Uri uri) =>
     uri.scheme == 'https' && uri.host.isNotEmpty && uri.userInfo.isEmpty;
 
@@ -711,6 +898,7 @@ DesktopUpdateRelease? parseGitHubRelease(
   Map<String, dynamic> json,
   DesktopUpdateTarget target, {
   String? expectedTag,
+  int? buildNumber,
 }) {
   final tag = json['tag_name'];
   if (tag is! String || tag.isEmpty) {
@@ -767,6 +955,7 @@ DesktopUpdateRelease? parseGitHubRelease(
   }
   return DesktopUpdateRelease(
     version: version,
+    buildNumber: buildNumber,
     title: (json['name'] as String?)?.trim().isNotEmpty == true
         ? (json['name'] as String).trim()
         : tag,
@@ -801,8 +990,8 @@ selectUpdateAsset(
   final candidates = switch (target.platform) {
     DesktopUpdatePlatform.macos => [
       (
-        'Nauterm-$escapedVersion-macos-$macArch\\.app\\.zip',
-        DesktopUpdateAssetKind.macosArchive,
+        'Nauterm-$escapedVersion-macos-$macArch\\.dmg',
+        DesktopUpdateAssetKind.macosDiskImage,
       ),
     ],
     DesktopUpdatePlatform.windows => [
@@ -852,6 +1041,17 @@ Map<String, String> parseSha256Sums(String contents) {
     if (match != null) result[match.group(2)!] = match.group(1)!;
   }
   return result;
+}
+
+bool _isNewerUpdate(
+  String version,
+  int? build,
+  String currentVersion,
+  int? currentBuild,
+) {
+  final order = compareVersions(version, currentVersion);
+  if (order != 0) return order > 0;
+  return build != null && currentBuild != null && build > currentBuild;
 }
 
 int compareVersions(String left, String right) {

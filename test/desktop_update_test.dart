@@ -52,7 +52,7 @@ void main() {
       expect(match?.$2, DesktopUpdateAssetKind.windowsInstaller);
     });
 
-    test('selects the signed macOS app archive for Sparkle discovery', () {
+    test('selects the macOS disk image for application downloads', () {
       final match = selectUpdateAsset(
         [
           _asset('Nauterm-1.0.0-macos-arm64.dmg'),
@@ -64,8 +64,8 @@ void main() {
         ),
         '1.0.0',
       );
-      expect(match?.$1.name, 'Nauterm-1.0.0-macos-arm64.app.zip');
-      expect(match?.$2, DesktopUpdateAssetKind.macosArchive);
+      expect(match?.$1.name, 'Nauterm-1.0.0-macos-arm64.dmg');
+      expect(match?.$2, DesktopUpdateAssetKind.macosDiskImage);
     });
 
     test('honors Debian and RPM Linux package preferences', () {
@@ -132,6 +132,120 @@ void main() {
         expect(requests, [_flutterChannel, _tagUrl(tag)]);
       });
     }
+
+    test(
+      'compares version first and build second when both builds are known',
+      () async {
+        const tag = 'v0.4.2';
+        for (final (version, installedBuild, releaseBuild, available) in [
+          ('0.4.2', 1, 98, true),
+          ('0.4.2', 98, 98, false),
+          ('0.4.2', 99, 98, false),
+          ('0.4.3', 1, 98, false),
+          ('0.4.1', 98, 1, true),
+          ('0.4.2', 1, null, false),
+          ('0.4.2', null, 98, false),
+          ('0.4.1', 98, null, true),
+        ]) {
+          final requests = <Uri>[];
+          final service = _updateService((request) async {
+            requests.add(request.url);
+            if (request.url == _flutterChannel) {
+              return _jsonResponse({
+                'tag': tag,
+                'version': '0.4.2',
+                'build': ?releaseBuild,
+              });
+            }
+            return _releaseResponse(tag, [_flutterWindowsPackage]);
+          });
+
+          final update = await service.check(
+            version,
+            currentBuild: installedBuild,
+          );
+          expect(update.updateAvailable, available);
+          expect(update.release?.buildNumber, available ? releaseBuild : null);
+          expect(requests, [_flutterChannel, if (available) _tagUrl(tag)]);
+        }
+      },
+    );
+
+    test('rejects invalid update channel build numbers', () async {
+      for (final build in [0, -1, 65536, 1.5, '98']) {
+        final service = _updateService((request) async {
+          expect(request.url, _flutterChannel);
+          return _jsonResponse({
+            'tag': 'v0.4.2',
+            'version': '0.4.2',
+            'build': build,
+          });
+        });
+        await expectLater(
+          service.check('0.4.2', currentBuild: 1),
+          throwsA(isA<DesktopUpdateException>()),
+        );
+      }
+    });
+
+    test('static manifests select and verify a package without the API or checksum file', () async {
+      final requests = <Uri>[];
+      final url = Uri.https(
+        'github.com',
+        '/korvect/nauterm/releases/download/v0.4.2/$_flutterWindowsPackage',
+      );
+      final manifest = _staticManifest(url);
+      var corrupt = false;
+      final service = _updateService((request) async {
+        requests.add(request.url);
+        if (request.url == _flutterChannel) return _jsonResponse(manifest);
+        expect(request.url, url);
+        return http.Response.bytes(
+          corrupt ? List<int>.filled(_package.length, 42) : _package,
+          200,
+        );
+      });
+
+      final result = await service.check('0.4.2', currentBuild: 1);
+      final release = result.release!;
+      expect(release.notes, 'Release notes from the manifest');
+      expect(release.buildNumber, 98);
+      expect(release.canDownloadInApp, isTrue);
+      expect(release.checksumsUri, isNull);
+      final download = await service.download(release);
+      addTearDown(download.discard);
+      expect(await download.file.readAsBytes(), _package);
+      expect(requests, [_flutterChannel, url]);
+
+      corrupt = true;
+      await expectLater(
+        service.download(release),
+        throwsA(
+          isA<DesktopUpdateException>().having(
+            (error) => error.message,
+            'message',
+            contains('SHA-256 verification'),
+          ),
+        ),
+      );
+      expect(requests, [_flutterChannel, url, url]);
+    });
+
+    test(
+      'rejects static package URLs outside the configured release',
+      () async {
+        final service = _updateService((request) async {
+          expect(request.url, _flutterChannel);
+          return _jsonResponse(
+            _staticManifest(Uri.https('example.com', '/installer')),
+          );
+        });
+        await expectLater(
+          service.check('0.4.1'),
+          throwsA(isA<DesktopUpdateException>()),
+        );
+      },
+    );
 
     test('falls back to legacy releases when the channel is missing', () async {
       final service = _updateService((request) async {
@@ -442,6 +556,34 @@ http.Response _releaseResponse(String tag, List<String> names) => _jsonResponse(
     (name: name, uri: Uri.parse('https://example.com/$name'), size: 100);
 
 final _package = utf8.encode('synthetic package bytes');
+
+Map<String, Object> _staticManifest(Uri url) => {
+  'tag': 'v0.4.2',
+  'version': '0.4.2',
+  'build': 98,
+  'release_url': 'https://github.com/korvect/nauterm/releases/tag/v0.4.2',
+  'release_notes': 'Release notes from the manifest',
+  'packages': [
+    {
+      'platform': 'windows',
+      'arch': 'x86_64',
+      'format': 'exe',
+      'name': _flutterWindowsPackage,
+      'url': url.toString(),
+      'size': _package.length,
+      'sha256': sha256.convert(_package).toString(),
+    },
+    {
+      'platform': 'windows',
+      'arch': 'arm64',
+      'format': 'exe',
+      'name': 'Nauterm-0.4.2-windows-arm64-setup.exe',
+      'url': 'https://github.com/korvect/nauterm/releases/download/v0.4.2/Nauterm-0.4.2-windows-arm64-setup.exe',
+      'size': _package.length,
+      'sha256': sha256.convert(_package).toString(),
+    },
+  ],
+};
 
 DesktopUpdateRelease _release() => DesktopUpdateRelease(
   version: '2.0.0',

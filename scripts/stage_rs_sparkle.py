@@ -67,8 +67,12 @@ def sdk(project: Path) -> Path:
 
 
 def feed(repository: str, arch: str, public_key: str) -> dict:
+    behavior = {
+        "SUAllowsAutomaticUpdates": False,
+        "SUEnableAutomaticChecks": False,
+    }
     if not public_key:
-        return {"SUEnableAutomaticChecks": False}
+        return behavior
     parts = repository.split("/")
     if (len(parts) != 2 or any(not part or part in (".", "..")
             or any(not (c.isascii() and (c.isalnum() or c in "_.-")) for c in part)
@@ -84,7 +88,7 @@ def feed(repository: str, arch: str, public_key: str) -> dict:
             f"/rs/appcast-rs-{arch}.xml"
         ),
         "SUPublicEDKey": public_key,
-        "SUEnableAutomaticChecks": False,
+        **behavior,
     }
 
 

@@ -2,10 +2,10 @@
 use anyhow::{Context, Result, ensure};
 use semver::Version;
 use serde::Deserialize;
-use std::{io::Read, path::Path, process::Command, time::Duration};
+use std::{cmp::Ordering, io::Read, path::Path, process::Command, time::Duration};
 use url::Url;
 
-const MAX_CHANNEL_BYTES: usize = 4 * 1024;
+const MAX_CHANNEL_BYTES: usize = 512 * 1024;
 const MAX_RELEASE_BYTES: usize = 2 * 1024 * 1024;
 
 #[derive(Clone)]
@@ -192,12 +192,59 @@ pub struct Release {
     pub(super) repository: Repository,
     pub(super) tag: String,
     pub version: String,
+    pub build: Option<u16>,
     pub url: String,
     pub notes: String,
     pub asset: Option<Asset>,
     pub checksums: Option<Asset>,
+    pub(super) manifest_digest: Option<[u8; 32]>,
     pub newer: bool,
 }
+
+impl Release {
+    pub fn can_download_in_app(&self) -> bool {
+        self.manifest_digest.is_some() || self.checksums.is_some()
+    }
+
+    pub fn identifier(&self) -> String {
+        match self.build {
+            Some(build) => format!("{}+{build}", self.version),
+            None => self.version.clone(),
+        }
+    }
+
+    pub fn display_version(&self) -> String {
+        match self.build {
+            Some(build) => format!("{} ({build})", self.version),
+            None => self.version.clone(),
+        }
+    }
+
+    pub fn is_newer_than(&self, previous: &Self) -> bool {
+        let (Ok(version), Ok(previous_version)) = (
+            Version::parse(&self.version),
+            Version::parse(&previous.version),
+        ) else {
+            return false;
+        };
+        compare_update_versions(&version, self.build, &previous_version, previous.build).is_gt()
+    }
+}
+
+fn compare_update_versions(
+    left_version: &Version,
+    left_build: Option<u16>,
+    right_version: &Version,
+    right_build: Option<u16>,
+) -> Ordering {
+    left_version
+        .cmp_precedence(right_version)
+        .then_with(|| match (left_build, right_build) {
+            (Some(left), Some(right)) => left.cmp(&right),
+            _ => Ordering::Equal,
+        })
+}
+
 #[derive(Deserialize)]
 struct Payload {
     tag_name: String,
@@ -221,6 +268,28 @@ struct RemoteAsset {
 struct ChannelRelease {
     tag: String,
     version: String,
+    build: Option<u16>,
+    release_url: Option<String>,
+    release_notes: Option<String>,
+    #[serde(default, deserialize_with = "manifest_packages")]
+    packages: Option<Vec<ManifestPackage>>,
+}
+
+#[derive(Deserialize)]
+struct ManifestPackage {
+    platform: String,
+    arch: String,
+    format: String,
+    name: String,
+    url: String,
+    size: u64,
+    sha256: String,
+}
+
+fn manifest_packages<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<Vec<ManifestPackage>>, D::Error> {
+    Vec::deserialize(deserializer).map(Some)
 }
 impl ChannelRelease {
     fn decode(bytes: &[u8]) -> Result<Self> {
@@ -234,11 +303,102 @@ impl ChannelRelease {
             stable_rs_version(&channel.tag)?.to_string() == channel.version,
             "The RS update channel tag does not match its version."
         );
+        ensure!(
+            channel.build != Some(0),
+            "The RS update channel build is invalid."
+        );
         Ok(channel)
     }
-    fn verify(&self, release: &Release) -> Result<()> {
+    fn static_release(
+        &self,
+        repository: &Repository,
+        current: &str,
+        current_build: Option<u16>,
+        target: Target,
+        install_format: Option<LinuxInstallFormat>,
+        packages: &[ManifestPackage],
+    ) -> Result<Release> {
         ensure!(
-            self.tag == release.tag && self.version == release.version,
+            !packages.is_empty() && packages.len() <= 256,
+            "The RS update package list is invalid."
+        );
+        let url = exact_url(
+            self.release_url
+                .as_deref()
+                .context("Missing update release URL.")?,
+            &format!("{}/tag/{}", repository.releases_url(), self.tag),
+        )?;
+        let notes = self
+            .release_notes
+            .as_deref()
+            .context("Missing release notes.")?;
+        let arch = if target.arch == "aarch64" {
+            "arm64"
+        } else {
+            target.arch
+        };
+        let mut assets = Vec::new();
+        for package in packages {
+            if package.platform != target.os || package.arch != arch {
+                continue;
+            }
+            let Some(rank) =
+                update_asset_rank(target, &self.version, &package.name, install_format)
+            else {
+                continue;
+            };
+            let suffix = match package.format.as_str() {
+                "dmg" => ".dmg",
+                "app_zip" => ".app.zip",
+                "exe" => "-setup.exe",
+                "zip" => ".zip",
+                "appimage" if package.name.ends_with(".AppImage") => ".AppImage",
+                "appimage" => ".AppImage.tar.gz",
+                "deb" => ".deb",
+                "rpm" => ".rpm",
+                _ => anyhow::bail!("The RS update package format is invalid."),
+            };
+            ensure!(
+                package.name.ends_with(suffix)
+                    && !(package.format == "zip" && package.name.ends_with(".app.zip"))
+                    && (1..=super::download::MAX_PACKAGE).contains(&package.size),
+                "The RS update package is invalid."
+            );
+            let url = exact_url(
+                &package.url,
+                &repository.download_url(&self.tag, &package.name),
+            )?;
+            assets.push((
+                rank,
+                Asset {
+                    name: package.name.clone(),
+                    url,
+                    size: package.size,
+                    digest: Some(super::download::digest(&package.sha256)?),
+                },
+            ));
+        }
+        let mut asset = select_package(assets)?;
+        let manifest_digest = asset.as_mut().and_then(|asset| asset.digest.take());
+        let version = stable_rs_version(&self.tag)?;
+        let current = Version::parse(current)?;
+        Ok(Release {
+            repository: repository.clone(),
+            tag: self.tag.clone(),
+            version: self.version.clone(),
+            build: self.build,
+            url,
+            notes: notes.chars().take(65536).collect(),
+            asset,
+            checksums: None,
+            manifest_digest,
+            newer: compare_update_versions(&version, self.build, &current, current_build).is_gt(),
+        })
+    }
+
+    fn verify(&self, tag: &str, version: &str) -> Result<()> {
+        ensure!(
+            self.tag == tag && self.version == version,
             "The release does not match the RS update channel."
         );
         Ok(())
@@ -271,15 +431,17 @@ pub fn decode(
     target: Target,
     bytes: &[u8],
 ) -> Result<Release> {
-    decode_with_install_format(repository, current, target, bytes, None)
+    decode_with_install_format(repository, current, None, target, bytes, None, None)
 }
 
 fn decode_with_install_format(
     repository: &Repository,
     current: &str,
+    current_build: Option<u16>,
     target: Target,
     bytes: &[u8],
     install_format: Option<LinuxInstallFormat>,
+    channel: Option<&ChannelRelease>,
 ) -> Result<Release> {
     ensure!(
         bytes.len() <= MAX_RELEASE_BYTES,
@@ -302,13 +464,16 @@ fn decode_with_install_format(
         "Release information contains too many packages."
     );
     let version_label = version.to_string();
+    let build = if let Some(channel) = channel {
+        channel.verify(&payload.tag_name, &version_label)?;
+        channel.build
+    } else {
+        None
+    };
     let mut assets = Vec::new();
     let mut checksums = None;
     for asset in payload.assets {
-        let rank = match install_format {
-            Some(format) => target.asset_rank_for_install(&version_label, &asset.name, format),
-            None => target.asset_rank(&version_label, &asset.name),
-        };
+        let rank = update_asset_rank(target, &version_label, &asset.name, install_format);
         let manifest = asset.name == "SHA256SUMS.txt";
         if rank.is_none() && !manifest {
             continue;
@@ -350,15 +515,11 @@ fn decode_with_install_format(
             assets.push((rank, asset));
         }
     }
-    assets.sort_by_key(|(rank, _)| *rank);
-    ensure!(
-        assets.windows(2).all(|pair| pair[0].0 != pair[1].0),
-        "Release information contains duplicate packages."
-    );
     Ok(Release {
         repository: repository.clone(),
         tag: payload.tag_name,
         version: version_label,
+        build,
         url,
         notes: payload
             .body
@@ -366,12 +527,39 @@ fn decode_with_install_format(
             .chars()
             .take(65536)
             .collect(),
-        asset: assets.into_iter().next().map(|(_, asset)| asset),
+        asset: select_package(assets)?,
         checksums,
-        newer: version.cmp_precedence(&current).is_gt(),
+        manifest_digest: None,
+        newer: compare_update_versions(&version, build, &current, current_build).is_gt(),
     })
 }
-pub fn check(repository: Repository, current: &str, target: Target) -> Result<Release> {
+fn update_asset_rank(
+    target: Target,
+    version: &str,
+    name: &str,
+    install_format: Option<LinuxInstallFormat>,
+) -> Option<u8> {
+    match install_format {
+        Some(format) => target.asset_rank_for_install(version, name, format),
+        None => target.asset_rank(version, name),
+    }
+}
+
+fn select_package(mut assets: Vec<(u8, Asset)>) -> Result<Option<Asset>> {
+    assets.sort_by_key(|(rank, _)| *rank);
+    ensure!(
+        assets.windows(2).all(|pair| pair[0].0 != pair[1].0),
+        "Release information contains duplicate packages."
+    );
+    Ok(assets.into_iter().next().map(|(_, asset)| asset))
+}
+
+pub fn check(
+    repository: Repository,
+    current: &str,
+    current_build: Option<u16>,
+    target: Target,
+) -> Result<Release> {
     let client = reqwest::blocking::Client::builder()
         .timeout(Duration::from_secs(20))
         .connect_timeout(Duration::from_secs(8))
@@ -387,17 +575,33 @@ pub fn check(repository: Repository, current: &str, target: Target) -> Result<Re
         let bytes = response_body(response, MAX_CHANNEL_BYTES)?;
         Some(ChannelRelease::decode(&bytes)?)
     };
+    let install_format = (target.os == "linux").then(LinuxInstallFormat::current);
+    if let Some(channel) = &channel
+        && let Some(packages) = &channel.packages
+    {
+        return channel.static_release(
+            &repository,
+            current,
+            current_build,
+            target,
+            install_format,
+            packages,
+        );
+    }
     let request = client
         .get(repository.release_api_url(channel.as_ref()))
         .header("Accept", "application/vnd.github+json")
         .header("X-GitHub-Api-Version", "2022-11-28");
     let bytes = response_body(send(request)?, MAX_RELEASE_BYTES)?;
-    let install_format = (target.os == "linux").then(LinuxInstallFormat::current);
-    let release = decode_with_install_format(&repository, current, target, &bytes, install_format)?;
-    if let Some(channel) = channel {
-        channel.verify(&release)?;
-    }
-    Ok(release)
+    decode_with_install_format(
+        &repository,
+        current,
+        current_build,
+        target,
+        &bytes,
+        install_format,
+        channel.as_ref(),
+    )
 }
 fn send(request: reqwest::blocking::RequestBuilder) -> Result<reqwest::blocking::Response> {
     request.send().map_err(|error| {
@@ -452,6 +656,134 @@ mod tests {
         assert!(ChannelRelease::decode(&[b' '; MAX_CHANNEL_BYTES + 1]).is_err());
         Ok(())
     }
+    #[test]
+    fn compares_the_build_only_when_versions_match() -> Result<()> {
+        let repository = Repository::parse("example/nauterm")?;
+        let target = Target {
+            os: "macos",
+            arch: "aarch64",
+        };
+        let name = "Nauterm-RS-0.4.0-macos-arm64.dmg";
+        let bytes = serde_json::to_vec(&payload(name))?;
+        for (installed, installed_build, build, newer) in [
+            ("0.4.0", Some(1), Some(98), true),
+            ("0.4.0", Some(98), Some(98), false),
+            ("0.4.0", Some(99), Some(98), false),
+            ("0.4.1", Some(1), Some(98), false),
+            ("0.3.9", Some(98), Some(1), true),
+            ("0.4.0", None, Some(98), false),
+            ("0.4.0", Some(1), None, false),
+            ("0.3.9", Some(98), None, true),
+        ] {
+            let channel = ChannelRelease {
+                tag: "v0.4.0".into(),
+                version: "0.4.0".into(),
+                build,
+                release_url: None,
+                release_notes: None,
+                packages: None,
+            };
+            let release = decode_with_install_format(
+                &repository,
+                installed,
+                installed_build,
+                target,
+                &bytes,
+                None,
+                Some(&channel),
+            )?;
+            assert_eq!(
+                release.newer, newer,
+                "installed {installed}+{installed_build:?}, channel {build:?}"
+            );
+            assert_eq!(release.build, build);
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn rejects_invalid_channel_builds() -> Result<()> {
+        for invalid in [json!(0), json!(-1), json!(65536), json!(1.5), json!("98")] {
+            let bytes = serde_json::to_vec(&json!({
+                "tag": "v0.4.0",
+                "version": "0.4.0",
+                "build": invalid,
+            }))?;
+            assert!(ChannelRelease::decode(&bytes).is_err(), "{invalid}");
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn static_manifest_selects_the_installed_format_and_pins_its_digest() -> Result<()> {
+        let repository = Repository::parse("example/nauterm")?;
+        let tag = "rs-v0.4.2";
+        let digest = "a".repeat(64);
+        let deb = "nauterm-rs_0.4.2-98_linux-arm64.deb";
+        let bytes = serde_json::to_vec(&json!({
+            "tag": tag,
+            "version": "0.4.2",
+            "build": 98,
+            "release_url": "https://github.com/example/nauterm/releases/tag/rs-v0.4.2",
+            "release_notes": "Release notes from the manifest",
+            "packages": [
+                {
+                    "platform": "linux",
+                    "arch": "arm64",
+                    "format": "appimage",
+                    "name": "Nauterm-RS-0.4.2-linux-arm64.AppImage.tar.gz",
+                    "url": repository.download_url(tag, "Nauterm-RS-0.4.2-linux-arm64.AppImage.tar.gz"),
+                    "size": 9,
+                    "sha256": digest,
+                },
+                {
+                    "platform": "linux",
+                    "arch": "arm64",
+                    "format": "deb",
+                    "name": deb,
+                    "url": repository.download_url(tag, deb),
+                    "size": 11,
+                    "sha256": digest,
+                },
+            ],
+        }))?;
+
+        let mut channel = ChannelRelease::decode(&bytes)?;
+        let target = Target {
+            os: "linux",
+            arch: "aarch64",
+        };
+        let release = channel.static_release(
+            &repository,
+            "0.4.2",
+            Some(1),
+            target,
+            Some(LinuxInstallFormat::Deb),
+            channel.packages.as_deref().unwrap(),
+        )?;
+        assert!(release.newer);
+        assert!(release.can_download_in_app());
+        assert_eq!(release.notes, "Release notes from the manifest");
+        assert_eq!(release.asset.as_ref().unwrap().name, deb);
+        assert_eq!(release.manifest_digest, Some([0xaa; 32]));
+        assert!(release.checksums.is_none());
+
+        channel.packages.as_mut().unwrap()[1].url = "https://other.invalid/package".into();
+        assert!(
+            channel
+                .static_release(
+                    &repository,
+                    "0.4.2",
+                    Some(1),
+                    target,
+                    Some(LinuxInstallFormat::Deb),
+                    channel.packages.as_deref().unwrap(),
+                )
+                .is_err()
+        );
+        Ok(())
+    }
+
     #[test]
     fn checks_never_offer_flutter_or_another_architecture_as_rs_updates() -> Result<()> {
         let repository = Repository::parse("example/nauterm")?;

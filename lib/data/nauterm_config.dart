@@ -11,6 +11,8 @@ import '../terminal/terminal_theme.dart';
 const int nautermConfigSchemaVersion = 1;
 const int nautermDefaultSyncIntervalMilliseconds = 3 * 24 * 60 * 60 * 1000;
 
+enum DesktopUpdateMode { check, download, manual }
+
 @immutable
 class NautermConfig {
   const NautermConfig({
@@ -26,6 +28,7 @@ class NautermConfig {
     this.ai = const NautermAiConfig(),
     this.recording = const NautermRecordingConfig(),
     this.sync = const NautermSyncConfig(),
+    this.updateMode = DesktopUpdateMode.check,
   });
 
   final int schemaVersion;
@@ -40,6 +43,7 @@ class NautermConfig {
   final NautermAiConfig ai;
   final NautermRecordingConfig recording;
   final NautermSyncConfig sync;
+  final DesktopUpdateMode updateMode;
 
   factory NautermConfig.fromJson(Object? value) {
     final json = _map(value);
@@ -62,12 +66,18 @@ class NautermConfig {
       ai: NautermAiConfig.fromJson(json['ai']),
       recording: NautermRecordingConfig.fromJson(json['recording']),
       sync: NautermSyncConfig.fromJson(json['sync']),
+      updateMode:
+          DesktopUpdateMode.values
+              .where((mode) => mode.name == _map(json['updates'])['mode'])
+              .firstOrNull ??
+          DesktopUpdateMode.check,
     );
   }
 
   NautermConfig copyWith({
     NautermTerminalConfig? terminal,
     NautermSyncConfig? sync,
+    DesktopUpdateMode? updateMode,
   }) {
     return NautermConfig(
       schemaVersion: schemaVersion,
@@ -82,6 +92,7 @@ class NautermConfig {
       ai: ai,
       recording: recording,
       sync: sync ?? this.sync,
+      updateMode: updateMode ?? this.updateMode,
     );
   }
 
@@ -99,6 +110,7 @@ class NautermConfig {
       'ai': ai.toJson(),
       'recording': recording.toJson(),
       'sync': sync.toJson(),
+      'updates': {'mode': updateMode.name},
     };
   }
 }

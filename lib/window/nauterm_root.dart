@@ -9,6 +9,8 @@ import 'package:nativeapi_flutter/windowing.dart';
 
 import '../settings/settings_panel.dart';
 import '../data/nauterm_paths.dart';
+import '../data/nauterm_config_store.dart';
+import '../app/nauterm_log.dart';
 import '../data/sync_service.dart';
 import '../workspace/nauterm_workspace.dart';
 import '../update/desktop_update.dart';
@@ -67,6 +69,7 @@ class _NautermRootState extends State<NautermRoot>
     )..start();
     nautermDatabaseBulkChangeRevision.addListener(_reloadBulkDatabaseChanges);
     nautermSyncPreferencesRevision.addListener(_reloadSyncPreferences);
+    nautermUpdatePreferencesRevision.addListener(_reloadUpdatePreferences);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_preloadSecureDataAfterDatabaseReady());
       unawaited(_checkForUpdatesAfterWorkspaceReady());
@@ -75,8 +78,25 @@ class _NautermRootState extends State<NautermRoot>
 
   Future<void> _checkForUpdatesAfterWorkspaceReady() async {
     await _workspaceController.initialDataReady;
-    if (mounted) {
-      await _updateCoordinator.checkAtStartup();
+    if (mounted) await _loadUpdatePreferences();
+  }
+
+  void _reloadUpdatePreferences() => unawaited(_loadUpdatePreferences());
+
+  Future<void> _loadUpdatePreferences() async {
+    try {
+      final config = await NautermConfigStore(NautermPaths.resolve())
+          .loadConfig(initialize: false);
+      if (mounted) {
+        await _updateCoordinator.checkAtStartup(mode: config.updateMode);
+      }
+    } on Object catch (error, stackTrace) {
+      NautermLog.warning(
+        'update',
+        'Unable to load update preferences.',
+        error: error,
+        stackTrace: stackTrace,
+      );
     }
   }
 
@@ -96,6 +116,7 @@ class _NautermRootState extends State<NautermRoot>
       _reloadBulkDatabaseChanges,
     );
     nautermSyncPreferencesRevision.removeListener(_reloadSyncPreferences);
+    nautermUpdatePreferencesRevision.removeListener(_reloadUpdatePreferences);
     unregisterNautermRoot(this);
     unawaited(_syncService.close());
     _updateCoordinator.close();

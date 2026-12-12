@@ -43,6 +43,8 @@ extension _NautermWorkspaceRendering on _NautermWorkspaceState {
         onTerminalTabClosed: _closeTerminalTab,
         onWorkspaceSelected: _showSelectedWorkspaceSessions,
         onQuickConnect: _openQuickConnectDialog,
+        updateNotice: _updateNotice,
+        onUpdateDetails: _showUpdateDetails,
         aiAssistantAvailable: aiAssistantAvailable,
         aiAssistantOpen:
             assistantOpen &&

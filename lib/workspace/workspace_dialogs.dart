@@ -109,20 +109,17 @@ class _WorkspaceDialogFrame extends StatelessWidget {
                     decoration: BoxDecoration(
                       border: Border(top: BorderSide(color: border)),
                     ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.end,
+                    child: Wrap(
+                      alignment: WrapAlignment.end,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 8,
+                      runSpacing: 8,
                       children: [
-                        for (
-                          var index = 0;
-                          index < actions.length;
-                          index++
-                        ) ...[
-                          if (index > 0) SizedBox(width: 8),
+                        for (var index = 0; index < actions.length; index++)
                           KeyedSubtree(
                             key: ValueKey('workspace-dialog-action:$index'),
                             child: actions[index],
                           ),
-                        ],
                       ],
                     ),
                   ),

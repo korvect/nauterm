@@ -503,6 +503,7 @@ pub struct AppState {
     pub recordings: crate::recordings::Preferences,
     pub ai: crate::ai::Preferences,
     pub sync: crate::sync::Preferences,
+    pub update_mode: crate::about::UpdateMode,
 }
 
 impl Default for AppState {
@@ -536,6 +537,7 @@ impl Default for AppState {
             recordings: Default::default(),
             ai: Default::default(),
             sync: Default::default(),
+            update_mode: Default::default(),
         }
     }
 }

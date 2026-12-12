@@ -14,22 +14,25 @@ PLATFORMS = ("macos", "linux", "windows")
 ARCHITECTURES = ("x86_64", "arm64")
 
 
-def package_names(client, platform, arch, version, build, include_appcast):
-    product, binary, appcast = CLIENTS[client]
+def package_specs(client, platform, arch, version, build):
+    product, binary, _ = CLIENTS[client]
     prefix = f"{product}-{version}-{platform}-{arch}"
     if platform == "macos":
-        names = [f"{prefix}.app.zip", f"{prefix}.dmg"]
-        if include_appcast:
-            names.append(f"{appcast}-{arch}.xml")
-        return names
+        return {"app_zip": f"{prefix}.app.zip", "dmg": f"{prefix}.dmg"}
     if platform == "windows":
-        return [f"{prefix}.zip", f"{prefix}-setup.exe"]
-    return [
-        f"{prefix}.AppImage.tar.gz",
-        f"{binary}_{version}-{build}_linux-{arch}.deb",
-        f"{binary}-{version}-{build}.linux-{arch}.rpm",
-    ]
+        return {"zip": f"{prefix}.zip", "exe": f"{prefix}-setup.exe"}
+    return {
+        "appimage": f"{prefix}.AppImage.tar.gz",
+        "deb": f"{binary}_{version}-{build}_linux-{arch}.deb",
+        "rpm": f"{binary}-{version}-{build}.linux-{arch}.rpm",
+    }
 
+
+def package_names(client, platform, arch, version, build, include_appcast):
+    names = list(package_specs(client, platform, arch, version, build).values())
+    if platform == "macos" and include_appcast:
+        names.append(f"{CLIENTS[client][2]}-{arch}.xml")
+    return names
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)

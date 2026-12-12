@@ -1502,6 +1502,7 @@ extension _NautermWorkspaceSessionActions on _NautermWorkspaceState {
   }
 
   void _showUpdateNotice(StartupUpdateNotice? notice) {
+    _updateDialogNotice?.value = notice;
     _setWorkspaceState(() {
       _updateNotice = notice;
     });

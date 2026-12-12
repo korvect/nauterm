@@ -14,15 +14,21 @@ use std::{
 };
 use tempfile::TempDir;
 use url::Url;
-const MAX_PACKAGE: u64 = 4 * 1024 * 1024 * 1024;
+pub(super) const MAX_PACKAGE: u64 = 4 * 1024 * 1024 * 1024;
 const MAX_CHECKSUMS: u64 = 512 * 1024;
 
 #[derive(Clone)]
 pub struct Plan {
     pub(super) package: Asset,
-    checksums: Asset,
+    verification: Verification,
     pub version: String,
 }
+#[derive(Clone)]
+enum Verification {
+    Digest([u8; 32]),
+    ChecksumFile(Asset),
+}
+
 impl Plan {
     pub fn new(release: &Release) -> Result<Self> {
         ensure!(
@@ -33,10 +39,6 @@ impl Plan {
             .asset
             .clone()
             .context("This release has no compatible Nauterm RS package.")?;
-        let checksums = release
-            .checksums
-            .clone()
-            .context("This release has no checksum file for an in-app download.")?;
         ensure!(
             super::releases::Target::current()
                 .asset_rank(&release.version, &package.name)
@@ -46,20 +48,12 @@ impl Plan {
             "The reviewed Nauterm RS package does not match this version or platform."
         );
         ensure!(
-            package.url == release.repository.download_url(&release.tag, &package.name)
-                && checksums.name == "SHA256SUMS.txt"
-                && checksums.url
-                    == release
-                        .repository
-                        .download_url(&release.tag, &checksums.name),
+            package.url == release.repository.download_url(&release.tag, &package.name),
             "The reviewed release package or checksum destination changed."
         );
         ensure!(
-            package.size > 0
-                && package.size <= MAX_PACKAGE
-                && checksums.size > 0
-                && checksums.size <= MAX_CHECKSUMS,
-            "The release package or checksum file exceeds the download limit."
+            (1..=MAX_PACKAGE).contains(&package.size),
+            "The release package exceeds the download limit."
         );
         ensure!(
             !package.name.contains(['/', '\\', '\0'])
@@ -67,10 +61,31 @@ impl Plan {
                 && package.name != "..",
             "Invalid update package name."
         );
+        let verification = if let Some(digest) = release.manifest_digest {
+            Verification::Digest(digest)
+        } else {
+            let checksums = release
+                .checksums
+                .clone()
+                .context("This release has no checksum file for an in-app download.")?;
+            ensure!(
+                checksums.name == "SHA256SUMS.txt"
+                    && checksums.url
+                        == release
+                            .repository
+                            .download_url(&release.tag, &checksums.name),
+                "The reviewed checksum destination changed."
+            );
+            ensure!(
+                (1..=MAX_CHECKSUMS).contains(&checksums.size),
+                "The checksum file exceeds the download limit."
+            );
+            Verification::ChecksumFile(checksums)
+        };
         Ok(Self {
             package,
-            checksums,
-            version: release.version.clone(),
+            verification,
+            version: release.display_version(),
         })
     }
 }
@@ -189,6 +204,18 @@ fn client() -> Result<reqwest::Client> {
         }))
         .build()?)
 }
+pub(crate) async fn apply_verified_package(ready: Arc<Verified>, _install: bool) -> Result<()> {
+    #[cfg(target_os = "linux")]
+    if _install {
+        return smol::unblock(move || ready.install()).await;
+    }
+    let path = smol::unblock(move || ready.retain_for_handoff()).await?;
+    crate::external_application::open_editor(&path, None)?
+        .recv()
+        .await
+        .map_err(|_| anyhow::anyhow!("The system did not confirm opening the update package."))?
+}
+
 pub fn start(plan: Plan, root: PathBuf) -> Result<Flow> {
     let mut workers = workers().lock().unwrap();
     ensure!(!workers.closed, "The application is shutting down.");
@@ -267,40 +294,54 @@ async fn response(client: &reqwest::Client, asset: &Asset) -> Result<reqwest::Re
     }
     Ok(response)
 }
+async fn expected_checksum(
+    client: &reqwest::Client,
+    plan: &Plan,
+    sender: &async_channel::Sender<Event>,
+) -> Result<[u8; 32]> {
+    let checksums = match &plan.verification {
+        Verification::Digest(digest) => return Ok(*digest),
+        Verification::ChecksumFile(checksums) => checksums,
+    };
+    let package = &plan.package;
+    let _ = sender.try_send(Event::Checksums);
+    let mut manifest = response(client, checksums).await?;
+    let mut bytes = Vec::new();
+    while let Some(chunk) = manifest.chunk().await.map_err(network_error)? {
+        ensure!(
+            (bytes.len() as u64).saturating_add(chunk.len() as u64) <= checksums.size,
+            "The checksum file changed or exceeded its size limit."
+        );
+        bytes.extend_from_slice(&chunk);
+    }
+    ensure!(
+        bytes.len() as u64 == checksums.size,
+        "The checksum download is incomplete."
+    );
+    let manifest_hash: [u8; 32] = Sha256::digest(&bytes).into();
+    if let Some(expected) = checksums.digest {
+        ensure!(
+            expected == manifest_hash,
+            "The checksum file changed. Check for updates again."
+        );
+    }
+    let expected = checksum(&bytes, &package.name)?;
+    if let Some(reviewed) = package.digest {
+        ensure!(
+            reviewed == expected,
+            "The package digest and checksum manifest disagree. Check for updates again."
+        );
+    }
+    Ok(expected)
+}
+
 async fn download(
     plan: Plan,
     root: &Path,
     sender: &async_channel::Sender<Event>,
 ) -> Result<Verified> {
     let client = client()?;
-    let _ = sender.try_send(Event::Checksums);
-    let mut manifest = response(&client, &plan.checksums).await?;
-    let mut bytes = Vec::new();
-    while let Some(chunk) = manifest.chunk().await.map_err(network_error)? {
-        ensure!(
-            (bytes.len() as u64).saturating_add(chunk.len() as u64) <= plan.checksums.size,
-            "The checksum file changed or exceeded its size limit."
-        );
-        bytes.extend_from_slice(&chunk);
-    }
-    ensure!(
-        bytes.len() as u64 == plan.checksums.size,
-        "The checksum download is incomplete."
-    );
-    let manifest_hash: [u8; 32] = Sha256::digest(&bytes).into();
-    if let Some(expected) = plan.checksums.digest {
-        ensure!(
-            expected == manifest_hash,
-            "The checksum file changed. Check for updates again."
-        );
-    }
-    let expected = checksum(&bytes, &plan.package.name)?;
-    if let Some(reviewed) = plan.package.digest {
-        ensure!(
-            reviewed == expected,
-            "The package digest and checksum manifest disagree. Check for updates again."
-        );
-    }
+    let expected = expected_checksum(&client, &plan, sender).await?;
     let mut staged = Staged::new(root, &plan.package.name, plan.package.size)?;
     let mut package = response(&client, &plan.package).await?;
     let mut hash = Sha256::new();
@@ -692,6 +733,11 @@ mod tests {
             let mut changed = release.clone();
             changed.checksums = None;
             assert!(Plan::new(&changed).is_err());
+            changed.manifest_digest = Some([0xab; 32]);
+            let plan = Plan::new(&changed)?;
+            assert!(
+                matches!(plan.verification, Verification::Digest(value) if value == [0xab; 32])
+            );
             changed = release.clone();
             changed.asset.as_mut().unwrap().url = "https://other.invalid/package".into();
             assert!(Plan::new(&changed).is_err());

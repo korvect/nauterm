@@ -2,3 +2,4 @@
 #include "Warnings.xcconfig"
 SPARKLE_FEED_URL =
 SPARKLE_PUBLIC_ED_KEY =
+#include? "../../Flutter/ephemeral/Sparkle.xcconfig"
