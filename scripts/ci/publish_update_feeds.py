@@ -18,6 +18,7 @@ CLIENTS = {"all": ("flutter", "rs"), "flutter": ("flutter",), "rust": ("rs",)}
 TAG_PREFIX = {"all": "v", "flutter": "flutter-v", "rust": "rs-v"}
 SHA256_LINE = re.compile(r"([0-9a-fA-F]{64}) [ *](.+)")
 MAX_PACKAGE_BYTES = 4 * 1024 * 1024 * 1024
+MAX_NOTES_LENGTH = 65536
 VERSION = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
 
 
@@ -51,12 +52,19 @@ def version_key(version):
     return tuple(map(int, version.split(".")))
 
 
-def current_order(repository, parent, path):
+def current_manifest(repository, parent, path):
     if parent is None or not git(repository, "ls-tree", parent, "--", path).stdout:
         return None
     previous = json.loads(git(repository, "show", f"{parent}:{path}").stdout)
     if not isinstance(previous, dict):
         raise ValueError(f"Invalid feed pointer: {path}")
+    return previous
+
+
+def current_order(repository, parent, path):
+    previous = current_manifest(repository, parent, path)
+    if previous is None:
+        return None
     build = previous.get("build", 0)
     if type(build) is not int or not 0 <= build <= 65535:
         raise ValueError(f"Invalid build number in {path}")
@@ -73,6 +81,11 @@ def read_checksums(artifacts):
             raise ValueError(f"Duplicate release checksum for {name}")
         checksums[name] = digest.lower()
     return checksums
+
+
+def release_notes(body):
+    # gh's text output may add a trailing newline; JSON preserves GitHub's CRLF.
+    return (body or "").replace("\r\n", "\n").rstrip("\n")[:MAX_NOTES_LENGTH]
 
 
 def update_manifest(channel, version, tag, build, artifacts, repository, notes, checksums):
@@ -101,9 +114,13 @@ def update_manifest(channel, version, tag, build, artifacts, repository, notes, 
         "tag": tag,
         "build": build,
         "release_url": f"{release_base}/tag/{tag}",
-        "release_notes": notes[:65536],
+        "release_notes": release_notes(notes),
         "packages": packages,
     }
+    return encode_manifest(payload)
+
+
+def encode_manifest(payload):
     return (json.dumps(payload, ensure_ascii=False) + "\n").encode()
 
 
@@ -135,6 +152,16 @@ def publish(repository, client, version, tag, build, artifacts, *, update_reposi
             files[f"{channel}/{name}"] = payload
         feeds[channel] = files
 
+    def changes(parent):
+        for channel, files in feeds.items():
+            previous = current_order(repository, parent, f"{channel}/latest.json")
+            if previous is None or previous < order:
+                yield channel, files
+
+    write_feeds(repository, f"Publish {tag} update feeds", changes)
+
+
+def write_feeds(repository, message, changes):
     # Reuse checkout credentials and objects. A temporary index keeps the
     # checkout and its normal Git index out of the feed commit.
     with tempfile.TemporaryDirectory(prefix="nauterm-update-feeds-") as temporary:
@@ -147,16 +174,13 @@ def publish(repository, client, version, tag, build, artifacts, *, update_reposi
             git(repository, "read-tree", parent or "--empty", env=env)
 
             changed = []
-            for channel, files in feeds.items():
-                previous = current_order(repository, parent, f"{channel}/latest.json")
-                if previous is not None and previous >= order:
-                    continue
+            for channel, files in changes(parent):
                 changed.append(channel)
                 for path, payload in files.items():
                     blob = git(repository, "hash-object", "-w", "--stdin", data=payload).stdout.decode().strip()
                     git(repository, "update-index", "--add", "--cacheinfo", f"100644,{blob},{path}", env=env)
             if not changed:
-                print(f"Selected update channels already have {version} build {build} or newer.")
+                print(f"{message}: no changes needed.")
                 return
 
             tree = git(repository, "write-tree", env=env).stdout.decode().strip()
@@ -164,11 +188,11 @@ def publish(repository, client, version, tag, build, artifacts, *, update_reposi
             commit = git(
                 repository, "-c", "user.name=github-actions[bot]", "-c",
                 "user.email=41898282+github-actions[bot]@users.noreply.github.com",
-                "commit-tree", tree, *parents, "-m", f"Publish {tag} update feeds",
+                "commit-tree", tree, *parents, "-m", message,
             ).stdout.decode().strip()
             result = git(repository, "push", "--no-follow-tags", "origin", f"{commit}:{FEEDS_REF}", check=False)
             if not result.returncode:
-                print(f"Published {tag} update feeds for {', '.join(changed)}.")
+                print(f"{message}: {', '.join(changed)}.")
                 return
             new_parent = remote_tip(repository)
             if new_parent == parent:

@@ -10,6 +10,7 @@ import unittest
 from unittest.mock import patch
 
 from scripts.ci import publish_update_feeds as feeds
+from scripts.ci.sync_release_notes import sync_notes
 
 
 class PublishUpdateFeedsTest(unittest.TestCase):
@@ -63,6 +64,65 @@ class PublishUpdateFeedsTest(unittest.TestCase):
 
     def snapshot(self, path):
         return self.git(self.remote, "show", f"{feeds.FEEDS_REF}:{path}")
+
+    def edit_notes(self, tag, body, **flags):
+        sync_notes(self.repository, {
+            "tagName": tag, "body": body, "isDraft": False, "isPrerelease": False, **flags,
+        })
+
+    def test_edited_notes_only_change_matching_manifests(self):
+        self.make_appcasts(100)
+        self.publish("all", "0.4.7", 100)
+        before = feeds.remote_tip(self.repository)
+        paths = ["flutter/latest.json", "rs/latest.json"]
+        manifests = {path: json.loads(self.snapshot(path)) for path in paths}
+        notes = '## 更新\n\n| Client | Download |\n|---|---|\n| RS | [ZIP](https://example.com) |'
+        self.edit_notes("v0.4.7", notes.replace("\n", "\r\n") + "\r\n")
+        after = feeds.remote_tip(self.repository)
+        self.assertEqual(self.git(self.remote, "diff", "--name-only", before, after).splitlines(), paths)
+        for path, previous in manifests.items():
+            self.assertEqual(json.loads(self.snapshot(path)), {**previous, "release_notes": notes})
+        self.edit_notes("v0.4.7", notes)
+        self.assertEqual(feeds.remote_tip(self.repository), after)
+        self.assertEqual(self.git(self.repository, "status", "--porcelain"), self.initial_status)
+
+    def test_notes_skip_drafts_prereleases_and_superseded_channels(self):
+        self.edit_notes("v0.4.7", "Not published yet")
+        self.assertIsNone(feeds.remote_tip(self.repository))
+        self.make_appcasts(100)
+        self.publish("all", "0.4.7", 100)
+        self.publish("rust", "0.4.8", 101)
+        before = feeds.remote_tip(self.repository)
+        self.edit_notes("v0.4.7", "Draft", isDraft=True)
+        self.edit_notes("v0.4.7", "Preview", isPrerelease=True)
+        self.edit_notes("v0.4.6", "Older release")
+        self.edit_notes("flutter-v0.4.7", "Same version, different tag")
+        self.assertEqual(feeds.remote_tip(self.repository), before)
+        self.edit_notes("v0.4.7", "Flutter only")
+        self.assert_manifest("rs", "0.4.8", "rs-v0.4.8", 101)
+        self.edit_notes("rs-v0.4.8", "")
+        self.assertEqual(json.loads(self.snapshot("rs/latest.json"))["release_notes"], "")
+        self.assertEqual(json.loads(self.snapshot("flutter/latest.json"))["release_notes"], "Flutter only")
+
+    def test_edit_retry_rechecks_tag_after_a_concurrent_release(self):
+        self.make_appcasts(100)
+        self.publish("all", "0.4.7", 100)
+        original_git = feeds.git
+        publish_first = True
+
+        def git_with_new_release(repository, *args, **kwargs):
+            nonlocal publish_first
+            if args[0] == "push" and publish_first:
+                publish_first = False
+                self.make_appcasts(101)
+                self.publish("flutter", "0.4.8", 101)
+            return original_git(repository, *args, **kwargs)
+
+        with patch.object(feeds, "git", git_with_new_release):
+            self.edit_notes("v0.4.7", "Revised notes")
+
+        self.assert_manifest("flutter", "0.4.8", "flutter-v0.4.8", 101)
+        self.assertEqual(json.loads(self.snapshot("rs/latest.json"))["release_notes"], "Revised notes")
 
     def assert_manifest(self, channel, version, tag, build):
         payload = json.loads(self.snapshot(f"{channel}/latest.json"))
