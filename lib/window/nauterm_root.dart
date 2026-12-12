@@ -1,6 +1,7 @@
 // ignore_for_file: invalid_use_of_internal_member, implementation_imports
 
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,6 +15,7 @@ import '../app/nauterm_log.dart';
 import '../data/sync_service.dart';
 import '../workspace/nauterm_workspace.dart';
 import '../update/desktop_update.dart';
+import '../update/macos_sparkle_updater.dart';
 import '../update/startup_update.dart';
 import 'main_window.dart';
 import 'connection_uri_channel.dart';
@@ -51,6 +53,8 @@ class _NautermRootState extends State<NautermRoot>
       onSyncCompleted: notifyNautermSyncCompleted,
     );
     _updateCoordinator = StartupUpdateCoordinator(
+      confirmRestart: _workspaceController.confirmQuitIfNeeded,
+      sparkle: Platform.isMacOS ? const MacosSparkleUpdater() : null,
       showNotice: _workspaceController.showUpdateNotice,
       loadSkippedVersion: _workspaceController.loadSkippedUpdateVersion,
       saveSkippedVersion: _workspaceController.saveSkippedUpdateVersion,
@@ -320,7 +324,10 @@ class _NautermRootState extends State<NautermRoot>
     if (_isClosingMainWindow) return false;
     _isClosingMainWindow = true;
     try {
-      if (!await _workspaceController.confirmQuitIfNeeded()) return false;
+      if (!_updateCoordinator.consumeRestartConfirmation() &&
+          !await _workspaceController.confirmQuitIfNeeded()) {
+        return false;
+      }
       await _finishQuitting();
       return true;
     } finally {

@@ -6,6 +6,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import '../app/nauterm_log.dart';
 import '../data/nauterm_config.dart';
 import 'desktop_update.dart';
+import 'macos_sparkle_updater.dart';
 
 enum StartupUpdatePhase {
   available,
@@ -13,6 +14,7 @@ enum StartupUpdatePhase {
   downloading,
   verifying,
   ready,
+  installOnQuit,
   installing,
   restartRequired,
   installerLaunched,
@@ -55,6 +57,8 @@ class StartupUpdateCoordinator {
     required this._loadSkippedVersion,
     required this._saveSkippedVersion,
     required this._restart,
+    this._sparkle,
+    this._confirmRestart,
     this._service,
     Future<PackageInfo> Function()? loadPackageInfo,
   }) : _loadPackageInfo = loadPackageInfo ?? PackageInfo.fromPlatform;
@@ -63,6 +67,8 @@ class StartupUpdateCoordinator {
   final SkippedUpdateVersionLoader _loadSkippedVersion;
   final SkippedUpdateVersionSaver _saveSkippedVersion;
   final NautermUpdateRestarter _restart;
+  final MacosSparkleUpdater? _sparkle;
+  final Future<bool> Function()? _confirmRestart;
   final Future<PackageInfo> Function() _loadPackageInfo;
   DesktopUpdateService? _service;
   DesktopUpdateRelease? _release;
@@ -75,6 +81,15 @@ class StartupUpdateCoordinator {
   bool _checking = false;
   bool _checkPending = false;
   bool _busy = false;
+  bool _preparingOnQuit = false;
+  bool _restartConfirmed = false;
+
+  bool consumeRestartConfirmation() {
+    final confirmed = _restartConfirmed;
+    _restartConfirmed = false;
+    return confirmed;
+  }
+
   bool _closed = false;
 
   Future<void> checkAtStartup({
@@ -84,15 +99,27 @@ class StartupUpdateCoordinator {
     _mode = mode;
     _timer?.cancel();
     _timer = null;
+    if (mode != DesktopUpdateMode.installOnQuit &&
+        (_preparingOnQuit || _phase == StartupUpdatePhase.installOnQuit)) {
+      _preparingOnQuit = false;
+      await _sparkle!.cancelPreparedUpdate();
+      if (_closed || _mode != mode) return;
+      _emit(StartupUpdatePhase.ready);
+    }
     if (mode == DesktopUpdateMode.manual) return;
+    if (mode == DesktopUpdateMode.installOnQuit &&
+        _phase == StartupUpdatePhase.ready &&
+        _release?.asset.kind == DesktopUpdateAssetKind.macosAppArchive) {
+      unawaited(update(automatic: true));
+    }
     _timer = Timer.periodic(
       const Duration(days: 1),
       (_) => unawaited(_check()),
     );
-    if (mode == DesktopUpdateMode.download &&
+    if (mode.downloadsAutomatically &&
         _phase == StartupUpdatePhase.available &&
         _release?.canDownloadInApp == true) {
-      unawaited(update());
+      unawaited(update(automatic: true));
     }
     await _check();
   }
@@ -103,12 +130,20 @@ class StartupUpdateCoordinator {
       _checkPending = true;
       return;
     }
-    if (_installDisposition != null) return;
+    if (_installDisposition != null ||
+        _phase == StartupUpdatePhase.installOnQuit) {
+      return;
+    }
     _checking = true;
     try {
       final info = await _loadPackageInfo();
       if (_closed || _mode == DesktopUpdateMode.manual) return;
-      final service = _service ??= DesktopUpdateService();
+      final service = _service ??= DesktopUpdateService(
+        target: DesktopUpdateTarget.current(
+          sparkle: await _sparkle?.isConfigured() ?? false,
+        ),
+      );
+      if (_closed || _mode == DesktopUpdateMode.manual) return;
       final result = await service.check(
         info.version,
         currentBuild: int.tryParse(info.buildNumber),
@@ -127,7 +162,13 @@ class StartupUpdateCoordinator {
         return;
       }
       final skippedVersion = await _loadSkippedVersion();
-      if (_closed || _busy || _mode == DesktopUpdateMode.manual) return;
+      if (_closed ||
+          _busy ||
+          _mode == DesktopUpdateMode.manual ||
+          _phase == StartupUpdatePhase.installOnQuit ||
+          _installDisposition != null) {
+        return;
+      }
       if (skippedVersion == release.version ||
           skippedVersion == release.identifier) {
         return;
@@ -137,8 +178,8 @@ class StartupUpdateCoordinator {
       if (previous != null) unawaited(_discard(previous));
       _release = release;
       _emit(StartupUpdatePhase.available);
-      if (_mode == DesktopUpdateMode.download && release.canDownloadInApp) {
-        unawaited(update());
+      if (_mode.downloadsAutomatically && release.canDownloadInApp) {
+        unawaited(update(automatic: true));
       }
     } on Object catch (error, stackTrace) {
       if (!_closed) {
@@ -161,18 +202,29 @@ class StartupUpdateCoordinator {
     unawaited(_check());
   }
 
-  Future<void> update() async {
+  Future<void> update({bool automatic = false}) async {
     final release = _release;
     if (_closed || release == null || !release.canDownloadInApp || _busy) {
       return;
     }
     if (_phase == StartupUpdatePhase.installerLaunched) return;
     _busy = true;
-    final installing = _download != null || _installDisposition != null;
+    final sparkle = _sparkle;
+    final staged = _phase == StartupUpdatePhase.installOnQuit;
+    var installing = staged || _download != null || _installDisposition != null;
     try {
-      if (_installDisposition case final disposition?) {
+      if (staged) {
+        // Sparkle requests a normal macOS quit, including session confirmation.
+        if (!await sparkle!.restartToUpdate()) {
+          throw StateError('The staged update is no longer available.');
+        }
+      } else if (_installDisposition case final disposition?) {
         await _restart(disposition);
       } else if (_download case final download?) {
+        if (release.asset.kind == DesktopUpdateAssetKind.macosAppArchive) {
+          await _prepareArchive(release, download, automatic: automatic);
+          return;
+        }
         _emit(StartupUpdatePhase.installing);
         final disposition = await _service!.installVerified(
           download,
@@ -227,7 +279,13 @@ class StartupUpdateCoordinator {
           return;
         }
         _download = download;
-        _emit(StartupUpdatePhase.ready);
+        if (_mode == DesktopUpdateMode.installOnQuit &&
+            release.asset.kind == DesktopUpdateAssetKind.macosAppArchive) {
+          installing = true;
+          await _prepareArchive(release, download, automatic: true);
+        } else {
+          _emit(StartupUpdatePhase.ready);
+        }
       }
     } on DesktopUpdateDownloadCancelled {
       return;
@@ -256,9 +314,43 @@ class StartupUpdateCoordinator {
     }
   }
 
+  Future<void> _prepareArchive(
+    DesktopUpdateRelease release,
+    VerifiedDesktopUpdate download, {
+    required bool automatic,
+  }) async {
+    final sparkle = _sparkle!;
+    if (!automatic && _confirmRestart != null && !await _confirmRestart()) {
+      return;
+    }
+    if (_closed) return;
+    _preparingOnQuit = automatic;
+    _emit(StartupUpdatePhase.installing);
+    try {
+      await sparkle.prepareUpdate(release.identifier, download.file);
+      if (_closed || (automatic && !_preparingOnQuit)) return;
+      _emit(StartupUpdatePhase.installOnQuit);
+      if (!automatic) {
+        _restartConfirmed = _confirmRestart != null;
+        if (!await sparkle.restartToUpdate()) {
+          throw StateError('The staged update is no longer available.');
+        }
+      }
+    } catch (_) {
+      _restartConfirmed = false;
+      if (!automatic || _preparingOnQuit) rethrow;
+    } finally {
+      _preparingOnQuit = false;
+    }
+  }
+
   Future<void> skip() async {
     final release = _release;
-    if (_closed || release == null || _busy || _installDisposition != null) {
+    if (_closed ||
+        release == null ||
+        _busy ||
+        _installDisposition != null ||
+        _phase == StartupUpdatePhase.installOnQuit) {
       return;
     }
     _busy = true;

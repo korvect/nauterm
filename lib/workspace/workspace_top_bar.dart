@@ -299,7 +299,12 @@ class _TopBar extends StatelessWidget {
                             args: {'version': notice.version},
                           ),
                           icon: notice.phase.icon,
-                          color: foreground,
+                          color:
+                              notice.canRestartToUpdate &&
+                                  notice.phase !=
+                                      StartupUpdatePhase.installFailed
+                              ? _green
+                              : foreground,
                           background: background,
                           hoverBackground: actionHover,
                           onPressed: onUpdateDetails,

@@ -14,6 +14,18 @@ class MacosSparkleUpdater {
   Future<bool> isConfigured() async =>
       await _channel.invokeMethod<bool>('isConfigured') ?? false;
 
+  Future<void> prepareUpdate(String identifier, File archive) =>
+      _channel.invokeMethod<void>('prepareUpdate', {
+        'identifier': identifier,
+        'archive': archive.path,
+      });
+
+  Future<void> cancelPreparedUpdate() =>
+      _channel.invokeMethod<void>('cancelPreparedUpdate');
+
+  Future<bool> restartToUpdate() async =>
+      await _channel.invokeMethod<bool>('restartToUpdate') ?? false;
+
   Future<void> checkForUpdates() async {
     final operation = NautermLog.begin('update', 'Check Sparkle update');
     try {

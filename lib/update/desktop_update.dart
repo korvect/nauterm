@@ -23,6 +23,7 @@ enum DesktopUpdateArchitecture { x86_64, arm64 }
 
 enum DesktopUpdateAssetKind {
   macosDiskImage,
+  macosAppArchive,
   windowsInstaller,
   deb,
   rpm,
@@ -58,13 +59,16 @@ class DesktopUpdateTarget {
     required this.platform,
     required this.architecture,
     this.linuxPackagePreference,
+    this.sparkle = false,
   });
 
   final DesktopUpdatePlatform platform;
   final DesktopUpdateArchitecture architecture;
   final DesktopUpdateAssetKind? linuxPackagePreference;
 
-  static DesktopUpdateTarget current() {
+  final bool sparkle;
+
+  static DesktopUpdateTarget current({bool sparkle = false}) {
     final platform = switch (Platform.operatingSystem) {
       'macos' => DesktopUpdatePlatform.macos,
       'windows' => DesktopUpdatePlatform.windows,
@@ -85,6 +89,7 @@ class DesktopUpdateTarget {
     };
     return DesktopUpdateTarget(
       platform: platform,
+      sparkle: sparkle,
       architecture: architecture,
       linuxPackagePreference: platform == DesktopUpdatePlatform.linux
           ? _detectLinuxPackagePreference()
@@ -450,6 +455,7 @@ class DesktopUpdateService {
     final asset = assets[selected.name]!;
     final format = switch (kind) {
       DesktopUpdateAssetKind.macosDiskImage => 'dmg',
+      DesktopUpdateAssetKind.macosAppArchive => 'app_zip',
       DesktopUpdateAssetKind.windowsInstaller => 'exe',
       DesktopUpdateAssetKind.appImage => 'appimage',
       DesktopUpdateAssetKind.deb => 'deb',
@@ -706,6 +712,8 @@ class DesktopUpdateService {
     DesktopUpdateAssetKind kind,
   ) async {
     switch (kind) {
+      case DesktopUpdateAssetKind.macosAppArchive:
+        throw const DesktopUpdateException('This archive requires Sparkle.');
       case DesktopUpdateAssetKind.macosDiskImage:
         final result = await _processRunner('/usr/bin/open', [file.path]);
         _requireSuccessfulInstallation(result);
@@ -989,6 +997,11 @@ selectUpdateAsset(
 
   final candidates = switch (target.platform) {
     DesktopUpdatePlatform.macos => [
+      if (target.sparkle)
+        (
+          'Nauterm-$escapedVersion-macos-$macArch\\.app\\.zip',
+          DesktopUpdateAssetKind.macosAppArchive,
+        ),
       (
         'Nauterm-$escapedVersion-macos-$macArch\\.dmg',
         DesktopUpdateAssetKind.macosDiskImage,

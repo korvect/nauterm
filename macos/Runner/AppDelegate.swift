@@ -3,7 +3,6 @@ import CoreServices
 import Darwin
 import FlutterMacOS
 import ObjectiveC.runtime
-import Sparkle
 import UniformTypeIdentifiers
 
 private typealias NautermRuntimePrepareShutdown = @convention(c) () -> Void
@@ -48,7 +47,7 @@ class AppDelegate: FlutterAppDelegate {
   private var externalEditorsChannel: FlutterMethodChannel?
   private var sparkleChannel: FlutterMethodChannel?
   private var titleBarRegionsChannel: FlutterMethodChannel?
-  private var sparkleUpdaterController: SPUStandardUpdaterController?
+  private var sparkleUpdater: NautermUpdater?
   private var positioningWindowControls = false
   private var titleBarInteractiveRegions: [NSRect] = []
   private var titleBarEventMonitor: Any?
@@ -142,7 +141,7 @@ class AppDelegate: FlutterAppDelegate {
         name: "com.korvect.nauterm/title_bar_regions",
         binaryMessenger: engine.binaryMessenger
       )
-      configureSparkle(binaryMessenger: engine.binaryMessenger)
+      MainActor.assumeIsolated { configureSparkle(binaryMessenger: engine.binaryMessenger) }
       externalEditorsChannel?.setMethodCallHandler { call, result in
         switch call.method {
         case "listFileApplications":
@@ -210,7 +209,7 @@ class AppDelegate: FlutterAppDelegate {
     }
   }
 
-  private func configureSparkle(binaryMessenger: FlutterBinaryMessenger) {
+  @MainActor private func configureSparkle(binaryMessenger: FlutterBinaryMessenger) {
     sparkleChannel = FlutterMethodChannel(
       name: "com.korvect.nauterm/sparkle",
       binaryMessenger: binaryMessenger
@@ -221,23 +220,16 @@ class AppDelegate: FlutterAppDelegate {
     if feedURL?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
       && publicKey?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
     {
-      sparkleUpdaterController = SPUStandardUpdaterController(
-        startingUpdater: true,
-        updaterDelegate: nil,
-        userDriverDelegate: nil
-      )
+      let updater = NautermUpdater()
+      if updater.start() { sparkleUpdater = updater }
     }
 
     sparkleChannel?.setMethodCallHandler { [weak self] call, result in
       if call.method == "isConfigured" {
-        result(self?.sparkleUpdaterController != nil)
+        result(self?.sparkleUpdater != nil)
         return
       }
-      guard call.method == "checkForUpdates" else {
-        result(FlutterMethodNotImplemented)
-        return
-      }
-      guard let updaterController = self?.sparkleUpdaterController else {
+      guard let updater = self?.sparkleUpdater else {
         result(FlutterError(
           code: "sparkle_not_configured",
           message: "Sparkle requires SUFeedURL and SUPublicEDKey in this build.",
@@ -245,8 +237,27 @@ class AppDelegate: FlutterAppDelegate {
         ))
         return
       }
-      updaterController.checkForUpdates(nil)
-      result(nil)
+      switch call.method {
+      case "checkForUpdates":
+        updater.checkForUpdates()
+        result(nil)
+      case "prepareUpdate":
+        guard let args = call.arguments as? [String: String],
+              let identifier = args["identifier"], let archive = args["archive"] else {
+          result(FlutterError(code: "invalid_update", message: "Missing update archive.", details: nil))
+          return
+        }
+        updater.prepareUpdate(identifier, archive: archive) { error in
+          result(error.map { FlutterError(code: "sparkle_failed", message: $0, details: nil) })
+        }
+      case "cancelPreparedUpdate":
+        updater.cancelPreparedUpdate()
+        result(nil)
+      case "restartToUpdate":
+        result(updater.restartToUpdate())
+      default:
+        result(FlutterMethodNotImplemented)
+      }
     }
   }
 
@@ -442,11 +453,11 @@ class AppDelegate: FlutterAppDelegate {
   }
 
   @IBAction func checkForUpdates(_ sender: Any?) {
-    guard let updaterController = sparkleUpdaterController else {
+    guard let sparkleUpdater else {
       showAbout(sender)
       return
     }
-    updaterController.checkForUpdates(sender)
+    sparkleUpdater.checkForUpdates()
   }
 
   @IBAction func closeSelectedTerminalTab(_ sender: Any?) {

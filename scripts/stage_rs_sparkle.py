@@ -110,6 +110,17 @@ def stage(project: Path, app: Path, identity: str) -> None:
         plistlib.dump(info, stream, sort_keys=False)
     signing = ["codesign", "--force", "--sign", identity]
     signing += ["--timestamp=none"] if identity == "-" else ["--options", "runtime", "--timestamp"]
+    # Build the same Sparkle user driver as the Flutter runner, targeting the
+    # packaged binary's architecture even when the build host differs.
+    bridge = destination.parent / "libNautermUpdate.dylib"
+    subprocess.run([
+        "xcrun", "swiftc", "-swift-version", "5", "-O", "-emit-library",
+        "-module-name", "NautermUpdate", "-target", f"{arch}-apple-macosx12.0",
+        "-F", str(destination.parent), "-Xlinker", "-rpath", "-Xlinker", "@loader_path",
+        "-Xlinker", "-install_name", "-Xlinker", f"@rpath/{bridge.name}",
+        "-o", str(bridge), str(project / "macos/Runner/NautermUpdater.swift"),
+    ], check=True)
+    subprocess.run([*signing, str(bridge)], check=True)
     version = destination / "Versions/B"
     # Sign nested code before its containing bundle; retain the SDK's symlinks.
     for path in [

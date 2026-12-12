@@ -1,5 +1,13 @@
 part of 'nauterm_workspace.dart';
 
+extension _StartupUpdateActions on StartupUpdateNotice {
+  bool get canRestartToUpdate =>
+      phase == StartupUpdatePhase.installOnQuit ||
+      ((phase == StartupUpdatePhase.ready ||
+              phase == StartupUpdatePhase.installFailed) &&
+          release.asset.kind == DesktopUpdateAssetKind.macosAppArchive);
+}
+
 extension _StartupUpdatePresentation on StartupUpdatePhase {
   String get statusKey => switch (this) {
     StartupUpdatePhase.available => 'settings.update.status.available',
@@ -7,6 +15,7 @@ extension _StartupUpdatePresentation on StartupUpdatePhase {
     StartupUpdatePhase.verifying => 'settings.update.status.verifyingChecksum',
     StartupUpdatePhase.downloading => 'update.startup.downloading',
     StartupUpdatePhase.ready => 'settings.update.status.downloadVerified',
+    StartupUpdatePhase.installOnQuit => 'update.startup.installOnQuit',
     StartupUpdatePhase.installing => 'settings.update.status.installing',
     StartupUpdatePhase.restartRequired =>
       'settings.update.status.readyToRestart',
@@ -25,6 +34,7 @@ extension _StartupUpdatePresentation on StartupUpdatePhase {
 
   IconData get icon => switch (this) {
     StartupUpdatePhase.ready ||
+    StartupUpdatePhase.installOnQuit ||
     StartupUpdatePhase.restartRequired ||
     StartupUpdatePhase.installerLaunched => LucideIcons.circleCheck,
     StartupUpdatePhase.downloadFailed ||
@@ -66,12 +76,15 @@ class _WorkspaceUpdateDialog extends StatelessWidget {
       StartupUpdatePhase.available when release.canDownloadInApp =>
         'settings.update.action.download',
       StartupUpdatePhase.ready => switch (release.asset.kind) {
+        DesktopUpdateAssetKind.macosAppArchive =>
+          'update.startup.restartToUpdate',
         DesktopUpdateAssetKind.macosDiskImage ||
         DesktopUpdateAssetKind.windowsInstaller =>
           'settings.update.action.openVerifiedPackage',
         _ => 'settings.update.action.install',
       },
       StartupUpdatePhase.restartRequired => 'settings.update.action.restart',
+      StartupUpdatePhase.installOnQuit => 'update.startup.restartToUpdate',
       StartupUpdatePhase.installFailed ||
       StartupUpdatePhase.downloadFailed => 'common.action.retry',
       _ => null,
@@ -150,7 +163,12 @@ class _WorkspaceUpdateDialog extends StatelessWidget {
           _WorkspaceButton(
             label: context.tr(action),
             type: _WorkspaceButtonType.primary,
-            onPressed: notice.onUpdate,
+            onPressed: () {
+              if (notice.canRestartToUpdate) {
+                Navigator.of(context).pop();
+              }
+              notice.onUpdate();
+            },
           ),
       ],
     );

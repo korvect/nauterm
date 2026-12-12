@@ -11,7 +11,14 @@ import '../terminal/terminal_theme.dart';
 const int nautermConfigSchemaVersion = 1;
 const int nautermDefaultSyncIntervalMilliseconds = 3 * 24 * 60 * 60 * 1000;
 
-enum DesktopUpdateMode { check, download, manual }
+enum DesktopUpdateMode {
+  check,
+  download,
+  installOnQuit,
+  manual;
+
+  bool get downloadsAutomatically => this == download || this == installOnQuit;
+}
 
 @immutable
 class NautermConfig {

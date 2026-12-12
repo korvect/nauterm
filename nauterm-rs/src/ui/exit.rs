@@ -69,6 +69,12 @@ impl Nauterm {
         if self.exiting.is_some() {
             return;
         }
+        #[cfg(target_os = "macos")]
+        if matches!(self.close_pending, Some(CloseTarget::Restart))
+            && self.data.update_mode != crate::about::UpdateMode::InstallOnQuit
+        {
+            self.updates.cancel_manual_restart();
+        }
         if self.close_pending.take().is_some_and(|target| {
             matches!(
                 target,
@@ -136,6 +142,12 @@ impl Nauterm {
         self.close_settings_window(cx);
         self.exit_task = Some(cx.spawn_in(window, async move |this, cx| {
             crate::lifecycle::prepare_shutdown().await;
+            // Sparkle's installer waits for termination and launches the
+            // replacement. A GPUI restart here could launch the old binary.
+            #[cfg(target_os = "macos")]
+            if action == ExitAction::Restart && crate::sparkle::restart_to_update() {
+                return;
+            }
             let _ = this.update_in(cx, |_, window, cx| match action {
                 ExitAction::Restart => cx.restart(),
                 // Windows/Linux main-window close is an application exit even

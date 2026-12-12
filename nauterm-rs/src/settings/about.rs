@@ -1,4 +1,6 @@
 //! The About page uses the Settings skin. License browsing is a content Modal.
+mod licenses;
+
 use super::*;
 use crate::typography::{FontWeights, SettingsText};
 use crate::{
@@ -18,7 +20,17 @@ pub enum Event {
     UpdateMode(UpdateMode),
 }
 impl EventEmitter<Event> for Panel {}
-mod licenses;
+
+fn supports_install_on_quit() -> bool {
+    #[cfg(target_os = "macos")]
+    {
+        crate::sparkle::configuration().is_ok()
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        false
+    }
+}
 
 pub(super) struct Panel {
     dark: bool,
@@ -78,9 +90,16 @@ impl Panel {
                 this.filter_licenses(window, cx);
             }
         });
+        let can_install = supports_install_on_quit();
+        let update_mode = if update_mode == UpdateMode::InstallOnQuit && !can_install {
+            UpdateMode::Download
+        } else {
+            update_mode
+        };
         let update_mode = SelectModel::new(
             UpdateMode::ALL
                 .into_iter()
+                .filter(|mode| can_install || *mode != UpdateMode::InstallOnQuit)
                 .map(|mode| SelectOption::localized(mode, mode.label()))
                 .collect(),
             Some(update_mode),
@@ -93,6 +112,7 @@ impl Panel {
             |_, _, event: &SelectEvent<UpdateMode>, _, cx| {
                 if let SelectEvent::Confirm(Some(Some(mode))) = event {
                     cx.emit(Event::UpdateMode(*mode));
+                    cx.notify();
                 }
             },
         );
@@ -426,7 +446,15 @@ impl Render for Panel {
             .child(
                 self.row(
                     "settings.update.automatic.label",
-                    "settings.update.automatic.description",
+                    match self.update_mode.state.read(cx).selected_value() {
+                        Some(Some(UpdateMode::InstallOnQuit)) => {
+                            "settings.update.automatic.installOnQuit.description"
+                        }
+                        Some(Some(UpdateMode::Download)) => {
+                            "settings.update.automatic.download.description"
+                        }
+                        _ => "settings.update.automatic.description",
+                    },
                     div().w(px(270.)).child(
                         self.update_mode
                             .control("settings.update.automatic.label", cx),

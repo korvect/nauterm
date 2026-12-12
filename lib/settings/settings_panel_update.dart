@@ -640,15 +640,32 @@ class _AboutSettingsPageState extends State<_AboutSettingsPage> {
                   if (_updateMode case final mode?) ...[
                     _SettingsRow(
                       title: 'Automatic Updates',
-                      subtitle: 'Choose how {appName} checks for and downloads updates.',
-                      localizationKey: 'settings.update.automatic',
+                      subtitle: switch (mode) {
+                        DesktopUpdateMode.installOnQuit
+                            when _sparkleConfigured == true =>
+                          'settings.update.automatic.installOnQuit.description',
+                        DesktopUpdateMode.installOnQuit ||
+                        DesktopUpdateMode.download =>
+                          'settings.update.automatic.download.description',
+                        _ => 'settings.update.automatic.description',
+                      },
+                      labelLocalizationKey: 'settings.update.automatic.label',
                       trailing: IgnorePointer(
                         ignoring: _savingUpdateMode,
                         child: _SettingsSelect(
                           label: 'settings.update.automatic.label',
                           showLabel: false,
-                          value: mode.name,
+                          value:
+                              mode == DesktopUpdateMode.installOnQuit &&
+                                  _sparkleConfigured != true
+                              ? DesktopUpdateMode.download.name
+                              : mode.name,
                           values: DesktopUpdateMode.values
+                              .where(
+                                (mode) =>
+                                    mode != DesktopUpdateMode.installOnQuit ||
+                                    _sparkleConfigured == true,
+                              )
                               .map((mode) => mode.name)
                               .toList(),
                           format: (value) =>

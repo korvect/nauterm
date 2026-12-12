@@ -539,6 +539,13 @@ fn update_asset_rank(
     name: &str,
     install_format: Option<LinuxInstallFormat>,
 ) -> Option<u8> {
+    #[cfg(target_os = "macos")]
+    if target.os == "macos" && crate::sparkle::configuration().is_ok() {
+        // Sparkle's signed enclosure is the app archive, not the disk image.
+        return target
+            .asset_rank(version, name)
+            .map(|_| u8::from(!name.ends_with(".app.zip")));
+    }
     match install_format {
         Some(format) => target.asset_rank_for_install(version, name, format),
         None => target.asset_rank(version, name),

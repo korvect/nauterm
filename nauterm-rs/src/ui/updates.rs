@@ -44,6 +44,8 @@ enum Phase {
     Downloading(Option<f32>),
     Verifying,
     Ready,
+    #[cfg(target_os = "macos")]
+    PreparingOnQuit,
     Opening,
     Opened,
     Installed,
@@ -59,8 +61,11 @@ impl Phase {
             Self::Downloading(_) => "update.startup.downloading",
             Self::Verifying => "settings.update.status.verifyingChecksum",
             Self::Ready => "settings.update.status.downloadVerified",
+            #[cfg(target_os = "macos")]
+            Self::PreparingOnQuit => "settings.update.status.installing",
             Self::Opening => "settings.update.status.installing",
             Self::Opened => "settings.update.status.installerLaunched",
+            Self::Installed if cfg!(target_os = "macos") => "update.startup.installOnQuit",
             Self::Installed => "settings.update.status.readyToRestart",
             Self::DownloadFailed(_) => "update.startup.downloadFailed",
             Self::InstallFailed(_) => "update.startup.error",
@@ -69,6 +74,23 @@ impl Phase {
 }
 
 impl State {
+    fn uses_sparkle(&self) -> bool {
+        #[cfg(target_os = "macos")]
+        if let Some(package) = &self.package {
+            return package.filename().ends_with(".app.zip")
+                && crate::sparkle::configuration().is_ok();
+        }
+        false
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(super) fn cancel_manual_restart(&mut self) {
+        if matches!(self.phase, Phase::Installed) && self.uses_sparkle() {
+            crate::sparkle::cancel_prepared_update();
+            self.phase = Phase::Ready;
+        }
+    }
+
     pub(super) fn visible(&self) -> bool {
         self.release.is_some()
     }
@@ -78,6 +100,21 @@ impl Nauterm {
     pub(super) fn schedule_updates(&mut self, window: &Window, cx: &mut Context<Self>) {
         self.updates.schedule = None;
         let mode = self.data.update_mode;
+        #[cfg(target_os = "macos")]
+        if mode != UpdateMode::InstallOnQuit {
+            // The Sparkle session can outlive the window that prepared it.
+            crate::sparkle::cancel_prepared_update();
+            if matches!(
+                self.updates.phase,
+                Phase::PreparingOnQuit | Phase::Installed
+            ) {
+                self.updates.work = None;
+                self.updates.phase = Phase::Ready;
+                cx.notify();
+            }
+        } else if matches!(self.updates.phase, Phase::Ready) && self.updates.uses_sparkle() {
+            self.prepare_sparkle_update(true, window, cx);
+        }
         if mode == UpdateMode::Manual {
             return;
         }
@@ -88,7 +125,7 @@ impl Nauterm {
                 return;
             }
         };
-        if mode == UpdateMode::Download
+        if mode.downloads_automatically()
             && self.updates.can_download
             && matches!(self.updates.phase, Phase::Available)
         {
@@ -137,7 +174,7 @@ impl Nauterm {
                             this.updates.release = Some(release);
                             this.updates.package = None;
                             this.updates.phase = Phase::Available;
-                            if this.data.update_mode == UpdateMode::Download
+                            if this.data.update_mode.downloads_automatically()
                                 && this.updates.can_download
                             {
                                 this.download_update(window, cx);
@@ -194,7 +231,7 @@ impl Nauterm {
                     break;
                 }
             }
-            let _ = owner.update_in(cx, |this, _, cx| {
+            let _ = owner.update_in(cx, |this, _window, cx| {
                 if matches!(
                     this.updates.phase,
                     Phase::Preparing | Phase::Downloading(_) | Phase::Verifying
@@ -203,6 +240,47 @@ impl Nauterm {
                 }
                 this.updates.cancellation = None;
                 this.updates.work = None;
+                #[cfg(target_os = "macos")]
+                if matches!(this.updates.phase, Phase::Ready)
+                    && this.data.update_mode == UpdateMode::InstallOnQuit
+                    && this.updates.uses_sparkle()
+                {
+                    this.prepare_sparkle_update(true, _window, cx);
+                }
+                cx.notify();
+            });
+        }));
+        cx.notify();
+    }
+
+    #[cfg(target_os = "macos")]
+    fn prepare_sparkle_update(&mut self, automatic: bool, window: &Window, cx: &mut Context<Self>) {
+        let (Some(release), Some(package)) = (&self.updates.release, self.updates.package.clone())
+        else {
+            return;
+        };
+        let identifier = release.identifier();
+        self.updates.phase = if automatic {
+            Phase::PreparingOnQuit
+        } else {
+            Phase::Opening
+        };
+        self.updates.work = Some(cx.spawn_in(window, async move |owner, cx| {
+            let result = crate::sparkle::prepare(&identifier, package.archive_path()).await;
+            let _ = owner.update_in(cx, |this, window, cx| {
+                this.updates.work = None;
+                match result {
+                    Ok(()) => {
+                        this.updates.phase = Phase::Installed;
+                        if !automatic {
+                            if this.updates.details {
+                                Modal::dismiss(window, cx);
+                            }
+                            this.request_exit(ExitAction::Restart, window, cx);
+                        }
+                    }
+                    Err(error) => this.updates.phase = Phase::InstallFailed(error.to_string()),
+                }
                 cx.notify();
             });
         }));
@@ -211,6 +289,11 @@ impl Nauterm {
 
     fn install_update(&mut self, window: &Window, cx: &mut Context<Self>) {
         if self.updates.work.is_some() {
+            return;
+        }
+        #[cfg(target_os = "macos")]
+        if self.updates.uses_sparkle() {
+            self.prepare_sparkle_update(false, window, cx);
             return;
         }
         let Some(package) = self.updates.package.clone() else {
@@ -305,6 +388,12 @@ impl Nauterm {
             .release
             .as_ref()
             .map_or_else(String::new, Release::display_version);
+        let style =
+            if matches!(phase, Phase::Installed | Phase::Ready) && self.updates.uses_sparkle() {
+                style.foreground(rgb(if self.data.dark { 0x30d158 } else { 0x35d394 }).into())
+            } else {
+                style
+            };
         Button::new("top-bar-update")
             .toolbar()
             .custom(style)
@@ -346,6 +435,7 @@ impl Nauterm {
             Phase::Available if self.updates.can_download => {
                 Some("settings.update.action.download")
             }
+            Phase::Ready if self.updates.uses_sparkle() => Some("update.startup.restartToUpdate"),
             Phase::Ready
                 if self
                     .updates
@@ -356,6 +446,7 @@ impl Nauterm {
                 Some("settings.update.action.install")
             }
             Phase::Ready => Some("settings.update.action.openVerifiedPackage"),
+            Phase::Installed if cfg!(target_os = "macos") => Some("update.startup.restartToUpdate"),
             Phase::Installed => Some("settings.update.action.restart"),
             Phase::DownloadFailed(_) | Phase::InstallFailed(_) => Some("common.action.retry"),
             _ => None,

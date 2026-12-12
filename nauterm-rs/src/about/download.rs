@@ -483,6 +483,11 @@ enum LinuxPackage {
     Rpm,
 }
 impl Verified {
+    #[cfg(target_os = "macos")]
+    pub fn archive_path(&self) -> &Path {
+        &self.path
+    }
+
     fn linux_package(&self) -> Option<LinuxPackage> {
         if !cfg!(target_os = "linux") {
             return None;

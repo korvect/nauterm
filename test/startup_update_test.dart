@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:nauterm/data/nauterm_config.dart';
 import 'package:nauterm/update/desktop_update.dart';
+import 'package:nauterm/update/macos_sparkle_updater.dart';
 import 'package:nauterm/update/startup_update.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -102,6 +103,101 @@ void main() {
     expect(requests, 0);
   });
 
+  for (final automatic in [false, true]) {
+    test('macOS archive waits for consent unless installOnQuit=$automatic', () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'nauterm-sparkle-',
+      );
+      addTearDown(() => directory.delete(recursive: true));
+      final sparkle = _Sparkle();
+      var approved = false;
+      const archive = 'Nauterm-0.2.0-macos-arm64.app.zip';
+      final bytes = utf8.encode('test archive');
+      var downloads = 0;
+      final service = DesktopUpdateService(
+        repository: 'korvect/nauterm',
+        target: const DesktopUpdateTarget(
+          platform: DesktopUpdatePlatform.macos,
+          architecture: DesktopUpdateArchitecture.arm64,
+          sparkle: true,
+        ),
+        stagingRoot: directory,
+        client: MockClient((request) async {
+          if (request.url.path.endsWith('/latest.json')) {
+            return http.Response(
+              jsonEncode({
+                'tag': 'v0.2.0',
+                'version': '0.2.0',
+                'build': 98,
+                'release_url':
+                    'https://github.com/korvect/nauterm/releases/tag/v0.2.0',
+                'release_notes': '',
+                'packages': [
+                  for (final name in ['Nauterm-0.2.0-macos-arm64.dmg', archive])
+                    {
+                      'platform': 'macos',
+                      'arch': 'arm64',
+                      'name': name,
+                      'format': name == archive ? 'app_zip' : 'dmg',
+                      'url':
+                          'https://github.com/korvect/nauterm/releases/download/v0.2.0/$name',
+                      'size': bytes.length,
+                      'sha256': sha256.convert(bytes).toString(),
+                    },
+                ],
+              }),
+              200,
+            );
+          }
+          expect(request.url.path, endsWith(archive));
+          downloads++;
+          return http.Response.bytes(bytes, 200);
+        }),
+      );
+      final ready = Completer<void>();
+      StartupUpdateNotice? notice;
+      final coordinator = _coordinator(
+        sparkle: sparkle,
+        confirmRestart: () async => approved,
+        serviceOverride: service,
+        loadSkippedVersion: () async => null,
+        showNotice: (next) {
+          notice = next;
+          if (!ready.isCompleted &&
+              (next?.phase == StartupUpdatePhase.ready ||
+                  next?.phase == StartupUpdatePhase.installOnQuit)) {
+            ready.complete();
+          }
+        },
+      );
+      addTearDown(coordinator.close);
+      await coordinator.checkAtStartup(
+        mode: automatic
+            ? DesktopUpdateMode.installOnQuit
+            : DesktopUpdateMode.download,
+      );
+      await ready.future.timeout(const Duration(seconds: 3));
+      expect(sparkle.restarts, 0);
+      expect(sparkle.prepared, automatic ? ['0.2.0+98'] : isEmpty);
+      if (automatic) {
+        expect(notice?.phase, StartupUpdatePhase.installOnQuit);
+        await coordinator.checkAtStartup(mode: DesktopUpdateMode.download);
+        expect(sparkle.cancellations, 1);
+        expect(notice?.phase, StartupUpdatePhase.ready);
+      }
+      await coordinator.update();
+      expect(sparkle.restarts, 0);
+      expect(sparkle.prepared.length, automatic ? 1 : 0);
+      approved = true;
+      await coordinator.update();
+      expect(coordinator.consumeRestartConfirmation(), isTrue);
+      expect(coordinator.consumeRestartConfirmation(), isFalse);
+      expect(downloads, 1);
+      expect(sparkle.restarts, 1);
+      expect(sparkle.prepared.last, '0.2.0+98');
+    });
+  }
+
   test(
     'automatic download reports bytes and waits for an explicit handoff',
     () async {
@@ -194,6 +290,8 @@ StartupUpdateCoordinator _coordinator({
   SkippedUpdateVersionSaver? saveSkippedVersion,
   VoidCallback? onRequest,
   DesktopUpdateService? serviceOverride,
+  MacosSparkleUpdater? sparkle,
+  Future<bool> Function()? confirmRestart,
   String installedVersion = '0.1.0',
   int? releaseBuild,
 }) {
@@ -242,6 +340,8 @@ StartupUpdateCoordinator _coordinator({
         }),
       );
   return StartupUpdateCoordinator(
+    sparkle: sparkle,
+    confirmRestart: confirmRestart,
     showNotice: showNotice,
     loadSkippedVersion: loadSkippedVersion,
     saveSkippedVersion: saveSkippedVersion ?? (_) async {},
@@ -254,4 +354,27 @@ StartupUpdateCoordinator _coordinator({
       buildNumber: '1',
     ),
   );
+}
+
+class _Sparkle extends MacosSparkleUpdater {
+  final prepared = <String>[];
+  int restarts = 0;
+  int cancellations = 0;
+
+  @override
+  Future<void> prepareUpdate(String identifier, File archive) async {
+    expect(await archive.readAsString(), 'test archive');
+    prepared.add(identifier);
+  }
+
+  @override
+  Future<bool> restartToUpdate() async {
+    restarts++;
+    return true;
+  }
+
+  @override
+  Future<void> cancelPreparedUpdate() async {
+    cancellations++;
+  }
 }

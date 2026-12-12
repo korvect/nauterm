@@ -4,20 +4,31 @@ pub mod licenses;
 pub mod releases;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
-#[serde(rename_all = "snake_case")]
+#[serde(rename_all = "camelCase")]
 pub enum UpdateMode {
     #[default]
     Check,
     Download,
+    InstallOnQuit,
     Manual,
 }
 
 impl UpdateMode {
-    pub const ALL: [Self; 3] = [Self::Check, Self::Download, Self::Manual];
+    pub const ALL: [Self; 4] = [
+        Self::Check,
+        Self::Download,
+        Self::InstallOnQuit,
+        Self::Manual,
+    ];
+
+    pub fn downloads_automatically(self) -> bool {
+        matches!(self, Self::Download | Self::InstallOnQuit)
+    }
 
     pub fn label(self) -> &'static str {
         match self {
             Self::Check => "settings.update.automatic.check",
+            Self::InstallOnQuit => "settings.update.automatic.installOnQuit",
             Self::Download => "settings.update.automatic.download",
             Self::Manual => "settings.update.automatic.manual",
         }
@@ -36,4 +47,24 @@ pub fn platform() -> String {
         other => other,
     };
     format!("{os} · {}", std::env::consts::ARCH)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::UpdateMode;
+
+    #[test]
+    fn update_preferences_match_flutter_and_keep_installation_opt_in() {
+        assert_eq!(UpdateMode::default(), UpdateMode::Check);
+        for (mode, value, downloads) in [
+            (UpdateMode::Check, "check", false),
+            (UpdateMode::Download, "download", true),
+            (UpdateMode::InstallOnQuit, "installOnQuit", true),
+            (UpdateMode::Manual, "manual", false),
+        ] {
+            assert_eq!(serde_json::to_value(mode).unwrap(), value);
+            assert_eq!(mode.downloads_automatically(), downloads);
+            assert_eq!(mode.label(), format!("settings.update.automatic.{value}"));
+        }
+    }
 }
