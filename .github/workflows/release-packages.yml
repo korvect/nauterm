@@ -445,6 +445,12 @@ jobs:
           # Use the native ARM64 MSVC toolchain on windows-11-arm.
           arch: ${{ matrix.arch == 'arm64' && 'arm64' || 'amd64' }}
 
+      # TODO: Remove once the pinned flutter-action can extract Windows SDK archives without unzip.
+      - name: Ensure unzip is available for Flutter setup
+        if: env.RELEASE_CLIENT != 'rust' && matrix.arch == 'x86_64'
+        shell: bash
+        run: command -v unzip >/dev/null || choco install unzip -y --no-progress
+
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         if: env.RELEASE_CLIENT != 'rust' && matrix.arch == 'x86_64'
         with:
