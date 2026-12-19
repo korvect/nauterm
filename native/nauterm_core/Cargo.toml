@@ -66,6 +66,7 @@ serde_json.workspace = true
 sha2.workspace = true
 ssh-cipher = { version = "=0.4.0-rc.0", features = ["tdes"] }
 skrifa = { version = "0.44.0", default-features = false, features = ["std"] }
+tempfile.workspace = true
 tokio = { workspace = true, features = ["io-util", "net", "rt-multi-thread", "sync", "time"] }
 unicode-normalization = "0.1"
 url.workspace = true
@@ -77,7 +78,6 @@ windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }
 nauterm_cmd_integration = { path = "../nauterm_cmd_integration" }
 
 [dev-dependencies]
-tempfile.workspace = true
 opendal = { workspace = true, features = [
     "executors-tokio",
     "services-memory",

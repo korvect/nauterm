@@ -266,6 +266,9 @@ struct SftpRemoteFileVersion {
 #[derive(Clone, Debug, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 enum SftpTaskRequest {
+    AssistantFile {
+        file: crate::ai_capabilities::files::FileTask,
+    },
     Download {
         remote_path: String,
         local_path: String,
@@ -348,6 +351,7 @@ impl SftpTaskRequest {
 
     fn take_sudo_password(&mut self) -> Option<String> {
         match self {
+            Self::AssistantFile { .. } => None,
             Self::Download { sudo_password, .. }
             | Self::Upload { sudo_password, .. }
             | Self::CleanupUpload { sudo_password, .. }
@@ -360,6 +364,7 @@ impl SftpTaskRequest {
 
     fn take_sudo_session_id(&mut self) -> Option<String> {
         match self {
+            Self::AssistantFile { .. } => None,
             Self::Download {
                 sudo_session_id, ..
             }
@@ -391,6 +396,8 @@ const fn default_sftp_transfer_threads() -> usize {
 
 #[derive(Clone, Debug, serde::Serialize)]
 pub struct SftpTaskResult {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
     pub ok: bool,
     pub bytes: u64,
     pub item_kind: String,
@@ -821,6 +828,7 @@ fn execute_sftp_task_blocking_impl(
         Ok(request) => request,
         Err(error) => {
             return SftpTaskResult {
+                text: None,
                 ok: false,
                 bytes: 0,
                 item_kind: "unknown".to_owned(),
@@ -862,6 +870,7 @@ fn execute_sftp_task_blocking_impl(
         .build();
     let Ok(runtime) = runtime_result else {
         return SftpTaskResult {
+            text: None,
             ok: false,
             bytes: 0,
             item_kind: "unknown".to_owned(),
@@ -923,6 +932,7 @@ fn execute_cached_sudo_sftp_task_blocking(
                 password.zeroize();
             }
             return SftpTaskResult {
+                text: None,
                 ok: false,
                 bytes: 0,
                 item_kind: "unknown".to_owned(),
@@ -958,6 +968,7 @@ fn execute_cached_sudo_sftp_task_blocking(
                 cached = None;
                 if sudo_password.is_none() {
                     return SftpTaskResult {
+                        text: None,
                         ok: false,
                         bytes: 0,
                         item_kind: "unknown".to_owned(),
@@ -972,6 +983,7 @@ fn execute_cached_sudo_sftp_task_blocking(
             None => {
                 let Some(sudo_password_value) = sudo_password.as_deref() else {
                     return SftpTaskResult {
+                        text: None,
                         ok: false,
                         bytes: 0,
                         item_kind: "unknown".to_owned(),
@@ -1003,6 +1015,7 @@ fn execute_cached_sudo_sftp_task_blocking(
                     Ok(session) => session,
                     Err(error) => {
                         return SftpTaskResult {
+                            text: None,
                             ok: false,
                             bytes: 0,
                             item_kind: "unknown".to_owned(),
@@ -1052,6 +1065,7 @@ fn execute_cached_sudo_sftp_task_blocking(
             .unwrap_or_default();
         match result {
             Ok((bytes, item_kind)) => SftpTaskResult {
+                text: None,
                 ok: true,
                 bytes,
                 item_kind,
@@ -1059,6 +1073,7 @@ fn execute_cached_sudo_sftp_task_blocking(
                 error: None,
             },
             Err(error) => SftpTaskResult {
+                text: None,
                 ok: false,
                 bytes: 0,
                 item_kind: "unknown".to_owned(),
@@ -1111,6 +1126,7 @@ async fn execute_sftp_request(
     progress: &mut SftpTaskProgress,
 ) -> Result<(u64, String), String> {
     match request {
+        SftpTaskRequest::AssistantFile { .. } => Err("Assistant tasks cannot use sudo.".into()),
         SftpTaskRequest::Download {
             remote_path,
             local_path,
@@ -1186,6 +1202,7 @@ async fn execute_sftp_task(
     compatibility_mode: bool,
 ) -> SftpTaskResult {
     let events = Arc::new(Mutex::new(Vec::<SessionEvent>::new()));
+    let mut text = None;
     let result = async {
         let transfer_threads = request.transfer_threads();
         let mut sudo_password = request.take_sudo_password();
@@ -1232,7 +1249,17 @@ async fn execute_sftp_task(
             password.zeroize();
         }
         let (handle, sftp) = session?;
-        let result = execute_sftp_request(&sftp, request, &mut progress).await;
+        let result = match request {
+            SftpTaskRequest::AssistantFile { file } => {
+                sftp::assistant::execute(&sftp, file, &mut progress)
+                    .await
+                    .map(|content| {
+                        text = content;
+                        (0, "file".to_owned())
+                    })
+            }
+            other => execute_sftp_request(&sftp, other, &mut progress).await,
+        };
         let _ = sftp.close().await;
         let _ = handle
             .disconnect(russh::Disconnect::ByApplication, "", "en")
@@ -1246,6 +1273,7 @@ async fn execute_sftp_task(
         .unwrap_or_default();
     match result {
         Ok((bytes, item_kind)) => SftpTaskResult {
+            text,
             ok: true,
             bytes,
             item_kind,
@@ -1253,6 +1281,7 @@ async fn execute_sftp_task(
             error: None,
         },
         Err(error) => SftpTaskResult {
+            text: None,
             ok: false,
             bytes: 0,
             item_kind: "unknown".to_owned(),

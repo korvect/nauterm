@@ -1,3 +1,4 @@
+pub mod ai_capabilities;
 pub mod application;
 pub mod capture_crypto;
 mod cloud_sync;
