@@ -7,6 +7,7 @@ use sha2::{Digest, Sha256};
 use std::sync::atomic::{AtomicU64, Ordering as AtomicOrdering};
 
 use super::*;
+pub(super) mod assistant;
 #[cfg(all(test, feature = "integration-tests"))]
 mod integration_tests;
 mod local_upload;

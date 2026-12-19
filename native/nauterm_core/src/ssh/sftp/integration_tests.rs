@@ -520,3 +520,99 @@ async fn cancelled_sftp_upload_preserves_destination_and_resumes_owned_staging()
     .await
     .expect("SFTP cancellation fixture timed out");
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn assistant_edits_and_transfers_only_the_reviewed_files() {
+    use crate::ai_capabilities::files::{Action, FileTask};
+    tokio::time::timeout(Duration::from_secs(20), async {
+        let fixture = Fixture::new().await;
+        let (handle, sftp) = fixture.session().await;
+        let local = tempfile::tempdir().unwrap();
+        let directory = local.path().to_str().unwrap().to_owned();
+        let task = |name: &str, action| FileTask {
+            directory: "/".into(),
+            name: name.into(),
+            action,
+        };
+        let edit = |before: Option<&str>, after: &str| {
+            task(
+                "test.conf",
+                Action::Write {
+                    before: before.map(str::to_owned),
+                    after: after.to_owned(),
+                },
+            )
+        };
+        let mut p = progress();
+        assistant::execute(&sftp, edit(None, "a=1"), &mut p)
+            .await
+            .unwrap();
+        assert!(assistant::execute(&sftp, edit(None, "a=2"), &mut p)
+            .await
+            .is_err());
+        assert!(
+            assistant::execute(&sftp, edit(Some("stale"), "a=3"), &mut p)
+                .await
+                .is_err()
+        );
+        assert_eq!(
+            assistant::execute(&sftp, task("test.conf", Action::Read), &mut p)
+                .await
+                .unwrap()
+                .as_deref(),
+            Some("a=1")
+        );
+        assistant::execute(&sftp, edit(Some("a=1"), "a=2"), &mut p)
+            .await
+            .unwrap();
+        let download = task(
+            "test.conf",
+            Action::Download {
+                local_directory: directory.clone(),
+            },
+        );
+        assistant::execute(&sftp, download.clone(), &mut p)
+            .await
+            .unwrap();
+        assert!(assistant::execute(&sftp, download, &mut p).await.is_err());
+        assert_eq!(
+            std::fs::read_to_string(local.path().join("test.conf")).unwrap(),
+            "a=2"
+        );
+        assistant::execute(
+            &sftp,
+            task(
+                "test.conf",
+                Action::Rename {
+                    new_name: "copy.conf".into(),
+                    folder: None,
+                },
+            ),
+            &mut p,
+        )
+        .await
+        .unwrap();
+        let upload = task(
+            "test.conf",
+            Action::Upload {
+                local_directory: directory,
+            },
+        );
+        assistant::execute(&sftp, upload.clone(), &mut p)
+            .await
+            .unwrap();
+        assert!(assistant::execute(&sftp, upload, &mut p).await.is_err());
+        let remote = fixture.root.path();
+        assert_eq!(std::fs::read_dir(remote).unwrap().count(), 2);
+        for name in ["copy.conf", "test.conf"] {
+            assert_eq!(std::fs::read_to_string(remote.join(name)).unwrap(), "a=2");
+        }
+        sftp.close().await.unwrap();
+        handle
+            .disconnect(russh::Disconnect::ByApplication, "", "en")
+            .await
+            .unwrap();
+    })
+    .await
+    .expect("Assistant SFTP fixture timed out");
+}

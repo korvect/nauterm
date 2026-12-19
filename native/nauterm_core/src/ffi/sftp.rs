@@ -173,6 +173,7 @@ pub extern "C" fn nauterm_sftp_execute_task(
             "ok": result.ok,
             "bytes": result.bytes,
             "item_kind": result.item_kind,
+            "text": result.text,
             "events": result.events,
             "error": result.error,
         }))
@@ -189,5 +190,17 @@ pub extern "C" fn nauterm_sftp_close_sudo_session(session_id: *const c_char) -> 
     guard(false, || {
         let session_id = string_from_ptr(session_id).unwrap_or_default();
         ssh::close_sudo_sftp_session(&session_id)
+    })
+}
+
+#[no_mangle]
+pub extern "C" fn nauterm_ai_local_file(request: *const c_char) -> *mut c_char {
+    guard(ptr::null_mut(), || {
+        let result = string_from_ptr(request)
+            .and_then(|args| {
+                serde_json::from_str::<crate::ai_capabilities::files::FileTask>(&args).ok()
+            })
+            .and_then(|file| file.local().ok());
+        json_value_to_c_ptr(serde_json::json!({"ok":result.is_some(),"text":result.flatten()}))
     })
 }
