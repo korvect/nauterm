@@ -110,6 +110,7 @@ impl Chat {
                             .items_center()
                             .gap(px(4.))
                             .child(self.attach_button(cx))
+                            .child(self.permission_picker(cx))
                             .children(self.restore_context_button(cx))
                             .child(self.provider_controls(busy || self.history_loading, cx))
                             .child(

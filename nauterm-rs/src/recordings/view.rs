@@ -320,6 +320,49 @@ impl Logs {
         .detach();
         cx.notify();
     }
+    pub(crate) fn assistant_entries(&self) -> Option<(&[Entry], bool)> {
+        (!self.loading
+            && !self.loading_more
+            && !self.busy
+            && self.deletion.is_none()
+            && self.detail.is_none())
+        .then_some((&self.catalog.entries, self.catalog.has_more))
+    }
+
+    pub(crate) fn assistant_open(
+        &mut self,
+        id: &str,
+        action: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(entry) = self
+            .catalog
+            .entries
+            .iter()
+            .find(|row| row.id == id)
+            .cloned()
+        else {
+            return false;
+        };
+        self.selection = BTreeSet::from([entry.id.clone()]);
+        match action {
+            "details" => self.show(entry, cx),
+            "replay"
+                if !self.catalog.active.contains(id)
+                    && entry.capture_sha256.is_some()
+                    && !entry.capture_file.is_empty() =>
+            {
+                self.preview(entry, window, cx)
+            }
+            "request_delete" if !self.catalog.active.contains(id) => {
+                self.request_row_delete(&entry, cx)
+            }
+            _ => return false,
+        }
+        true
+    }
+
     fn request_row_delete(&mut self, entry: &Entry, cx: &mut Context<Self>) {
         if self.loading || self.loading_more || self.busy {
             return;

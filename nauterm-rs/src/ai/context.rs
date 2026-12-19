@@ -9,7 +9,7 @@ static REDACTIONS: LazyLock<Vec<(Regex, &'static str)>> = LazyLock::new(|| {
     [
         (r"(?is)-----BEGIN [^-]*PRIVATE KEY-----.*?-----END [^-]*PRIVATE KEY-----", "[REDACTED PRIVATE KEY]"),
         (r"(?i)(authorization\s*:\s*(?:bearer|basic)\s+)[^\s]+", "${1}[REDACTED]"),
-        (r#"(?i)([A-Za-z0-9_-]*(?:api[_-]?key|access[_-]?token|auth[_-]?token|password|passwd|secret|token))\s*([=:])\s*(?:"[^"]*"|'[^']*'|[^\s]+)"#, "${1}${2}[REDACTED]"),
+        (r#"(?i)([A-Za-z0-9_-]*(?:api[_-]?key|access[_-]?token|auth[_-]?token|password|passwd|passphrase|secret|token))\s*([=:])\s*(?:"[^"]*"|'[^']*'|[^\s]+)"#, "${1}${2}[REDACTED]"),
         (r"(?i)(https?://[^:/\s]+:)[^@\s]+(@)", "${1}[REDACTED]${2}"),
         (r"sk-[A-Za-z0-9_-]{16,}", "[REDACTED API KEY]"),
         (r"gh[pousr]_[A-Za-z0-9]{20,}", "[REDACTED TOKEN]"),
@@ -76,11 +76,30 @@ pub(super) fn clean(source: &str) -> String {
         };
     }
     // Redact before truncation so trimming cannot expose part of a secret.
-    for (pattern, replacement) in REDACTIONS.iter() {
-        text = pattern.replace_all(&text, *replacement).into_owned();
-    }
+    redact(&mut text);
     text
 }
+
+fn redact(text: &mut String) {
+    for (pattern, replacement) in REDACTIONS.iter() {
+        if let std::borrow::Cow::Owned(cleaned) = pattern.replace_all(text, *replacement) {
+            *text = cleaned;
+        }
+    }
+}
+
+/// Scan individual values, including free text in snippets. Keep JSON field
+/// names and the exact line endings of file contents intact.
+pub(super) fn redact_action_result(value: &mut serde_json::Value) {
+    use serde_json::Value;
+    match value {
+        Value::String(text) => redact(text),
+        Value::Object(fields) => fields.values_mut().for_each(redact_action_result),
+        Value::Array(items) => items.iter_mut().for_each(redact_action_result),
+        _ => {}
+    }
+}
+
 pub fn sanitize(source: &str) -> String {
     let text = clean(source);
     let start = text
@@ -163,6 +182,17 @@ pub fn build(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn redacts_free_text_before_serializing_action_results() {
+        let mut result = serde_json::json!({"items":[{"script":"TOKEN=hidden-value\npassphrase=hidden-value","other":"one\r\ntwo"}]});
+        super::redact_action_result(&mut result);
+        assert_eq!(
+            result["items"][0]["script"],
+            "TOKEN=[REDACTED]\npassphrase=[REDACTED]"
+        );
+        assert_eq!(result["items"][0]["other"], "one\r\ntwo");
+    }
+
     use super::*;
     #[test]
     fn controls_secrets_and_markup_cannot_leak_into_terminal_attachments() {

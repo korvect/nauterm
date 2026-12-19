@@ -6,7 +6,125 @@ use crate::{
     native::CommandTarget,
 };
 use nauterm_core::AiCommandBlockEntry;
+use nauterm_core::ai_capabilities::{READ_TERMINAL_CONTEXT, RUN_TERMINAL_COMMAND};
 use std::collections::BTreeMap;
+
+/// Only live proposals can run automatically. This queue and the per-turn
+/// budget are never serialized or reconstructed from conversation history.
+#[derive(Default)]
+pub(super) struct AutomaticActions {
+    pub(super) batch: std::collections::VecDeque<String>,
+    used: usize,
+}
+
+impl AutomaticActions {
+    fn next(
+        &mut self,
+        entry: &AiConversationEntry,
+        allow: impl Fn(&str, &serde_json::Value) -> bool,
+    ) -> Option<String> {
+        if self.used >= 8 {
+            self.batch.clear();
+            return None;
+        }
+        while let Some(id) = self.batch.pop_front() {
+            let Some(call) = entry
+                .messages
+                .last()?
+                .tool_calls
+                .iter()
+                .find(|call| call["id"] == id)
+            else {
+                continue;
+            };
+            if allow(call["name"].as_str()?, &call["arguments"])
+                && entry
+                    .command_blocks
+                    .iter()
+                    .any(|block| block.tool_call_id == id && block.status == "pending")
+            {
+                self.used += 1;
+                return Some(id);
+            }
+        }
+        None
+    }
+}
+
+pub struct AppRequest {
+    pub name: String,
+    pub arguments: serde_json::Value,
+    pub cancel: Cancel,
+    pub reply: async_channel::Sender<Result<serde_json::Value>>,
+}
+
+pub enum ApprovedAction {
+    Application {
+        caller: async_channel::Sender<AppRequest>,
+        call: Box<tools::Call>,
+    },
+    Command(CommandTarget),
+    Context {
+        owner: CommandOwner,
+        content: String,
+    },
+}
+
+impl ApprovedAction {
+    async fn execute(self, command: String, cancel: Cancel) -> Result<terminal_runner::Execution> {
+        match self {
+            Self::Application { caller, call } => {
+                let (reply, response) = async_channel::bounded(1);
+                let start = chrono::Utc::now().timestamp_millis();
+                ensure!(!cancel.cancelled(), "Action cancelled.");
+                caller
+                    .send(AppRequest {
+                        name: call.name,
+                        arguments: call.arguments,
+                        cancel: cancel.clone(),
+                        reply,
+                    })
+                    .await
+                    .map_err(|_| anyhow::anyhow!("Workspace closed."))?;
+                let mut result = response.recv().await.context("Workspace closed.")??;
+                crate::ai::context::redact_action_result(&mut result);
+                let failed = result["ok"] == false;
+                let output = serde_json::to_string(&result)?;
+                ensure!(output.len() <= 65536, "The result exceeds the size limit.");
+                Ok(terminal_runner::Execution {
+                    output: if cancel.cancelled() {
+                        String::new()
+                    } else {
+                        output
+                    },
+                    exit_code: Some(i64::from(failed)),
+                    started_at: start,
+                    finished_at: chrono::Utc::now().timestamp_millis(),
+                    cancelled: cancel.cancelled(),
+                    tracked: true,
+                })
+            }
+            Self::Command(target) => terminal_runner::run(target, command, cancel).await,
+            Self::Context { owner, content } => {
+                ensure!(owner.ready(), "The terminal session is closed.");
+                ensure!(!content.is_empty(), "No terminal context is available.");
+                let now = chrono::Utc::now().timestamp_millis();
+                Ok(terminal_runner::Execution {
+                    output: if cancel.cancelled() {
+                        String::new()
+                    } else {
+                        content
+                    },
+                    exit_code: Some(0),
+                    started_at: now,
+                    finished_at: now,
+                    cancelled: cancel.cancelled(),
+                    tracked: true,
+                })
+            }
+        }
+    }
+}
 
 pub(super) fn unresolved(entry: &AiConversationEntry) -> bool {
     entry
@@ -48,7 +166,7 @@ pub(super) fn supported(entry: &AiConversationEntry) -> Result<()> {
         let call = calls
             .remove(&block.tool_call_id)
             .context("A command does not match its original tool call.")?;
-        let arguments = call.terminal()?;
+        let arguments = call.review()?;
         ensure!(
             arguments.command == block.command.replace("\r\n", "\n").trim(),
             "The command changed since it was proposed."
@@ -75,8 +193,10 @@ pub(super) fn supported(entry: &AiConversationEntry) -> Result<()> {
 }
 pub(super) fn propose(entry: &mut AiConversationEntry, calls: Vec<tools::Call>) -> Result<()> {
     ensure!(
-        entry.scope == "terminal",
-        "Only terminal conversations can propose commands."
+        entry.scope == "terminal"
+            || calls.iter().all(|call| call.name != RUN_TERMINAL_COMMAND
+                || call.arguments.get("terminal_id").is_some()),
+        "A workspace command requires an explicit terminal."
     );
     tools::validate_history(&entry.messages)?;
     let mut existing: std::collections::BTreeSet<_> = entry
@@ -91,7 +211,7 @@ pub(super) fn propose(entry: &mut AiConversationEntry, calls: Vec<tools::Call>) 
     let mut sequence = next_sequence(entry)?;
     let mut blocks = vec![];
     for call in &calls {
-        let arguments = call.terminal()?;
+        let arguments = call.review()?;
         blocks.push(serde_json::from_value::<AiCommandBlockEntry>(json!({
             "uuid":uuid::Uuid::new_v4().to_string(),"tool_call_id":call.id,"command":arguments.command,"explanation":arguments.explanation,"status":"pending","sequence":sequence
         }))?);
@@ -128,9 +248,33 @@ fn tool_result(block: &AiCommandBlockEntry, call: &tools::Call) -> serde_json::V
             .and_then(chrono::DateTime::from_timestamp_millis)
             .map(|date| date.to_rfc3339())
     };
-    let content = json!({"command":block.command,"explanation":block.explanation,"exit_code":block.exit_code,"output":block.output,"error":block.error,
-        "started_at":date(block.started_at),"finished_at":date(block.finished_at),"cancelled":block.status == "cancelled","skipped":block.status == "skipped","submitted":submitted,"result_tracked":block.exit_code.is_some()}).to_string();
-    let mut result = json!({"tool_call_id":block.tool_call_id,"name":tools::NAME,"content":content,"is_error":!matches!(block.status.as_str(),"succeeded"|"submitted")});
+    let content = if matches!(
+        call.name.as_str(),
+        RUN_TERMINAL_COMMAND | READ_TERMINAL_CONTEXT
+    ) {
+        json!({
+            "terminal_id": call.arguments.get("terminal_id"),
+            "command": block.command, "explanation": block.explanation,
+            "exit_code": block.exit_code, "output": block.output, "error": block.error,
+            "started_at": date(block.started_at), "finished_at": date(block.finished_at),
+            "cancelled": block.status == "cancelled", "skipped": block.status == "skipped",
+            "submitted": submitted, "result_tracked": block.exit_code.is_some()
+        })
+    } else {
+        let mut payload = json!({"status": block.status});
+        if block.status != "cancelled"
+            && let Some(output) = &block.output
+            && let Ok(value) = serde_json::from_str(output)
+        {
+            payload["result"] = value;
+        }
+        if let Some(error) = &block.error {
+            payload["error"] = json!(error);
+        }
+        payload
+    }
+    .to_string();
+    let mut result = json!({"tool_call_id":block.tool_call_id,"name":call.name,"content":content,"is_error":!matches!(block.status.as_str(),"succeeded"|"submitted")});
     if call.omit_provider_id {
         result["omit_provider_id"] = true.into();
     }
@@ -230,14 +374,54 @@ impl Session {
     pub fn matches_host(&self, host: Option<&str>) -> bool {
         self.data.lock().unwrap().entry.host_uuid.as_deref() == host
     }
+    pub fn matches_caller(&self, caller: &async_channel::Sender<AppRequest>) -> bool {
+        self.data
+            .lock()
+            .unwrap()
+            .targets
+            .actions
+            .as_ref()
+            .is_some_and(|channel| channel.same_channel(caller))
+    }
     pub fn has_unresolved(&self) -> bool {
         unresolved(&self.data.lock().unwrap().entry)
     }
-    pub fn review(
+    pub fn take_automatic_action(
         &self,
-        id: &str,
-        fallback: Option<CommandOwner>,
-    ) -> Result<(CommandOwner, String)> {
+        allow: impl Fn(&str, &serde_json::Value) -> bool,
+    ) -> Option<String> {
+        let mut state = self.data.lock().unwrap();
+        if state.automatic.batch.is_empty() || state.cancel.is_some() {
+            return None;
+        }
+        if state.error.is_some()
+            || state.stopped
+            || state.stop_requested
+            || state.revision != state.saved_revision
+            || !state.supported
+        {
+            state.automatic.batch.clear();
+            return None;
+        }
+        let Data {
+            automatic, entry, ..
+        } = &mut *state;
+        automatic.next(entry, allow)
+    }
+
+    pub fn tool_info(&self, id: &str) -> Option<(String, serde_json::Value)> {
+        let state = self.data.lock().unwrap();
+        let call = state
+            .entry
+            .messages
+            .iter()
+            .rev()
+            .flat_map(|m| &m.tool_calls)
+            .find(|call| call["id"] == id)?;
+        Some((call["name"].as_str()?.to_owned(), call["arguments"].clone()))
+    }
+
+    pub fn review(&self, id: &str) -> Result<(Option<CommandOwner>, tools::Call)> {
         let state = self.data.lock().unwrap();
         ensure!(
             !self.released.load(Ordering::Acquire) && !SHUTTING_DOWN.load(Ordering::Acquire),
@@ -250,30 +434,91 @@ impl Session {
                 && !running(&state.entry),
             "Finish or save the current operation first."
         );
-        ensure!(
-            state.entry.scope == "terminal",
-            "This conversation is not bound to a terminal."
-        );
         let block = state
             .entry
             .command_blocks
             .iter()
             .find(|block| block.tool_call_id == id && block.status == "pending")
             .context("The command is no longer pending review.")?;
+        let call = tools::pending_calls(&state.entry.messages)?
+            .into_iter()
+            .find(|call| call.id == id)
+            .context("The original tool call is unavailable.")?;
+        ensure!(
+            call.review()?.command == block.command,
+            "The action changed before approval."
+        );
+        if !matches!(
+            call.name.as_str(),
+            RUN_TERMINAL_COMMAND | READ_TERMINAL_CONTEXT
+        ) {
+            ensure!(
+                state
+                    .targets
+                    .actions
+                    .as_ref()
+                    .is_some_and(|tx| !tx.is_closed()),
+                "The original workspace is unavailable."
+            );
+            state
+                .targets
+                .registry()
+                .validate(&call.name, &call.arguments)
+                .map_err(anyhow::Error::msg)?;
+            return Ok((None, call));
+        }
+        let key = call.arguments["terminal_id"].as_str().unwrap_or_default();
         let owner = state
-            .command_owner
-            .clone()
-            .or(fallback)
+            .targets
+            .terminals
+            .get(key)
+            .cloned()
             .context("Connect the original terminal before running this command.")?;
         owner.validate()?;
-        Ok((owner, block.command.replace("\r\n", "\n")))
+        Ok((Some(owner), call))
     }
-    pub fn execute(self: &Arc<Self>, id: String, target: CommandTarget) -> Result<()> {
-        let (owner, command) = self.review(&id, Some(target.owner.clone()))?;
-        ensure!(
-            owner.same(&target.owner),
-            "The terminal connection changed. Review a new command before running it."
-        );
+
+    pub fn execute(
+        self: &Arc<Self>,
+        actions: Vec<(String, ApprovedAction)>,
+        parallel: bool,
+    ) -> Result<()> {
+        use futures_util::{StreamExt, stream};
+        ensure!(!actions.is_empty(), "No actions were selected.");
+        let mut owners: Vec<CommandOwner> = Vec::new();
+        let mut jobs = Vec::new();
+        let mut ids = std::collections::BTreeSet::new();
+        let multi = actions.len() > 1;
+        for (id, action) in actions {
+            ensure!(ids.insert(id.clone()), "Duplicate approval.");
+            let (owner, call) = self.review(&id)?;
+            let Some(owner) = owner else {
+                ensure!(
+                    !multi
+                        && matches!(&action,ApprovedAction::Application{call:original,caller} if **original==call && self.matches_caller(caller)),
+                    "The request changed before approval."
+                );
+                jobs.push((id, action, call.review()?.command));
+                continue;
+            };
+            let target = match &action {
+                ApprovedAction::Command(target) if call.name == RUN_TERMINAL_COMMAND => {
+                    &target.owner
+                }
+                ApprovedAction::Context { owner, .. }
+                    if !multi && call.name == READ_TERMINAL_CONTEXT =>
+                {
+                    owner
+                }
+                _ => anyhow::bail!("The action does not match the reviewed capability."),
+            };
+            ensure!(
+                owner.same(target) && !owners.iter().any(|other| owner.same(other)),
+                "Review each command for the same terminal separately."
+            );
+            owners.push(owner);
+            jobs.push((id, action, call.review()?.command));
+        }
         let cancel = Cancel::new();
         let (done, idle) = async_channel::bounded::<()>(1);
         {
@@ -282,17 +527,28 @@ impl Session {
                 state.cancel.is_none() && state.revision == state.saved_revision,
                 "Finish or save the current operation first."
             );
-            let block = state
-                .entry
-                .command_blocks
-                .iter_mut()
-                .find(|block| block.tool_call_id == id && block.status == "pending")
-                .context("The command changed before approval.")?;
-            block.status = "running".into();
-            block.started_at = Some(chrono::Utc::now().timestamp_millis());
-            block.error = None;
-            state.command_owner = Some(owner);
-            state.active_command = Some(id.clone());
+            ensure!(
+                !self.released.load(Ordering::Acquire)
+                    && !SHUTTING_DOWN.load(Ordering::Acquire)
+                    && jobs
+                        .iter()
+                        .all(
+                            |(id, _, command)| state.entry.command_blocks.iter().any(|b| b
+                                .tool_call_id
+                                == *id
+                                && b.command == *command
+                                && b.status == "pending")
+                        ),
+                "The request changed before approval."
+            );
+            for block in &mut state.entry.command_blocks {
+                if ids.contains(&block.tool_call_id) {
+                    block.status = "running".into();
+                    block.started_at = Some(chrono::Utc::now().timestamp_millis());
+                    block.error = None;
+                }
+            }
+            state.executing_actions = true;
             state.cancel = Some(cancel.clone());
             state.idle = Some(idle);
             state.error = None;
@@ -306,26 +562,35 @@ impl Session {
             // A failed optimistic save leaves the command pending and sends no input.
             if let Err(error) = session.persist().await {
                 let mut state = session.data.lock().unwrap();
-                if let Some(block) = state
-                    .entry
-                    .command_blocks
-                    .iter_mut()
-                    .find(|block| block.tool_call_id == id)
-                {
-                    block.status = "pending".into();
-                    block.started_at = None;
+                for block in &mut state.entry.command_blocks {
+                    if ids.contains(&block.tool_call_id) {
+                        block.status = "pending".into();
+                        block.started_at = None;
+                    }
                 }
                 state.commands_changed();
                 state.error = Some(error.to_string());
-                state.active_command = None;
+                state.executing_actions = false;
                 state.cancel = None;
                 drop(state);
                 session.notify();
                 drop(done);
                 return;
             }
-            let result = terminal_runner::run(target, command, cancel.clone()).await;
-            {
+            let concurrency = if parallel { jobs.len() } else { 1 };
+            let mut results = stream::iter(jobs.into_iter().map(|(id, action, command)| {
+                let cancel = cancel.clone();
+                async move {
+                    let result = if cancel.cancelled() {
+                        Err(anyhow::anyhow!("Stopped before execution."))
+                    } else {
+                        action.execute(command, cancel).await
+                    };
+                    (id, result)
+                }
+            }))
+            .buffer_unordered(concurrency);
+            while let Some((id, result)) = results.next().await {
                 let mut state = session.data.lock().unwrap();
                 if let Some(block) = state
                     .entry
@@ -371,7 +636,12 @@ impl Session {
                     }
                 }
                 state.commands_changed();
-                state.active_command = None;
+                drop(state);
+                session.notify();
+            }
+            {
+                let mut state = session.data.lock().unwrap();
+                state.executing_actions = false;
                 state.stopped = cancel.cancelled();
                 if state.stop_requested {
                     match cancel_pending(&mut state.entry) {
@@ -461,7 +731,7 @@ impl Session {
                 messages,
                 cancel,
                 prepared: None,
-                target: state.command_owner.clone(),
+                target: state.targets.clone(),
                 done,
             }
         };
@@ -486,6 +756,101 @@ mod tests {
     }
     fn call(id: &str) -> tools::Call {
         serde_json::from_value(json!({"id":id,"name":tools::NAME,"arguments":{"command":"pwd","explanation":"Read the directory"}})).unwrap()
+    }
+    #[test]
+    fn automatic_actions_are_bounded_and_consume_fresh_proposals_only() -> Result<()> {
+        let mut entry = entry();
+        let list: tools::Call = serde_json::from_value(
+            json!({"id":"list","name":"list_sftp_files","arguments":{"pane":"left","explanation":"List files"}}),
+        )?;
+        propose(&mut entry, vec![call("cmd"), list])?;
+        let balanced = |name: &str, _: &serde_json::Value| {
+            nauterm_core::ai_capabilities::definition(name).is_some_and(|d| d.balanced)
+        };
+        let mut queue = AutomaticActions::default();
+        assert_eq!(queue.next(&entry, balanced), None);
+        queue.batch = ["cmd".into(), "list".into()].into();
+        assert_eq!(queue.next(&entry, balanced).as_deref(), Some("list"));
+        assert_eq!(queue.next(&entry, balanced), None);
+        queue.batch.push_back("list".into());
+        assert_eq!(queue.next(&entry, |_, _| false), None);
+        assert_eq!(queue.next(&entry, balanced), None);
+        queue.used = 8;
+        queue.batch.push_back("list".into());
+        assert_eq!(queue.next(&entry, balanced), None);
+        Ok(())
+    }
+
+    #[test]
+    fn application_reviews_keep_their_original_names_and_arguments() -> Result<()> {
+        let mut entry = entry();
+        entry.scope = "workspace".into();
+        let read: tools::Call = serde_json::from_value(
+            json!({"id":"list","name":"list_sftp_files","arguments":{"pane":"left","explanation":"List selected items"}}),
+        )?;
+        let patch: tools::Call = serde_json::from_value(
+            json!({"id":"patch","name":"update_workspace_draft","arguments":{"name":"new","explanation":"Rename","draft_token":"draft"}}),
+        )?;
+        propose(&mut entry, vec![read, patch])?;
+        assert_eq!(
+            entry.command_blocks[1].command,
+            "update_workspace_draft\n{\n  \"draft_token\": \"draft\",\n  \"name\": \"new\"\n}"
+        );
+        supported(&entry)?;
+        entry.command_blocks[0].status = "succeeded".into();
+        entry.command_blocks[0].exit_code = Some(0);
+        entry.command_blocks[0].output = Some("{}".into());
+        entry.command_blocks[1].status = "skipped".into();
+        assert!(append_results(&mut entry)?);
+        tools::validate_history(&entry.messages)?;
+        supported(&entry)?;
+        let read = entry
+            .messages
+            .iter()
+            .find_map(|m| m.tool_result.as_ref())
+            .unwrap();
+        let payload: serde_json::Value = serde_json::from_str(read["content"].as_str().unwrap())?;
+        assert_eq!(payload, json!({"status":"succeeded","result":{}}));
+        assert_eq!(
+            entry.messages.last().unwrap().tool_result.as_ref().unwrap()["name"],
+            "update_workspace_draft"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn workspace_results_identify_each_terminal_in_proposal_order() -> Result<()> {
+        let mut entry = entry();
+        entry.scope = "workspace".to_string();
+        assert!(propose(&mut entry, vec![call("implicit")]).is_err());
+        let mut command = call("first");
+        command.arguments["terminal_id"] = json!("t2");
+        let context = serde_json::from_value(json!({"id":"second","name":READ_TERMINAL_CONTEXT,
+            "arguments":{"terminal_id":"t1","source":"selection","explanation":"Compare"}}))?;
+        propose(&mut entry, vec![command, context])?;
+        supported(&entry)?;
+        entry.command_blocks[1].status = "skipped".into();
+        assert!(!append_results(&mut entry)?);
+        entry.command_blocks[0].status = "submitted".into();
+        assert!(append_results(&mut entry)?);
+        tools::validate_history(&entry.messages)?;
+        supported(&entry)?;
+        let results = entry
+            .messages
+            .iter()
+            .filter_map(|m| m.tool_result.as_ref())
+            .collect::<Vec<_>>();
+        assert_eq!(results.len(), 2);
+        for (result, (name, id)) in results
+            .iter()
+            .zip([(RUN_TERMINAL_COMMAND, "t2"), (READ_TERMINAL_CONTEXT, "t1")])
+        {
+            assert_eq!(result["name"], name);
+            let content: serde_json::Value =
+                serde_json::from_str(result["content"].as_str().unwrap())?;
+            assert_eq!(content["terminal_id"], id);
+        }
+        Ok(())
     }
     #[test]
     fn proposals_wait_for_every_review_and_results_are_appended_once() -> Result<()> {

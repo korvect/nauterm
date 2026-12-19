@@ -42,7 +42,10 @@ mod text;
 
 gpui_kit::actions!(terminal, [Find]);
 
+type AiMenu = Box<dyn Fn(&App) -> crate::components::menu::Menu>;
+
 pub struct Terminal {
+    pub(crate) ai_menu: Option<AiMenu>,
     pub(crate) session: Session,
     connection: ConnectionState,
     network: network::Status,
@@ -107,6 +110,19 @@ pub struct TerminalDirectoryChanged(pub Option<String>);
 impl EventEmitter<TerminalDirectoryChanged> for Terminal {}
 
 impl Terminal {
+    pub(crate) fn ai_recent_output(&self) -> String {
+        if !self.ai_target_available() {
+            return String::new();
+        }
+        let start = (i64::from(self.frame.history_lines) - i64::from(self.frame.display_offset))
+            * i64::from(self.frame.columns);
+        self.session
+            .selected_text(
+                start,
+                start + i64::from(self.frame.rows) * i64::from(self.frame.columns),
+            )
+            .unwrap_or_default()
+    }
     pub fn ai_context(&self, preferences: &crate::ai::Preferences) -> String {
         if !self.ai_context_available() {
             return String::new();
@@ -119,15 +135,7 @@ impl Terminal {
             String::new()
         };
         let recent = if preferences.include_recent_output {
-            let start = (i64::from(self.frame.history_lines)
-                - i64::from(self.frame.display_offset))
-                * i64::from(self.frame.columns);
-            self.session
-                .selected_text(
-                    start,
-                    start + i64::from(self.frame.rows) * i64::from(self.frame.columns),
-                )
-                .unwrap_or_default()
+            self.ai_recent_output()
         } else {
             String::new()
         };
@@ -168,8 +176,11 @@ impl Terminal {
         });
         (selection, true)
     }
+    pub(crate) fn ai_target_available(&self) -> bool {
+        self.ai_context_available() && !self.frame.alternate_screen
+    }
     pub(crate) fn ai_owner(&self) -> Option<crate::native::CommandOwner> {
-        (self.ai_context_available() && !self.frame.alternate_screen)
+        self.ai_target_available()
             .then(|| self.session.command_owner())
     }
     pub(crate) fn prepare_ai_command(
@@ -379,6 +390,7 @@ impl Terminal {
         let prediction = prediction::State::new(&logs);
         let mut terminal = Self {
             session,
+            ai_menu: None,
             connection: ConnectionState {
                 phase: Phase::Completing,
                 logs,

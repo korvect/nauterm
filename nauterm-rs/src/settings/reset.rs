@@ -52,6 +52,7 @@ impl Values {
         }
         if scope.includes(Page::Ai) {
             self.ai.include_selection = defaults.ai.include_selection;
+            self.ai.tool_permissions = defaults.ai.tool_permissions;
             self.ai.include_recent_output = defaults.ai.include_recent_output;
         }
         if scope.includes(Page::Sync) {
@@ -121,6 +122,10 @@ impl Settings {
         self.values.reset(scope, &defaults);
         self.error = None;
         self.reset_pending = Some(scope);
+        if scope.includes(Page::Ai) {
+            self.tool_permissions
+                .set_selected(Some(self.values.ai.tool_permissions), window, cx);
+        }
         if scope.includes(Page::General) {
             self.values.dark = self.values.theme.dark(window.appearance());
             self.host_icons
@@ -220,6 +225,7 @@ mod tests {
         values.terminal_preferences.ssh_keepalive_seconds = 90;
         values.recordings.capture = !values.recordings.capture;
         values.ai.include_selection = false;
+        values.ai.tool_permissions = ToolPermissions::Ask;
         values.ai.include_recent_output = false;
         values.ai.presets_url = "https://example.invalid/custom-presets.json".into();
         values.sftp.show_hidden_files = true;
@@ -272,6 +278,7 @@ mod tests {
                 }
                 Page::Ai => {
                     expected.ai.include_selection = defaults.ai.include_selection;
+                    expected.ai.tool_permissions = defaults.ai.tool_permissions;
                     expected.ai.include_recent_output = defaults.ai.include_recent_output;
                 }
                 Page::Shortcuts => unreachable!(),

@@ -157,7 +157,11 @@ impl Nauterm {
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.page != Page::Sessions || self.overview || self.active_terminal() != Some(tab_id) {
+        if self.terminal_assistant_docked()
+            || self.page != Page::Sessions
+            || self.overview
+            || self.active_terminal() != Some(tab_id)
+        {
             return;
         }
         let Some(tab) = self.terminals.iter_mut().find(|tab| {

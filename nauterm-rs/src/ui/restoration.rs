@@ -521,11 +521,24 @@ impl Nauterm {
         for workspace in &snapshot.workspaces {
             for tab in &workspace.tabs {
                 if let Some(root) = self.restored_layout(&tab.layout, restore_resources) {
+                    // Older snapshots stored an open assistant as a per-tab tool.
+                    let mut tools = tab.tools;
+                    if let Some(saved) = tools
+                        && saved.mode == crate::recovery::TerminalTool::Ai
+                    {
+                        if saved.open {
+                            let assistant =
+                                self.workspace_assistants.entry(workspace.id).or_default();
+                            assistant.open = true;
+                            assistant.width = saved.width;
+                        }
+                        tools = None;
+                    }
                     self.terminals.push(TerminalTab {
                         id: tab.id,
                         workspace: workspace.id,
                         show_sftp: tab.show_sftp,
-                        tools: super::terminal_files::ToolsState::restore(tab.tools),
+                        tools: super::terminal_files::ToolsState::restore(tools),
                         tree: PaneTree::from_root(root, tab.selected_pane),
                     });
                 }

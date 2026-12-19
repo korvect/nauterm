@@ -1,8 +1,56 @@
 use super::*;
+use crate::ai::history::ApprovedAction;
 use crate::components::{motion::mix, selectable_text};
 use crate::typography::FontWeights;
 use crate::{ai::history::View, native::CommandOwner};
 use nauterm_core::AiCommandBlockEntry;
+use nauterm_core::ai_capabilities::{READ_TERMINAL_CONTEXT, RUN_TERMINAL_COMMAND};
+
+// Scope includes the endpoint, directory and pane generation. A grant can
+// never authorize a different file or a write to the same file.
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) struct FileGrant {
+    pane: String,
+    scope: String,
+    name: String,
+}
+
+impl FileGrant {
+    fn from_read(tool: &str, args: &serde_json::Value) -> Option<Self> {
+        if tool != "read_sftp_text" {
+            return None;
+        }
+        Some(Self {
+            pane: args["pane"].as_str()?.to_owned(),
+            scope: args["scope"].as_str()?.to_owned(),
+            name: args["name"].as_str()?.to_owned(),
+        })
+    }
+}
+
+fn action_summary(label: &str, arguments: &serde_json::Value) -> String {
+    use std::fmt::Write;
+    let mut summary = label.to_owned();
+    if let Some(fields) = arguments.as_object() {
+        let mut fields = fields.iter().collect::<Vec<_>>();
+        fields.sort_unstable_by_key(|(name, _)| *name);
+        for (name, value) in fields {
+            if !matches!(name.as_str(), "explanation" | "draft_token") {
+                let _ = write!(summary, "\n{name} = {value}");
+            }
+        }
+    }
+    summary
+}
+
+fn command_target_row(number: Option<u64>) -> Div {
+    div()
+        .flex()
+        .items_center()
+        .min_w_0()
+        .gap(px(6.))
+        .when_some(number, |row, id| row.child(terminal_orb(id)))
+}
 
 fn command_duration(start: i64, end: i64) -> String {
     let seconds = end.saturating_sub(start).max(0) / 1000;
@@ -81,17 +129,40 @@ fn command_action(id: String, label: &str, primary: bool, disabled: bool, p: Pal
 
 impl Chat {
     pub(super) fn command_owner(&self, cx: &App) -> Option<CommandOwner> {
-        if self.scope != Scope::Terminal
+        if !self.attached.uses_current()
+            || self.source.scope() != Scope::Terminal
             || self
                 .session
                 .as_ref()
-                .is_none_or(|session| !session.matches_host(self.host_uuid.as_deref()))
+                .is_none_or(|session| !session.matches_host(self.source.host_uuid().as_deref()))
         {
             return None;
         }
         self.source.owner(cx)
     }
-    fn run_command(&mut self, id: String, cx: &mut Context<Self>) {
+    fn balanced(&self) -> bool {
+        self.permission_override
+            .unwrap_or(self.defaults.tool_permissions)
+            == ToolPermissions::Balanced
+    }
+
+    pub(super) fn run_automatic_action(&mut self, cx: &mut Context<Self>) {
+        let Some(session) = &self.session else { return };
+        // Consume the decision once, even when review is required. A later
+        // settings change must never approve an old review card.
+        let next = session.take_automatic_action(|name, args| {
+            self.balanced()
+                && (nauterm_core::ai_capabilities::definition(name)
+                    .is_some_and(|tool| tool.balanced)
+                    || FileGrant::from_read(name, args)
+                        .is_some_and(|grant| self.shared_files.contains(&grant)))
+        });
+        if let Some(id) = next {
+            self.run_commands(vec![id], false, cx);
+        }
+    }
+
+    fn run_commands(&mut self, ids: Vec<String>, parallel: bool, cx: &mut Context<Self>) {
         if self.busy() || self.history_loading || self.editor.is_some() {
             return;
         }
@@ -100,12 +171,146 @@ impl Chat {
                 .session
                 .as_ref()
                 .ok_or_else(|| anyhow::anyhow!("The conversation is unavailable."))?;
-            let (owner, _) = session.review(&id, self.command_owner(cx))?;
-            let target = self.source.prepare(&owner, cx)?;
-            session.execute(id, target)
+            let mut actions = Vec::new();
+            for id in ids {
+                let (owner, call) = session.review(&id)?;
+                let Some(owner) = owner else {
+                    let caller = self
+                        .actions
+                        .clone()
+                        .ok_or_else(|| anyhow::anyhow!("Workspace unavailable."))?;
+                    actions.push((
+                        id,
+                        ApprovedAction::Application {
+                            caller,
+                            call: Box::new(call),
+                        },
+                    ));
+                    continue;
+                };
+                let key = call.arguments["terminal_id"].as_str().unwrap_or_default();
+                let source = self
+                    .source_for(key, &owner, cx)
+                    .ok_or_else(|| anyhow::anyhow!("The terminal connection changed."))?;
+                let action = match call.name.as_str() {
+                    RUN_TERMINAL_COMMAND => ApprovedAction::Command(source.prepare(&owner, cx)?),
+                    READ_TERMINAL_CONTEXT => {
+                        anyhow::ensure!(
+                            call.arguments["source"] != "recent_output"
+                                || (self.context.include_recent_output
+                                    && self.attached.includes_output(key)),
+                            "ai.error.invalidTool"
+                        );
+                        let mut preferences = self.context.clone();
+                        preferences.include_selection &= call.arguments["source"] == "selection";
+                        preferences.include_recent_output &=
+                            call.arguments["source"] == "recent_output";
+                        ApprovedAction::Context {
+                            owner,
+                            content: source.capture(&preferences, cx),
+                        }
+                    }
+                    _ => anyhow::bail!("This capability is unavailable."),
+                };
+                actions.push((id, action));
+            }
+            session.execute(actions, parallel)
         })();
         self.error = result.err().map(|error| error.to_string());
         cx.notify();
+    }
+    pub(super) fn batch_review(
+        &self,
+        blocks: &[std::sync::Arc<AiCommandBlockEntry>],
+        view: &View,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        if view.busy
+            || !view.supported
+            || self.history_loading
+            || self.editor.is_some()
+            || blocks.len() < 2
+        {
+            return None;
+        }
+        let session = self.session.as_ref()?;
+        let mut targets = std::collections::BTreeSet::new();
+        let mut rows = vec![];
+        let mut ids = vec![];
+        for block in blocks.iter().filter(|b| b.status == "pending") {
+            let (owner, call) = session.review(&block.tool_call_id).ok()?;
+            let owner = owner?;
+            let key = call.arguments["terminal_id"].as_str()?;
+            if call.name != RUN_TERMINAL_COMMAND || !targets.insert(key.to_owned()) {
+                return None;
+            }
+            self.source_for(key, &owner, cx)?;
+            ids.push(block.tool_call_id.clone());
+            rows.push((
+                terminal_strip::terminal_number(key),
+                format!("{} · {key}", owner.label),
+                block.command.clone(),
+            ));
+        }
+        if ids.len() < 2 {
+            return None;
+        }
+        let p = self.palette();
+        let reviewing = ids == self.reviewed_actions;
+        let mut panel = div().flex().flex_col().gap(px(6.)).text_size(px(12.));
+        if reviewing {
+            for (number, label, command) in rows {
+                panel = panel
+                    .child(
+                        command_target_row(number)
+                            .text_color(p.accent)
+                            .child(div().min_w_0().child(label)),
+                    )
+                    .child(
+                        div()
+                            .w_full()
+                            .whitespace_normal()
+                            .text_color(p.text)
+                            .child(command),
+                    );
+            }
+        }
+        let mut buttons = div().flex().flex_wrap().gap(px(6.)).child(
+            command_action(
+                "ai-batch-review".into(),
+                if reviewing {
+                    "common.action.cancel"
+                } else {
+                    "ai.action.reviewAll"
+                },
+                false,
+                false,
+                p,
+            )
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.reviewed_actions = if reviewing { Vec::new() } else { ids.clone() };
+                cx.notify();
+            })),
+        );
+        if reviewing {
+            for (parallel, label) in [
+                (false, "ai.action.runSequentially"),
+                (true, "ai.action.runInParallel"),
+            ] {
+                let approved = self.reviewed_actions.clone();
+                buttons = buttons.child(
+                    command_action(format!("ai-batch-{parallel}"), label, true, false, p).on_click(
+                        cx.listener(move |this, _, _, cx| {
+                            if this.reviewed_actions == approved {
+                                this.reviewed_actions.clear();
+                                this.run_commands(approved.clone(), parallel, cx);
+                            }
+                        }),
+                    ),
+                );
+            }
+        }
+        Some(panel.child(buttons).into_any_element())
     }
     fn skip_command(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
         if self.busy() || self.history_loading || self.editor.is_some() {
@@ -166,7 +371,6 @@ impl Chat {
         &mut self,
         block: &AiCommandBlockEntry,
         view: &View,
-        current: Option<&CommandOwner>,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let p = self.palette();
@@ -183,19 +387,39 @@ impl Chat {
             || !view.supported
             || running
             || another_running;
-        let mine = view.active_command.as_deref() == Some(id.as_str());
-        let matches = current.is_some_and(|current| {
-            view.command_owner
+        let mine = running && view.executing_actions;
+        let (tool, arguments) = self
+            .session
+            .as_ref()
+            .and_then(|s| s.tool_info(&id))
+            .unwrap_or_default();
+        let key = arguments["terminal_id"]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned();
+        let read = tool == READ_TERMINAL_CONTEXT;
+        let app = !matches!(tool.as_str(), READ_TERMINAL_CONTEXT | RUN_TERMINAL_COMMAND);
+        use nauterm_core::ai_capabilities::{Effect, definition};
+        let effect = definition(&tool).map(|d| d.effect);
+        let available = block.status == "pending"
+            && self
+                .session
                 .as_ref()
-                .is_none_or(|owner| owner.same(current) && owner.validate().is_ok())
-        });
-        let available = matches && view.entry.host_uuid == self.host_uuid;
+                .is_some_and(|session| match session.review(&id) {
+                    Ok((Some(owner), _)) => self.source_for(&key, &owner, cx).is_some(),
+                    Ok((None, _)) => self
+                        .actions
+                        .as_ref()
+                        .is_some_and(|caller| session.matches_caller(caller)),
+                    Err(_) => false,
+                });
         let elapsed = block.started_at.map(|start| {
             let end = block
                 .finished_at
                 .unwrap_or_else(|| chrono::Utc::now().timestamp_millis());
             command_duration(start, end)
         });
+        let diff = (tool == "write_sftp_text").then_some(&arguments);
         let code = block.command.clone();
         let mut actions = div().flex().items_center().flex_wrap().gap(px(6.));
         if block.status == "pending" {
@@ -217,10 +441,16 @@ impl Chat {
                 .child(
                     command_action(
                         format!("ai-run-{id}"),
-                        if !available {
+                        if !available && app {
+                            "ai.label.requestUnavailable"
+                        } else if !available {
                             "ai.error.noActiveTerminal"
                         } else if another_running {
                             "ai.commands.running"
+                        } else if effect == Some(Effect::Read) {
+                            "ai.action.share"
+                        } else if app {
+                            "ai.action.approve"
                         } else {
                             "common.action.run"
                         },
@@ -229,8 +459,31 @@ impl Chat {
                         p,
                     )
                     .icon(IconName::Play)
-                    .on_click(cx.listener(move |this, _, _, cx| this.run_command(run.clone(), cx))),
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.run_commands(vec![run.clone()], false, cx)
+                    })),
                 );
+            if available
+                && self.balanced()
+                && let Some(grant) = FileGrant::from_read(&tool, &arguments)
+            {
+                let id = id.clone();
+                actions = actions.child(
+                    command_action(
+                        format!("ai-share-file-{id}"),
+                        "ai.permissions.shareFile",
+                        false,
+                        busy,
+                        p,
+                    )
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if this.balanced() && !this.busy() {
+                            this.shared_files.insert(grant.clone());
+                            this.run_commands(vec![id.clone()], false, cx);
+                        }
+                    })),
+                );
+            }
         } else if running {
             actions = actions.child(
                 command_action(
@@ -258,11 +511,25 @@ impl Chat {
                 })),
             );
         }
-        let owner = view
-            .command_owner
-            .as_ref()
-            .or(current)
-            .map(|owner| owner.label.clone());
+        let owner = if app {
+            None
+        } else if key.is_empty() {
+            self.command_owner(cx).map(|owner| {
+                let number = self
+                    .terminals
+                    .iter()
+                    .find(|choice| choice.source.same(&self.source))
+                    .and_then(|choice| terminal_strip::terminal_number(&choice.id));
+                (number, owner.label)
+            })
+        } else {
+            Some((
+                terminal_strip::terminal_number(&key),
+                self.choice(&key)
+                    .map(TerminalChoice::display_name)
+                    .unwrap_or(key),
+            ))
+        };
         let copy_id = format!("command-{id}");
         let copied = self.copied_text.as_ref() == Some(&copy_id);
         let successful = matches!(block.status.as_str(), "succeeded" | "submitted");
@@ -309,9 +576,14 @@ impl Chat {
                             .items_center()
                             .justify_center()
                             .child(
-                                gpui_kit::component::Icon::new(IconName::SquareTerminal)
-                                    .with_size(px(14.))
-                                    .text_color(status_color),
+                                gpui_kit::component::Icon::new(match effect {
+                                    Some(Effect::Read) => IconName::Eye,
+                                    Some(Effect::Draft) => IconName::Pencil,
+                                    Some(Effect::Write) => IconName::Folder,
+                                    _ => IconName::SquareTerminal,
+                                })
+                                .with_size(px(14.))
+                                .text_color(status_color),
                             ),
                     )
                     .child(
@@ -319,31 +591,46 @@ impl Chat {
                             .flex_1()
                             .text_size(px(11.5))
                             .font_weight(FontWeights::SEMIBOLD)
-                            .child(crate::localization::text(cx, "common.label.command")),
+                            .child(crate::localization::text(
+                                cx,
+                                if app {
+                                    match effect {
+                                        Some(Effect::Read) => "ai.label.shareData",
+                                        Some(Effect::Draft) => "ai.label.changeDraft",
+                                        _ => "ai.label.reviewAction",
+                                    }
+                                } else if read {
+                                    "settings.label.terminalContext"
+                                } else {
+                                    "common.label.command"
+                                },
+                            )),
                     )
-                    .child(
-                        Button::new(SharedString::from(format!("ai-copy-command-{id}")))
-                            .xsmall()
-                            .ghost()
-                            .custom(ButtonCustomVariant::for_surface(p))
-                            .size(px(20.))
-                            .p_0()
-                            .icon_size(px(13.))
-                            .icon(if copied {
-                                IconName::Check
-                            } else {
-                                IconName::Copy
-                            })
-                            .text_color(if copied { p.accent } else { p.muted })
-                            .tooltip(if copied {
-                                "common.status.copied"
-                            } else {
-                                "ai.action.copyCommand"
-                            })
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.copy_text(copy_id.clone(), code.clone(), cx)
-                            })),
-                    )
+                    .when(!app && !read, |row| {
+                        row.child(
+                            Button::new(SharedString::from(format!("ai-copy-command-{id}")))
+                                .xsmall()
+                                .ghost()
+                                .custom(ButtonCustomVariant::for_surface(p))
+                                .size(px(20.))
+                                .p_0()
+                                .icon_size(px(13.))
+                                .icon(if copied {
+                                    IconName::Check
+                                } else {
+                                    IconName::Copy
+                                })
+                                .text_color(if copied { p.accent } else { p.muted })
+                                .tooltip(if copied {
+                                    "common.status.copied"
+                                } else {
+                                    "ai.action.copyCommand"
+                                })
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.copy_text(copy_id.clone(), code.clone(), cx)
+                                })),
+                        )
+                    })
                     .when(running, |row| row.child(Spinner::new().with_size(px(14.))))
                     .when_some(status_icon, |row, icon| {
                         row.child(
@@ -353,16 +640,16 @@ impl Chat {
                         )
                     }),
             )
-            .when_some(owner, |card, owner| {
+            .when_some(owner, |card, (number, label)| {
                 card.child(
-                    div()
+                    command_target_row(number)
                         .text_size(px(10.))
                         .text_color(p.muted)
-                        .child(selectable_text(
+                        .child(div().min_w_0().flex_1().child(selectable_text(
                             SharedString::from(format!("ai-command-owner-{id}")),
-                            owner,
+                            label,
                             p,
-                        )),
+                        ))),
                 )
             })
             .child(
@@ -380,11 +667,53 @@ impl Chat {
                     .font_family("monospace")
                     .text_size(px(12.))
                     .line_height(relative(1.4))
-                    .child(selectable_text(
-                        SharedString::from(format!("ai-command-text-{id}")),
-                        block.command.clone(),
-                        p,
-                    )),
+                    .flex()
+                    .flex_col()
+                    .map(|body| {
+                        if let Some(args) = diff {
+                            let dark = p.background.r < 0.5;
+                            let mut body = body.child(format!(
+                                "{}\n{}",
+                                args["scope"].as_str().unwrap_or_default(),
+                                args["name"].as_str().unwrap_or_default()
+                            ));
+                            for (field, prefix, color) in [
+                                ("before", "- ", if dark { 0xffa6a6 } else { 0xb42c30 }),
+                                ("after", "+ ", if dark { 0x86daa4 } else { 0x087744 }),
+                            ] {
+                                if let Some(text) = args[field].as_str() {
+                                    body = body.child(div().text_color(rgb(color)).child(format!(
+                                        "{prefix}{}",
+                                        text.replace('\n', &format!("\n{prefix}"))
+                                    )));
+                                }
+                            }
+                            body
+                        } else {
+                            body.child(selectable_text(
+                                SharedString::from(format!("ai-command-text-{id}")),
+                                if read {
+                                    crate::localization::text(
+                                        cx,
+                                        if arguments["source"] == "selection" {
+                                            "ai.label.selection"
+                                        } else {
+                                            "ai.label.recentOutput"
+                                        },
+                                    )
+                                    .to_string()
+                                } else if app && let Some(action) = definition(&tool) {
+                                    action_summary(
+                                        crate::localization::text(cx, &action.label_key).as_ref(),
+                                        &arguments,
+                                    )
+                                } else {
+                                    block.command.clone()
+                                },
+                                p,
+                            ))
+                        }
+                    }),
             );
         if let Some(output) = &block.output
             && !output.is_empty()
@@ -439,9 +768,11 @@ impl Chat {
                     let status = match block.status.as_str() {
                         "running" if view.stopping => text("common.status.stopping"),
                         "running" => text("common.status.running"),
+                        "succeeded" if app || read => text("common.status.completed"),
                         "submitted" => text("ai.commands.submitted"),
                         "cancelled" => text("common.label.stopped"),
                         "skipped" => text("common.status.skipped"),
+                        _ if app || read => text("common.label.failed"),
                         _ => block.exit_code.map_or_else(
                             || text("common.label.failed"),
                             |code| {
@@ -487,6 +818,22 @@ mod tests {
             (3_661_000, "1:01:01"),
         ] {
             assert_eq!(command_duration(1_000, 1_000 + millis), clock);
+        }
+    }
+}
+
+#[cfg(test)]
+mod file_grant_tests {
+    use super::FileGrant;
+    #[test]
+    fn sharing_a_file_never_grants_other_files_panes_locations_or_writes() {
+        let args = serde_json::json!({"pane":"left","scope":"scope-1","name":"file"});
+        let grant = FileGrant::from_read("read_sftp_text", &args).unwrap();
+        assert!(FileGrant::from_read("write_sftp_text", &args).is_none());
+        for field in ["pane", "scope", "name"] {
+            let mut changed = args.clone();
+            changed[field] = serde_json::json!("other");
+            assert!(FileGrant::from_read("read_sftp_text", &changed).unwrap() != grant);
         }
     }
 }

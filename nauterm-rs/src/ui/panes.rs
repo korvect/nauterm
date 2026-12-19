@@ -17,6 +17,16 @@ impl Nauterm {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Vec<Subscription> {
+        let owner = cx.weak_entity();
+        let entity = terminal.entity_id();
+        terminal.update(cx, |terminal, _| {
+            terminal.ai_menu = Some(Box::new(move |cx| {
+                let Some(app) = owner.upgrade() else { return Default::default() };
+                let session = app.read(cx).terminals.iter().flat_map(|tab| tab.tree.sessions())
+                    .find(|session| matches!(&session.content, TabContent::Terminal(view) if view.entity_id() == entity));
+                session.map(|s| Self::session_ai_menu(&owner, s.id, cx)).unwrap_or_default()
+            }));
+        });
         vec![
             cx.subscribe_in(
                 terminal,
@@ -197,6 +207,7 @@ impl Nauterm {
                 }
             }
         }
+        self.ai_terminal_closed(id, cx);
         self.focus.focus(window, cx);
         if self.page == Page::Sessions
             && let Some(tab) = self
@@ -680,6 +691,7 @@ impl Nauterm {
                                                         );
                                                     },
                                                 ));
+                                        div().id(("pane-session-menu", id)).flex_shrink_0().child(
                                         Button::new(("pane-session", id))
                                             .xsmall()
                                             .ghost()
@@ -708,6 +720,7 @@ impl Nauterm {
                                                     .items_center()
                                                     .min_w_0()
                                                     .gap(px(6.))
+                                                    .child(crate::ai::chat::terminal_orb(id))
                                                     .child(
                                                         div()
                                                             .flex_1()
@@ -728,19 +741,25 @@ impl Nauterm {
                                             )
                                             .on_click(cx.listener(move |this, _, window, cx| {
                                                 this.select_pane_session(tab_id, id, window, cx);
-                                            }))
+                                            })))
+                                            .context_menu(Self::terminal_title_menu(id, p, cx))
+                                            .capture_right_click()
                                     }))
                                 })
                                 .when(!show_tabs, |view| {
                                     view.child(
-                                        div()
+                                        div().id(("pane-title",session.id)).flex_1().min_w_0().h_full()
+                                          .flex().items_center().gap(px(6.))
+                                          .child(crate::ai::chat::terminal_orb(session.id))
+                                          .child(div()
                                             .flex_1()
                                             .min_w_0()
                                             .text_size(px(12.))
                                             .font_weight(crate::typography::FontWeights::MEDIUM)
                                             .text_color(title_color)
                                             .text_ellipsis()
-                                            .child(session.title(cx)),
+                                            .child(session.title(cx)))
+                                            .context_menu(Self::terminal_title_menu(session.id, p, cx)),
                                     )
                                 }),
                         )

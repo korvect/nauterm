@@ -25,8 +25,8 @@ pub(super) struct Draft {
     more: bool,
     startup: SelectModel<Id>,
     encoding: SelectModel<crate::host_session::Encoding>,
-    types: SelectModel<HostKind>,
-    shells: SelectModel<String>,
+    pub(super) types: SelectModel<HostKind>,
+    pub(super) shells: SelectModel<String>,
     _events: Vec<Subscription>,
 }
 fn host_icon_row(avatar: super::host_icons::Trigger, field: AnyElement) -> AnyElement {

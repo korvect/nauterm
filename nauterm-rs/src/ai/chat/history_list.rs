@@ -1,8 +1,10 @@
 //! Retained history summaries; redraws only look up the requested visible rows.
+use super::Scope;
 use nauterm_core::AiConversationEntry;
 
 pub(super) struct Row {
     pub uuid: String,
+    pub scope: Scope,
     pub title: String,
     pub updated_at: Option<i64>,
     search: String,
@@ -25,8 +27,14 @@ impl Catalog {
                     entry.preview.as_deref().unwrap_or_default()
                 )
                 .to_lowercase();
+                let scope = match entry.scope.as_str() {
+                    "workspace" => Scope::Workspace,
+                    "terminal" => Scope::Terminal,
+                    _ => return None,
+                };
                 Some(Row {
                     uuid,
+                    scope,
                     title: entry.title,
                     updated_at: entry.updated_at,
                     search,
@@ -85,6 +93,18 @@ mod tests {
             "scope": "terminal"
         }))
         .unwrap()
+    }
+
+    #[test]
+    fn shared_history_keeps_the_original_scope_for_open_and_delete() {
+        let mut workspace = entry(Some("new"), "workspace chat", "");
+        workspace.scope = "workspace".into();
+        let legacy = entry(Some("old"), "terminal chat", "");
+        let mut catalog = Catalog::new(vec![workspace, legacy]);
+        assert_eq!(catalog.row(0).unwrap().scope, Scope::Workspace);
+        assert_eq!(catalog.row(1).unwrap().scope, Scope::Terminal);
+        catalog.set_query("terminal");
+        assert_eq!(catalog.row(0).unwrap().scope, Scope::Terminal);
     }
 
     #[test]

@@ -6,13 +6,24 @@ use crate::recovery::{
 #[path = "terminal_tool_content.rs"]
 mod content;
 
-struct ChatTool {
-    view: Entity<crate::ai::chat::Chat>,
-    _events: Subscription,
-    _toolbar: Subscription,
+type RequestSender = async_channel::Sender<crate::ai::history::AppRequest>;
+
+// A pending action must keep the sender of its original terminal even when
+// the shared workspace chat is displayed on a different tab.
+fn terminal_requests(
+    senders: &mut std::collections::BTreeMap<u64, RequestSender>,
+    tree: &PaneTree<impl crate::pane_tree::SessionId>,
+    create: impl FnOnce(u64) -> RequestSender,
+) -> Option<RequestSender> {
+    let alive: BTreeSet<_> = tree.sessions().map(|s| s.session_id()).collect();
+    senders.retain(|id, _| alive.contains(id));
+    let id = tree.active()?.session_id();
+    Some(senders.entry(id).or_insert_with(|| create(id)).clone())
 }
+
 pub(super) struct ToolsState {
     open: bool,
+    requests: std::collections::BTreeMap<u64, RequestSender>,
     width: f32,
     mode: ToolMode,
     pub(super) snippet_search: Option<Entity<InputState>>,
@@ -27,12 +38,12 @@ pub(super) struct ToolsState {
     theme_scroll: UniformListScrollHandle,
     _tool_events: Vec<Subscription>,
     system: Option<(u64, Entity<crate::system_info::SystemTool>)>,
-    chats: std::collections::BTreeMap<u64, ChatTool>,
 }
 impl Default for ToolsState {
     fn default() -> Self {
         Self {
             open: false,
+            requests: Default::default(),
             width: DEFAULT_TOOLS_WIDTH,
             mode: ToolMode::Sftp,
             snippet_search: None,
@@ -47,17 +58,16 @@ impl Default for ToolsState {
             theme_scroll: UniformListScrollHandle::new(),
             _tool_events: vec![],
             system: None,
-            chats: Default::default(),
         }
     }
 }
 impl ToolsState {
-    pub(super) fn ai_open(&self, sftp: bool) -> bool {
-        self.open && !sftp && self.mode == ToolMode::Ai
-    }
-    pub(super) fn toggle_ai(&mut self) {
-        self.open = !(self.open && self.mode == ToolMode::Ai);
-        self.mode = ToolMode::Ai;
+    fn displayed_mode(&self, assistant_docked: bool) -> ToolMode {
+        if assistant_docked {
+            ToolMode::Ai
+        } else {
+            self.mode
+        }
     }
     pub(super) fn history_visible(&self) -> bool {
         self.open && self.mode == ToolMode::History
@@ -65,9 +75,6 @@ impl ToolsState {
     pub(super) fn refresh_theme(&self, colors: crate::terminal_appearance::Palette, cx: &mut App) {
         if let Some((_, tool)) = &self.system {
             tool.update(cx, |tool, cx| tool.set_theme(colors, cx));
-        }
-        for chat in self.chats.values() {
-            chat.view.update(cx, |chat, cx| chat.set_theme(colors, cx));
         }
     }
     pub(super) fn snapshot(&self) -> Option<TerminalToolsSnapshot> {
@@ -112,10 +119,18 @@ impl Nauterm {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if mode == ToolMode::Ai {
+            if !self.terminal_assistant_docked() {
+                self.toggle_assistant(window, cx);
+            }
+            return;
+        }
         if mode == ToolMode::Themes {
             self.refresh_theme_catalog(cx);
         }
+        self.close_docked_assistant();
         if let Some(tab) = self.terminals.iter_mut().find(|tab| tab.id == tab_id) {
+            tab.tools.open = true;
             tab.tools.mode = mode;
         }
         self.prepare_terminal_tools(tab_id, window, cx);
@@ -158,12 +173,14 @@ impl Nauterm {
         }
     }
     pub(super) fn terminal_tools_open(&self) -> bool {
-        self.terminals
-            .iter()
-            .find(|tab| Some(tab.id) == self.active_terminal())
-            .is_some_and(|tab| tools_visible(tab.tools.open, tab.show_sftp))
+        self.terminal_assistant_docked()
+            || self
+                .terminals
+                .iter()
+                .find(|tab| Some(tab.id) == self.active_terminal())
+                .is_some_and(|tab| tools_visible(tab.tools.open, tab.show_sftp))
     }
-    fn selected_session(&self) -> Option<u64> {
+    pub(super) fn selected_session(&self) -> Option<u64> {
         self.terminals
             .iter()
             .find(|tab| Some(tab.id) == self.active_terminal())
@@ -286,11 +303,12 @@ impl Nauterm {
         }
     }
     pub(super) fn refresh_terminal_files(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let docked = self.terminal_assistant_docked();
         let files_visible =
             self.page == Page::Sessions && !self.overview && self.file_pages_visible();
         let visible =
             self.page == Page::Sessions && !self.overview && self.file_pages_active(window);
-        let prepare = visible
+        let prepare = (visible && !docked)
             .then(|| {
                 self.terminals
                     .iter()
@@ -312,7 +330,8 @@ impl Nauterm {
                     .map(|tab| tab.active().id)
             })
             .flatten();
-        let tools_open = self.terminal_tools_open()
+        let tools_open = !docked
+            && self.terminal_tools_open()
             && self
                 .terminals
                 .iter()
@@ -336,6 +355,7 @@ impl Nauterm {
                 && !self.overview
                 && Some(tab.id) == self.active_terminal()
                 && !tab.show_sftp
+                && !docked
                 && tab.tools.history_visible())
             .then(|| tab.active().id)
         });
@@ -360,52 +380,21 @@ impl Nauterm {
                 }
             }
         }
-        self.refresh_system_tools(visible, cx);
-        self.refresh_ai_tools(visible, window, cx);
-        self.refresh_terminal_fonts(visible, window, cx);
+        self.refresh_system_tools(visible && !docked, cx);
+        self.refresh_terminal_fonts(visible && !docked, window, cx);
     }
-    fn refresh_ai_tools(&mut self, visible: bool, window: &mut Window, cx: &mut Context<Self>) {
-        let selected = self.active_terminal();
-        for tab in self.terminals.iter_mut() {
-            let alive: std::collections::BTreeSet<_> =
-                tab.tree.sessions().map(|session| session.id).collect();
-            tab.tools.chats.retain(|id, _| alive.contains(id));
-            let show = visible
-                && selected == Some(tab.id)
-                && tools_visible(tab.tools.open, tab.show_sftp)
-                && tab.tools.mode == ToolMode::Ai;
-            let id = tab.active().id;
-            if show && !tab.tools.chats.contains_key(&id) {
-                let source = Self::terminal_ai_source(tab.active(), &self.data);
-                let service = self.store.ai_providers().map_err(|error| error.to_string());
-                let view = cx.new(|cx| {
-                    crate::ai::chat::Chat::new(service, source, self.data.ai.clone(), window, cx)
-                });
-                let events = cx.subscribe_in(
-                    &view,
-                    window,
-                    |this, _, _: &crate::ai::chat::Configure, window, cx| {
-                        this.open_settings_at(Some(crate::settings::Page::Ai), window, cx);
-                    },
-                );
-                tab.tools.chats.insert(
-                    id,
-                    ChatTool {
-                        _toolbar: crate::ai::chat::Chat::observe_toolbar(&view, cx),
-                        view,
-                        _events: events,
-                    },
-                );
-            }
-            for session in tab.tree.sessions() {
-                if let Some(chat) = tab.tools.chats.get(&session.id) {
-                    let source = Self::terminal_ai_source(session, &self.data);
-                    chat.view.update(cx, |chat, cx| {
-                        chat.sync(show && session.id == id, &self.data.ai, source, window, cx)
-                    });
-                }
-            }
-        }
+    pub(super) fn assistant_terminal_context(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<(crate::ai::chat::Source, RequestSender)> {
+        let selected = self.active_terminal()?;
+        let tab = self.terminals.iter_mut().find(|tab| tab.id == selected)?;
+        let source = Self::terminal_ai_source(tab.active(), &self.data);
+        let actions = terminal_requests(&mut tab.tools.requests, &tab.tree, |id| {
+            Self::workspace_requests(tab.workspace, Some(id), window, cx)
+        })?;
+        Some((source, actions))
     }
     fn refresh_system_tools(&mut self, visible: bool, cx: &mut Context<Self>) {
         let selected = self.active_terminal();
@@ -481,6 +470,7 @@ impl Nauterm {
     }
     pub(super) fn toggle_terminal_tools(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let selected = self.active_terminal();
+        let docked = self.terminal_assistant_docked();
         let Some(tab) = self
             .terminals
             .iter_mut()
@@ -491,8 +481,9 @@ impl Nauterm {
         if tab.show_sftp || tab.active().replay.is_some() {
             return;
         }
-        tab.tools.open = !tab.tools.open;
+        tab.tools.open = !docked && !tab.tools.open;
         let open = tab.tools.open;
+        self.close_docked_assistant();
         self.refresh_terminal_files(window, cx);
         if !open
             && let Some(tab) = self
@@ -507,6 +498,7 @@ impl Nauterm {
     fn terminal_tool_modes(&self, tab: &TerminalTab, cx: &mut Context<Self>) -> impl IntoElement {
         let p = Palette::terminal(tab.active().appearance(&self.data).palette());
         let tab_id = tab.id;
+        let current = tab.tools.displayed_mode(self.terminal_assistant_docked());
         let modes = [
             (
                 ToolMode::Ai,
@@ -561,16 +553,8 @@ impl Nauterm {
                     .flex_shrink_0()
                     .icon_size(px(16.))
                     .icon(icon)
-                    .bg(if tab.tools.mode == mode {
-                        p.control
-                    } else {
-                        rgba(0)
-                    })
-                    .text_color(if tab.tools.mode == mode {
-                        p.accent
-                    } else {
-                        p.muted
-                    })
+                    .bg(if current == mode { p.control } else { rgba(0) })
+                    .text_color(if current == mode { p.accent } else { p.muted })
                     .disabled(mode == ToolMode::Sftp && tab.active().ssh.is_none())
                     .tooltip(title)
                     .on_click(cx.listener(move |this, _, window, cx| {
@@ -603,8 +587,15 @@ impl Nauterm {
         } else {
             self.terminal_tab_element(tab, cx)
         };
-        let width = panel_width(tab.tools.width, f32::from(window.viewport_size().width));
-        let open = tools_visible(tab.tools.open, tab.show_sftp);
+        let docked = self.terminal_assistant_docked() && Some(tab.id) == self.active_terminal();
+        let mode = tab.tools.displayed_mode(docked);
+        let requested = if docked {
+            self.workspace_assistants[&tab.workspace].width
+        } else {
+            tab.tools.width
+        };
+        let width = panel_width(requested, f32::from(window.viewport_size().width));
+        let open = tools_visible(docked || tab.tools.open, tab.show_sftp);
         let amount = crate::components::panel::width_transition(
             ("terminal-tools-motion", tab.id),
             f32::from(open),
@@ -679,15 +670,15 @@ impl Nauterm {
                                         .items_center()
                                         .gap(px(6.))
                                         .child(self.terminal_tool_modes(tab, cx))
-                                        .when(tab.tools.mode == ToolMode::Ai, |bar| {
-                                            bar.children(tab.tools.chats.get(&session.id).map(|chat| {
-                                                crate::ai::chat::Chat::toolbar_actions(&chat.view, cx)
+                                        .when(mode == ToolMode::Ai, |bar| {
+                                            bar.child(self.placement_button(p, cx)).children(self.visible_chat().map(|chat| {
+                                                crate::ai::chat::Chat::toolbar_actions(chat, cx)
                                             }))
                                         }),
                                 )
                                 .child(
-                                    div().flex_1().min_h_0().pb(px(if tab.tools.mode == ToolMode::Ai || (tab.tools.mode == ToolMode::Snippets && tab.tools.snippet_editor.is_some()) { 0. } else { 10. })).child(match tab.tools.mode {
-                                        ToolMode::Ai => tab.tools.chats.get(&session.id).map(|chat| chat.view.clone().into_any_element()).unwrap_or_else(|| div().p(px(20.)).text_color(p.muted).child(crate::localization::text(cx, "workspace.terminalTools.ai.waiting.description")).into_any_element()),
+                                    div().flex_1().min_h_0().pb(px(if mode == ToolMode::Ai || (mode == ToolMode::Snippets && tab.tools.snippet_editor.is_some()) { 0. } else { 10. })).child(match mode {
+                                        ToolMode::Ai => self.visible_chat().map(|chat| chat.clone().into_any_element()).unwrap_or_else(|| div().p(px(20.)).text_color(p.muted).child(crate::localization::text(cx, "workspace.terminalTools.ai.waiting.description")).into_any_element()),
                                         ToolMode::Snippets => self.snippet_library(tab, cx),
                                         ToolMode::History => self.history_tool(tab, cx),
                                         ToolMode::Themes => self.themes_tool(tab, width, cx),
@@ -737,15 +728,25 @@ impl Nauterm {
             }
             return;
         }
+        let docked = self.terminal_assistant_docked();
         if let Some((id, previous)) = self.terminal_tools_drag
             && let Some(tab) = self
                 .terminals
                 .iter_mut()
-                .find(|tab| tab.id == id && tab.tools.open)
+                .find(|tab| tab.id == id && (docked || tab.tools.open))
         {
             self.terminal_tools_drag = Some((id, event.position.x));
-            tab.tools.width = panel_width(
-                tab.tools.width + f32::from(previous - event.position.x),
+            let width = if docked {
+                &mut self
+                    .workspace_assistants
+                    .entry(tab.workspace)
+                    .or_default()
+                    .width
+            } else {
+                &mut tab.tools.width
+            };
+            *width = panel_width(
+                *width + f32::from(previous - event.position.x),
                 f32::from(window.viewport_size().width),
             );
             cx.notify();
@@ -761,6 +762,58 @@ fn panel_width(requested: f32, viewport: f32) -> f32 {
 }
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn switching_inner_tabs_and_splits_preserves_each_request_origin() {
+        use crate::pane_tree::{PaneTree, SessionId, SplitAxis};
+        #[derive(Debug)]
+        struct Terminal(u64);
+        impl SessionId for Terminal {
+            fn session_id(&self) -> u64 {
+                self.0
+            }
+        }
+        let mut senders = std::collections::BTreeMap::new();
+        let mut tree = PaneTree::new(1, Terminal(10));
+        let create = |_| async_channel::bounded(1).0;
+        let first = super::terminal_requests(&mut senders, &tree, create).unwrap();
+        tree.insert_session(1, Terminal(11)).unwrap();
+        let inner = super::terminal_requests(&mut senders, &tree, create).unwrap();
+        assert!(!inner.same_channel(&first));
+        tree.insert_split(1, 2, Terminal(12), SplitAxis::Horizontal, 3)
+            .unwrap();
+        let split = super::terminal_requests(&mut senders, &tree, create).unwrap();
+        assert!(!split.same_channel(&inner));
+        tree.select_session(10);
+        let original = super::terminal_requests(&mut senders, &tree, |_| {
+            panic!("recreated pending request route")
+        })
+        .unwrap();
+        assert!(original.same_channel(&first));
+        tree.remove_session(10);
+        assert!(super::terminal_requests(&mut senders, &tree, create).is_some());
+        assert!(!senders.contains_key(&10));
+        assert!(senders[&11].same_channel(&inner));
+        assert!(senders[&12].same_channel(&split));
+    }
+
+    #[test]
+    fn floating_chat_and_terminal_tools_have_independent_visibility() {
+        use super::{ToolMode, ToolsState};
+        let mut tools = ToolsState {
+            open: true,
+            mode: ToolMode::History,
+            ..Default::default()
+        };
+        assert!(tools.displayed_mode(true) == ToolMode::Ai);
+        assert!(tools.displayed_mode(false) == ToolMode::History);
+        assert!(tools.history_visible());
+        tools.mode = ToolMode::Snippets;
+        tools.open = false;
+        assert!(tools.displayed_mode(true) == ToolMode::Ai);
+        assert!(tools.displayed_mode(false) == ToolMode::Snippets);
+        assert!(!tools.open);
+    }
+
     #[test]
     fn sftp_page_never_opens_a_second_sftp_panel() {
         assert!(!super::tools_visible(true, true));

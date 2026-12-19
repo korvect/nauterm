@@ -97,6 +97,7 @@ impl Chat {
                                     .on_click(
                                         move |_, window, cx| {
                                             let _ = owner.update(cx, |this, cx| {
+                                                this.shared_files.clear();
                                                 this.provider = uuid.clone();
                                                 this.model.update(cx, |input, cx| {
                                                     input.set_value(candidate.clone(), window, cx)

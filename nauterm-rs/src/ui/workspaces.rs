@@ -158,7 +158,7 @@ impl Nauterm {
         }
         self.show_session(id, false, window, cx);
     }
-    fn select_workspace(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn select_workspace(&mut self, id: Id, window: &mut Window, cx: &mut Context<Self>) {
         if !self
             .data
             .workspaces
@@ -734,11 +734,16 @@ impl Nauterm {
                                     this.open_overview_terminal(id, window, cx);
                                 }
                             }))
-                            .child(
-                                crate::assets::icon(IconName::Terminal)
-                                    .with_size(px(16.))
-                                    .text_color(title_color),
-                            )
+                            .when(tab.active().replay.is_none(), |header| {
+                                header.child(crate::ai::chat::terminal_orb(tab.active().id))
+                            })
+                            .when(tab.active().replay.is_some(), |header| {
+                                header.child(
+                                    crate::assets::icon(IconName::Terminal)
+                                        .with_size(px(16.))
+                                        .text_color(title_color),
+                                )
+                            })
                             .child(
                                 div()
                                     .flex_1()
@@ -778,7 +783,12 @@ impl Nauterm {
                                         cx.stop_propagation();
                                         this.open_overview_terminal(id, window, cx);
                                     })),
-                            ),
+                            )
+                            .context_menu(Self::terminal_title_menu(tab.active().id, p, cx))
+                            .enabled_when({
+                                let live = tab.active().replay.is_none();
+                                move |_, _| live
+                            }),
                     )
                     .child(
                         div()

@@ -153,6 +153,13 @@ enum RetiredDrawer {
     Editor(crate::editor_drafts::Retired<DraftKey, Editor>),
     Export(ExportDrawer),
 }
+pub(crate) struct AssistantFields {
+    pub resource: &'static str,
+    pub name: Entity<InputState>,
+    pub identity: Option<(Entity<InputState>, Option<i64>)>,
+    pub dirty: bool,
+}
+
 pub struct Keychain {
     known_hosts_path: PathBuf,
     database_path: PathBuf,
@@ -360,6 +367,86 @@ impl Keychain {
     pub fn inventory(&self) -> Inventory {
         self.inventory.clone()
     }
+    pub(crate) fn assistant_ready(&self) -> bool {
+        self.vault.is_some() && !self.loading
+    }
+
+    pub(crate) fn assistant_open(
+        &mut self,
+        kind: Kind,
+        id: Option<i64>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<u64> {
+        if !self.assistant_ready() || self.busy(cx) || self.related || self.export.is_some() {
+            return None;
+        }
+        if let Some(id) = id {
+            let key = kind != Kind::Identity;
+            let exists = if key {
+                self.inventory
+                    .keys
+                    .iter()
+                    .any(|k| k.id == id && k.certificate == (kind == Kind::Certificate))
+            } else {
+                self.inventory.identities.iter().any(|i| i.id == id)
+            };
+            if !exists {
+                return None;
+            }
+            self.edit(Item { key, id }, window, cx);
+        } else {
+            self.create(kind, window, cx);
+        }
+        Some(self.revision)
+    }
+
+    pub(crate) fn assistant_pending(&self, revision: u64) -> Option<bool> {
+        (self.revision == revision && (self.editor.is_some() || self.error.is_none()))
+            .then_some(self.editor.is_none())
+    }
+
+    // Deliberately project individual controls. Material, passwords, PINs
+    // and passphrases never participate in draft snapshots or undo.
+    pub(crate) fn assistant_fields(&self, cx: &App) -> Option<AssistantFields> {
+        let editor = self.editor.as_ref()?;
+        if self.busy(cx)
+            || editor.related.is_some()
+            || editor.fido.is_some()
+            || self.export.is_some()
+        {
+            return None;
+        }
+        Some(AssistantFields {
+            resource: match editor.kind {
+                Kind::Identity => "identity",
+                Kind::Certificate => "certificate",
+                Kind::Key | Kind::Generate => "key",
+            },
+            name: editor.name.clone(),
+            identity: (editor.kind == Kind::Identity)
+                .then(|| (editor.username.clone(), editor.key_id)),
+            dirty: editor.has_draft(cx),
+        })
+    }
+
+    pub(crate) fn assistant_set_key(
+        &mut self,
+        key: Option<i64>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(editor) = &mut self.editor
+            && editor.kind == Kind::Identity
+        {
+            editor.key_id = key;
+            if let Some(select) = &mut editor.key_select {
+                select.reconcile(&self.inventory, key, window, cx);
+            }
+            cx.notify();
+        }
+    }
+
     pub fn inventory_ref(&self) -> &Inventory {
         &self.inventory
     }

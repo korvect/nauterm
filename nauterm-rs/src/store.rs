@@ -85,6 +85,18 @@ impl Store {
         })
     }
 
+    pub(crate) async fn ai_placement(&self) -> Result<Option<String>> {
+        self.vault()?
+            .dispatch(|db| Ok(db.inner.get_app_meta("rs_ai_panel")?))
+            .await
+    }
+
+    pub(crate) async fn save_ai_placement(&self, value: String) -> Result<()> {
+        self.vault()?
+            .dispatch(move |db| Ok(db.inner.set_app_meta("rs_ai_panel", &value)?))
+            .await
+    }
+
     pub(crate) async fn skipped_update_version(&self) -> Result<Option<String>> {
         self.vault()?
             .dispatch(|db| Ok(db.inner.get_app_meta("rs_skipped_update_version")?))

@@ -26,11 +26,32 @@ pub mod presets;
 pub mod terminal_runner;
 pub mod tools;
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum ToolPermissions {
+    #[default]
+    Balanced,
+    #[serde(other)]
+    Ask,
+}
+
+impl ToolPermissions {
+    pub const ALL: [Self; 2] = [Self::Balanced, Self::Ask];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Balanced => "ai.permissions.balanced",
+            Self::Ask => "ai.permissions.ask",
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Preferences {
     pub include_selection: bool,
     pub include_recent_output: bool,
+    pub tool_permissions: ToolPermissions,
     pub presets_url: String,
 }
 impl Default for Preferences {
@@ -38,6 +59,7 @@ impl Default for Preferences {
         Self {
             include_selection: true,
             include_recent_output: true,
+            tool_permissions: ToolPermissions::default(),
             presets_url:
                 "https://raw.githubusercontent.com/korvect/nauterm-ai-presets/main/presets.json"
                     .into(),

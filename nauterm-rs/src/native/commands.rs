@@ -13,7 +13,9 @@ pub(crate) struct CommandOwner {
 }
 impl CommandOwner {
     pub fn validate(&self) -> Result<()> {
-        self.lease.validate()
+        self.lease
+            .validate()
+            .context("The terminal session is closed.")
     }
     pub fn same(&self, other: &Self) -> bool {
         self.id == other.id
