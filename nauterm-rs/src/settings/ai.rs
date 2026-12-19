@@ -1305,6 +1305,18 @@ impl Settings {
                         ),
                 ),
             )
+            .child(
+                self.section(
+                    Section::AiPermissions,
+                    IconName::Shield,
+                    self.row(
+                        "ai.permissions.default.label",
+                        "ai.permissions.default.description",
+                        self.tool_permissions
+                            .control("ai.permissions.default.label", cx),
+                    ),
+                ),
+            )
             .into_any_element()
     }
 }

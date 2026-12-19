@@ -1,5 +1,5 @@
 //! Product menus. No styled Kit menu/popover participates in this implementation.
-//! Commands run before one dismissal event; only enabled actions are invokable.
+//! Multi-select dropdowns refresh their checkmarks without dismissing the menu.
 use super::ScrollbarsExt;
 use super::{button::Button, motion, overlay::Overlay};
 use crate::{palette::Palette, typography::ComponentText};
@@ -27,6 +27,7 @@ pub struct MenuItem {
     localized: bool,
     caption: Option<SharedString>,
     icon: Option<IconName>,
+    leading: Option<Rc<dyn Fn() -> AnyElement>>,
     image: Option<std::sync::Arc<Image>>,
     disabled: bool,
     destructive: bool,
@@ -48,6 +49,7 @@ impl MenuItem {
             localized: false,
             caption: None,
             icon: None,
+            leading: None,
             image: None,
             disabled: false,
             destructive: false,
@@ -77,6 +79,10 @@ impl MenuItem {
     }
     pub fn icon(mut self, icon: IconName) -> Self {
         self.icon = Some(icon);
+        self
+    }
+    pub fn leading(mut self, build: impl Fn() -> AnyElement + 'static) -> Self {
+        self.leading = Some(Rc::new(build));
         self
     }
     pub fn image(mut self, image: std::sync::Arc<Image>) -> Self {
@@ -161,6 +167,7 @@ pub struct Menu {
     entries: Vec<Entry>,
     width: f32,
     max_visible_rows: Option<usize>,
+    multi_select: bool,
     settings: bool,
     card: bool,
     palette: Option<Palette>,
@@ -172,6 +179,7 @@ impl Default for Menu {
             entries: vec![],
             width: 220.,
             max_visible_rows: Some(7),
+            multi_select: false,
             settings: false,
             card: false,
             palette: None,
@@ -224,6 +232,12 @@ impl Menu {
     }
     pub fn width(mut self, width: f32) -> Self {
         self.width = width.clamp(100., 480.);
+        self
+    }
+    /// Checkable rows in this dropdown can be toggled repeatedly.
+    /// The builder should read current selections each time it runs.
+    pub fn multi_select(mut self) -> Self {
+        self.multi_select = true;
         self
     }
     /// Dropdown height cap. None fits all rows within the window's bounds.
@@ -396,6 +410,13 @@ impl MenuState {
             _accelerators: accelerators,
         }
     }
+    fn rebuild_menu(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.menu = self
+            .builder
+            .clone()
+            .map(|builder| builder(Menu::default().settings(self.settings), window, cx))
+            .unwrap_or_default();
+    }
     fn open(
         &mut self,
         position: Option<Point<Pixels>>,
@@ -409,11 +430,7 @@ impl MenuState {
         self.action_focus = self.previous_focus.clone();
         self.origin_focus = None;
         self.position = position;
-        self.menu = self
-            .builder
-            .clone()
-            .map(|builder| builder(Menu::default().settings(self.settings), window, cx))
-            .unwrap_or_default();
+        self.rebuild_menu(window, cx);
         self.children.clear();
         self.hover_delay = None;
         self.pending_hover = None;
@@ -511,11 +528,18 @@ impl MenuState {
             self.open_child(index, window, cx);
             return;
         }
-        if let Some(focus) = &self.action_focus {
+        let keep_open = self.dropdown && self.menu.multi_select && item.checked.is_some();
+        if !keep_open && let Some(focus) = &self.action_focus {
             focus.focus(window, cx);
         }
         if let Some(command) = &item.command {
             command(&MenuInvocation, window, cx);
+        }
+        if keep_open {
+            // Keep focus, pointer and scroll position on the current row.
+            self.rebuild_menu(window, cx);
+            cx.notify();
+            return;
         }
         // Keep this after the command: Delete may set a confirmation flag and
         // Edit may change which card should be restored by the dismissal observer.
@@ -838,6 +862,7 @@ impl MenuState {
                         10.
                     }))
                     .w_full()
+                    .when_some(item.leading.as_ref(), |row, build| row.child(build()))
                     .when_some(item.image.clone(), |row, image| {
                         row.child(
                             img(image)
@@ -1215,6 +1240,7 @@ pub trait ContextMenuExt:
             id: (id, "context-menu").into(),
             builder: Rc::new(build),
             enabled: None,
+            capture_right_click: false,
         }
     }
 }
@@ -1225,8 +1251,16 @@ pub struct ContextMenu<E: InteractiveElement + ParentElement + Styled + IntoElem
     id: ElementId,
     builder: Builder,
     enabled: Option<Enabled>,
+    capture_right_click: bool,
 }
 impl<E: InteractiveElement + ParentElement + Styled + IntoElement + 'static> ContextMenu<E> {
+    /// Use for a group of buttons that share a menu. GPUI's focus handler
+    /// otherwise consumes the right press before it bubbles out of the button.
+    pub fn capture_right_click(mut self) -> Self {
+        self.capture_right_click = true;
+        self
+    }
+
     /// Decide at the gesture whether the product menu owns this right click.
     pub fn enabled_when(
         mut self,
@@ -1257,27 +1291,33 @@ impl<E: InteractiveElement + ParentElement + Styled + IntoElement + 'static> Ren
         let state = window.use_keyed_state(self.id, cx, |_, cx| MenuState::new(cx));
         state.update(cx, |state, _| state.builder = Some(self.builder));
         let open = state.downgrade();
-        let element = self
-            .element
-            .on_mouse_down(MouseButton::Right, move |event, window, cx| {
-                if window.default_prevented()
-                    || self
-                        .enabled
-                        .as_ref()
-                        .is_some_and(|enabled| !enabled(window, cx))
-                {
-                    return;
-                }
-                // GPUI dispatches same-element mouse listeners newest first.
-                // Claim the context gesture, but let the card's selection/focus
-                // listeners finish before building against current application state.
-                window.prevent_default();
-                let position = event.position + point(px(6.), px(6.));
-                let open = open.clone();
-                window.defer(cx, move |window, cx| {
-                    let _ = open.update(cx, |state, cx| state.open(Some(position), window, cx));
-                });
+        let show = move |event: &MouseDownEvent, window: &mut Window, cx: &mut App| {
+            if window.default_prevented()
+                || self
+                    .enabled
+                    .as_ref()
+                    .is_some_and(|enabled| !enabled(window, cx))
+            {
+                return;
+            }
+            // Let selection listeners finish before building the menu.
+            window.prevent_default();
+            let position = event.position + point(px(6.), px(6.));
+            let open = open.clone();
+            window.defer(cx, move |window, cx| {
+                let _ = open.update(cx, |state, cx| state.open(Some(position), window, cx));
             });
+        };
+        let element = if self.capture_right_click {
+            self.element
+                .capture_any_mouse_down(move |event, window, cx| {
+                    if event.button == MouseButton::Right {
+                        show(event, window, cx);
+                    }
+                })
+        } else {
+            self.element.on_mouse_down(MouseButton::Right, show)
+        };
         surface(&state, None, cx).attach_to(element)
     }
 }

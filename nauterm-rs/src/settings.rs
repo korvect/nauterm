@@ -1,6 +1,7 @@
 //! Dedicated settings content. Shared controls emit public preferences only;
 //! the owning workspace persists them and updates its live terminal entities.
 use crate::{
+    ai::ToolPermissions,
     components::{
         RgbChange, RgbPicker, RgbState, ScrollbarsExt, SelectEvent, SelectModel, SelectOption,
         Switch, TrackedText,
@@ -213,6 +214,8 @@ pub struct Settings {
     _host_icon_events: Subscription,
     restore_behavior: SelectModel<RestoreBehavior>,
     _restore_behavior_events: Subscription,
+    tool_permissions: SelectModel<ToolPermissions>,
+    _tool_permissions_events: Subscription,
     url_handlers: url_handlers::State,
     _url_handler_activation: Subscription,
     page: Page,
@@ -321,6 +324,25 @@ impl Settings {
             |this, _, event: &SelectEvent<crate::avatar::Mode>, window, cx| {
                 if let SelectEvent::Confirm(Some(Some(mode))) = event {
                     this.values.host_icons = *mode;
+                    this.changed(window, cx);
+                }
+            },
+        );
+        let tool_permissions = SelectModel::new(
+            ToolPermissions::ALL
+                .into_iter()
+                .map(|mode| SelectOption::localized(mode, mode.label()))
+                .collect(),
+            Some(values.ai.tool_permissions),
+            window,
+            cx,
+        );
+        let tool_permissions_events = cx.subscribe_in(
+            &tool_permissions.state,
+            window,
+            |this, _, event: &SelectEvent<ToolPermissions>, window, cx| {
+                if let SelectEvent::Confirm(Some(Some(mode))) = event {
+                    this.values.ai.tool_permissions = *mode;
                     this.changed(window, cx);
                 }
             },
@@ -597,6 +619,8 @@ impl Settings {
             _host_icon_events: host_icon_events,
             restore_behavior,
             _restore_behavior_events: restore_behavior_events,
+            tool_permissions,
+            _tool_permissions_events: tool_permissions_events,
             page: Page::General,
             page_generation: 0,
             search,

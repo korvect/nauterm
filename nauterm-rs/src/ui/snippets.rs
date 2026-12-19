@@ -30,7 +30,7 @@ pub(super) struct SnippetState {
 }
 
 pub(super) struct SnippetDraft {
-    script: Entity<TextareaState>,
+    pub(super) script: Entity<TextareaState>,
     groups: BTreeSet<Id>,
     hosts: BTreeSet<Id>,
     package_id: Option<Id>,
@@ -46,6 +46,15 @@ impl SnippetDraft {
         self.groups.hash(hash);
         self.hosts.hash(hash);
         self.package_id.hash(hash);
+    }
+
+    pub(super) fn package_id(&self) -> Option<Id> {
+        self.package_id
+    }
+
+    pub(super) fn set_package(&mut self, id: Option<Id>, window: &mut Window, cx: &mut App) {
+        self.package_id = id;
+        self.packages.set_selected(id, window, cx);
     }
 
     pub(super) fn select_package(&mut self, id: Id) {

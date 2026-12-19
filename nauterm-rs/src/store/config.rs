@@ -60,6 +60,7 @@ impl Document {
             "/ai/includeRecentTerminalOutput",
             &mut state.ai.include_recent_output,
         )?;
+        self.read("/ai/toolPermissions", &mut state.ai.tool_permissions)?;
         self.read("/ai/presetsUrl", &mut state.ai.presets_url)?;
         state.general = self.general_preferences()?;
         if let Some(mode) = self.0.pointer("/updates/mode") {
@@ -365,6 +366,7 @@ impl Document {
             "/ai/includeRecentTerminalOutput",
             state.ai.include_recent_output,
         )?;
+        self.put("/ai/toolPermissions", state.ai.tool_permissions)?;
         self.put("/ai/presetsUrl", &state.ai.presets_url)?;
         self.put("/appearance/theme", state.app_theme())?;
         self.put("/shortcuts", &state.shortcuts)?;
@@ -1133,11 +1135,17 @@ mod tests {
         let mut state = AppState::default();
         document.apply(&mut state)?;
         assert!(!state.ai.include_selection);
+        assert_eq!(
+            state.ai.tool_permissions,
+            crate::ai::ToolPermissions::Balanced
+        );
         assert_eq!(state.ai.presets_url, "https://example.invalid/presets.json");
         state.ai.include_recent_output = false;
+        state.ai.tool_permissions = crate::ai::ToolPermissions::Ask;
         let bytes = document.encode(&state)?;
         let value: Value = serde_json::from_slice(&bytes)?;
         assert_eq!(value["ai"]["future"], source["ai"]["future"]);
+        assert_eq!(value["ai"]["toolPermissions"], "ask");
         assert!(value["ai"].get("apiKey").is_none());
         assert!(value["ai"].get("providers").is_none());
         let mut restored = AppState::default();

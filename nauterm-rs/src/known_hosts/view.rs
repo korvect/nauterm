@@ -176,6 +176,29 @@ impl KnownHosts {
             cx.notify();
         }
     }
+    pub(crate) fn assistant_entries(&self) -> Option<&[super::Entry]> {
+        (!self.loading && !self.busy && self.deletion.is_none()).then_some(&self.document.entries)
+    }
+
+    pub(crate) fn assistant_select(
+        &mut self,
+        index: usize,
+        delete: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.selection = BTreeSet::from([index]);
+        if let Some(entry) = self.document.entries.iter().find(|row| row.index == index) {
+            self.search.update(cx, |search, cx| {
+                search.set_value(entry.pattern.clone(), window, cx)
+            });
+        }
+        if delete {
+            self.request_delete(cx);
+        }
+        cx.notify();
+    }
+
     fn request_delete(&mut self, cx: &mut Context<Self>) {
         if self.busy || self.loading {
             return;

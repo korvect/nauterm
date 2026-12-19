@@ -230,6 +230,24 @@ impl Connection {
         .detach();
         cx.notify();
     }
+    pub(crate) fn assistant_inputs(&self) -> [(&'static str, Entity<InputState>); 2] {
+        [
+            ("serial_port", self.path.clone()),
+            ("baud_rate", self.baud.clone()),
+        ]
+    }
+    pub(crate) fn assistant_options(&self) -> (u32, u32, Parity, Flow) {
+        (self.data_bits, self.stop_bits, self.parity, self.flow)
+    }
+    pub(crate) fn set_options(
+        &mut self,
+        options: (u32, u32, Parity, Flow),
+        cx: &mut Context<Self>,
+    ) {
+        (self.data_bits, self.stop_bits, self.parity, self.flow) = options;
+        cx.notify();
+    }
+
     pub(crate) fn hash_fields(&self, cx: &App, hash: &mut impl std::hash::Hasher) {
         use std::hash::Hash;
         self.path.read(cx).value().hash(hash);

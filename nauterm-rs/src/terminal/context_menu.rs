@@ -144,6 +144,17 @@ impl Terminal {
                             }),
                     )
                     .separator()
+                    .when(!this.session.is_replay(), |menu| {
+                        if let Some(build) = &this.ai_menu {
+                            menu.item(
+                                MenuItem::localized("common.label.aiAssistant")
+                                    .icon(IconName::Sparkles)
+                                    .submenu(build(cx)),
+                            )
+                        } else {
+                            menu
+                        }
+                    })
                     .item(
                         shortcuts.menu(
                             command("common.label.settings", Command::Settings)

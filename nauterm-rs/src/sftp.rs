@@ -33,6 +33,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::{collections::BTreeSet, path::PathBuf, sync::Arc};
 mod actions;
 mod applications;
+pub(crate) mod assistant;
 mod creation;
 mod drag;
 mod editing;

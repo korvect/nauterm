@@ -306,6 +306,66 @@ impl Proxies {
             cx.notify();
         }
     }
+    pub(crate) fn assistant_open(
+        &mut self,
+        id: Option<i64>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<u64> {
+        if !self.available()
+            || self.busy()
+            || self.editor_busy(cx)
+            || self.vault.is_none()
+            || id.is_some_and(|id| !self.entries.iter().any(|s| s.id == id))
+        {
+            return None;
+        }
+        match id {
+            Some(id) => self.edit(id, window, cx),
+            None => self.create(window, cx),
+        }
+        Some(self.revision)
+    }
+
+    pub(crate) fn assistant_pending(&self, revision: u64) -> Option<bool> {
+        (self.revision == revision && (self.editor.is_some() || self.error.is_none()))
+            .then_some(self.editor.is_none())
+    }
+
+    pub(crate) fn assistant_kind(&self, cx: &App) -> Option<(Kind, bool)> {
+        let editor = self.editor.as_ref()?;
+        Some((editor.kind, editor.has_draft(cx)))
+    }
+
+    pub(crate) fn assistant_set_kind(
+        &mut self,
+        kind: Kind,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(editor) = &mut self.editor {
+            editor.kind = kind;
+            editor.kinds.set_selected(Some(kind), window, cx);
+            cx.notify();
+        }
+    }
+
+    /// Explicit projection. The password field must never reach the assistant.
+    pub(crate) fn assistant_fields(
+        &self,
+        cx: &App,
+    ) -> Option<[(&'static str, Entity<InputState>); 4]> {
+        let editor = self.editor.as_ref()?;
+        if self.busy() || self.editor_busy(cx) || editor.related.is_some() {
+            return None;
+        }
+        Some([
+            ("name", editor.name.clone()),
+            ("address", editor.host.clone()),
+            ("port", editor.port.clone()),
+            ("username", editor.username.clone()),
+        ])
+    }
     pub fn summaries(&self) -> Vec<Summary> {
         self.entries.clone()
     }
@@ -646,7 +706,7 @@ impl Proxies {
             editor.name.update(cx, |field, cx| field.focus(window, cx));
         }
     }
-    fn edit(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn edit(&mut self, id: i64, window: &mut Window, cx: &mut Context<Self>) {
         self.edit_with_focus(id, false, window, cx);
     }
     fn edit_with_focus(

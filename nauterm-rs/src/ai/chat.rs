@@ -1,6 +1,6 @@
 //! Shared workspace/terminal AI presentation, built from Nauterm's own controls.
 use super::{
-    Preferences, Service, Summary,
+    Preferences, Service, Summary, ToolPermissions,
     history::{Scope, Session},
 };
 use crate::{
@@ -29,16 +29,27 @@ mod messages;
 mod provider;
 mod scroll;
 mod source;
+mod targets;
+mod terminal_strip;
+pub use targets::{TerminalAction, TerminalChoice, terminal_menu};
+pub use terminal_strip::terminal_orb;
 mod toolbar;
 mod windowed;
 pub use source::Source;
 
 pub struct Configure;
+pub struct ShowConversation(pub String);
+pub type HistoryOwner = Box<dyn Fn(&str, &App) -> Option<String>>;
 pub struct Chat {
     service: Option<Service>,
     source: Source,
-    scope: Scope,
-    host_uuid: Option<String>,
+    unread: bool,
+    pub(crate) sftp_available: bool,
+    pub(crate) actions: Option<async_channel::Sender<super::history::AppRequest>>,
+    terminals: Vec<TerminalChoice>,
+    strip: terminal_strip::Strip,
+    attached: targets::TerminalSelection,
+    terminal_events: Vec<Subscription>,
     session: Option<Arc<Session>>,
     input: Entity<TextareaState>,
     attachments: Vec<super::attachment::Attachment>,
@@ -52,8 +63,11 @@ pub struct Chat {
     provider_error: Option<String>,
     history_loading: bool,
     history: Option<history_list::Catalog>,
+    history_owner: HistoryOwner,
     error: Option<String>,
     defaults: Preferences,
+    permission_override: Option<ToolPermissions>,
+    shared_files: std::collections::BTreeSet<commands::FileGrant>,
     context: Preferences,
     active: bool,
     scroll: ScrollHandle,
@@ -72,6 +86,7 @@ pub struct Chat {
     generation: u64,
     updates: Option<Task<()>>,
     documents: std::collections::BTreeMap<String, messages::Document>,
+    reviewed_actions: Vec<String>,
     command_scroll: std::collections::BTreeMap<String, ScrollHandle>,
     command_clock: Option<Task<()>>,
     editor: Option<messages::Editor>,
@@ -83,6 +98,7 @@ pub struct Chat {
     _events: Vec<Subscription>,
 }
 impl EventEmitter<Configure> for Chat {}
+impl EventEmitter<ShowConversation> for Chat {}
 impl Drop for Chat {
     fn drop(&mut self) {
         if let Some(session) = &self.session {
@@ -95,6 +111,7 @@ impl Chat {
         service: Result<Service, String>,
         source: Source,
         defaults: Preferences,
+        history_owner: HistoryOwner,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -114,8 +131,6 @@ impl Chat {
             })
             .collect()
         });
-        let scope = source.scope();
-        let host_uuid = source.host_uuid();
         let input = cx.new(|cx| {
             TextareaState::new(window, cx)
                 .placeholder(source.placeholder())
@@ -198,12 +213,17 @@ impl Chat {
         };
         let mut this = Self {
             source,
-            scope,
-            host_uuid: host_uuid.clone(),
             session: None,
             input,
             attachments: vec![],
             picking_attachments: false,
+            attached: Default::default(),
+            terminal_events: Vec::new(),
+            strip: Default::default(),
+            unread: false,
+            sftp_available: false,
+            actions: None,
+            terminals: Vec::new(),
             model,
             history_search,
             providers: vec![],
@@ -213,10 +233,13 @@ impl Chat {
             provider_error: None,
             history_loading: false,
             history: None,
+            history_owner,
             service: service.clone(),
             error,
             defaults: defaults.clone(),
             context: defaults,
+            permission_override: None,
+            shared_files: Default::default(),
             active: false,
             scroll: ScrollHandle::new(),
             message_rows: windowed::Rows::default(),
@@ -234,6 +257,7 @@ impl Chat {
             generation: 0,
             updates: None,
             documents: Default::default(),
+            reviewed_actions: Vec::new(),
             command_scroll: Default::default(),
             command_clock: None,
             editor: None,
@@ -245,15 +269,10 @@ impl Chat {
             _events: events,
         };
         if let Some(service) = service {
-            this.install(Session::new(service, scope, host_uuid), window, cx);
+            this.install(Session::new(service, Scope::Workspace, None), window, cx);
         }
         this.observe_source(cx);
         this
-    }
-    pub fn set_theme(&mut self, colors: TerminalPalette, cx: &mut Context<Self>) {
-        if self.source.set_terminal_theme(colors) {
-            cx.notify();
-        }
     }
     pub fn sync(
         &mut self,
@@ -264,23 +283,27 @@ impl Chat {
         cx: &mut Context<Self>,
     ) {
         if !self.source.same(&source) {
-            let changed_scope = self.scope != source.scope();
-            self.scope = source.scope();
-            self.host_uuid = source.host_uuid();
+            // Changing pages updates the chrome and available actions, not the session.
+            if self.source.placeholder() != source.placeholder() {
+                self.input.update(cx, |input, cx| {
+                    input.set_placeholder(source.placeholder(), window, cx)
+                });
+            }
             self.source = source;
             self.observe_source(cx);
-            if changed_scope && let Some(service) = self.service.clone() {
-                self.install(
-                    Session::new(service, self.scope, self.host_uuid.clone()),
-                    window,
-                    cx,
-                );
-            }
             cx.notify();
         }
         if &self.defaults != defaults {
+            if self.defaults.tool_permissions != defaults.tool_permissions {
+                self.shared_files.clear();
+            }
+            if self.defaults.include_selection != defaults.include_selection {
+                self.context.include_selection = defaults.include_selection;
+            }
+            if self.defaults.include_recent_output != defaults.include_recent_output {
+                self.context.include_recent_output = defaults.include_recent_output;
+            }
             self.defaults = defaults.clone();
-            self.context = defaults.clone();
             cx.notify();
         }
         // Dialogs, native choosers and window activation change interactivity,
@@ -289,8 +312,11 @@ impl Chat {
             self.reload_providers(window, cx);
         }
         self.active = active;
+        if active {
+            self.unread = false;
+        }
     }
-    fn palette(&self) -> Palette {
+    pub(crate) fn palette(&self) -> Palette {
         self.source.palette()
     }
     fn busy(&self) -> bool {
@@ -323,11 +349,7 @@ impl Chat {
             return;
         }
         if let Some(service) = self.service.clone() {
-            self.install(
-                Session::new(service, self.scope, self.host_uuid.clone()),
-                window,
-                cx,
-            );
+            self.install(Session::new(service, Scope::Workspace, None), window, cx);
         }
     }
     fn install(&mut self, session: Arc<Session>, window: &mut Window, cx: &mut Context<Self>) {
@@ -340,6 +362,9 @@ impl Chat {
         self.copy_reset = None;
         self.attachments.clear();
         self.documents.clear();
+        self.reviewed_actions.clear();
+        self.permission_override = None;
+        self.shared_files.clear();
         self.command_scroll.clear();
         self.command_clock = None;
         let entry = session.view().entry;
@@ -382,6 +407,8 @@ impl Chat {
             while changes.recv().await.is_ok() {
                 if this
                     .update(cx, |this, cx| {
+                        this.unread = !this.active;
+                        this.run_automatic_action(cx);
                         this.observe_scroll();
                         cx.notify();
                     })
@@ -391,6 +418,9 @@ impl Chat {
                 }
             }
         }));
+        self.attached = targets::TerminalSelection::for_conversation(entry.id.is_some());
+        self.terminal_events.clear();
+        self.strip = Default::default();
         self.session = Some(session);
         cx.notify();
     }
@@ -401,6 +431,7 @@ impl Chat {
         let Some(service) = self.service.clone() else {
             return;
         };
+        self.shared_files.clear();
         self.provider_loading = true;
         self.provider_revision = Some(super::provider_revision());
         self.provider_error = None;
@@ -456,9 +487,9 @@ impl Chat {
             return;
         };
         let prompt = self.input.read(cx).value().to_string();
-        let context = self.source.capture(&self.context, cx);
+        let context = self.target_context(cx);
         let model = self.model.read(cx).value().trim().to_owned();
-        let target = self.command_owner(cx);
+        let target = self.targets(cx);
         match session.start(
             prompt,
             context,
@@ -539,11 +570,7 @@ impl Chat {
             return;
         }
         if let Some(service) = self.service.clone() {
-            self.install(
-                Session::new(service, self.scope, self.host_uuid.clone()),
-                window,
-                cx,
-            );
+            self.install(Session::new(service, Scope::Workspace, None), window, cx);
             self.input
                 .update(cx, |input, cx| input.set_value("", window, cx));
         }
@@ -575,10 +602,8 @@ impl Chat {
         self.history_loading = true;
         self.generation = self.generation.wrapping_add(1);
         let generation = self.generation;
-        let host = self.host_uuid.clone();
-        let scope = self.scope;
         cx.spawn_in(window, async move |this, cx| {
-            let result = service.conversations(scope, host).await;
+            let result = service.conversations().await;
             let result = cx
                 .background_spawn(async move { result.map(history_list::Catalog::new) })
                 .await;
@@ -601,8 +626,41 @@ impl Chat {
         .detach();
         cx.notify();
     }
-    fn open_history(&mut self, uuid: String, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn owns_conversation(&self, uuid: &str) -> bool {
+        self.session
+            .as_ref()
+            .is_some_and(|session| session.owns_conversation(uuid))
+    }
+
+    pub fn reveal_conversation(&mut self, cx: &mut Context<Self>) {
+        self.history = None;
+        cx.notify();
+    }
+
+    // Recheck after loading. Another workspace may have opened the same
+    // conversation while the database read was in flight.
+    fn reveal_existing(&mut self, uuid: &str, cx: &mut Context<Self>) -> bool {
+        if self.owns_conversation(uuid) {
+            self.reveal_conversation(cx);
+        } else if (self.history_owner)(uuid, cx).is_some() {
+            cx.emit(ShowConversation(uuid.to_owned()));
+        } else {
+            return false;
+        }
+        true
+    }
+
+    fn open_history(
+        &mut self,
+        uuid: String,
+        scope: Scope,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if self.busy() || self.history_loading {
+            return;
+        }
+        if self.reveal_existing(&uuid, cx) {
             return;
         }
         let Some(service) = self.service.clone() else {
@@ -611,14 +669,17 @@ impl Chat {
         self.history_loading = true;
         self.generation = self.generation.wrapping_add(1);
         let generation = self.generation;
-        let scope = self.scope;
         cx.spawn_in(window, async move |this, cx| {
-            let result = service.conversation(uuid, scope).await;
+            let result = service.conversation(uuid.clone(), scope).await;
             let _ = this.update_in(cx, |this, window, cx| {
                 if generation != this.generation {
                     return;
                 }
                 this.history_loading = false;
+                if this.reveal_existing(&uuid, cx) {
+                    cx.notify();
+                    return;
+                }
                 match result {
                     Ok(session) => this.install(session, window, cx),
                     Err(error) => this.error = Some(error.to_string()),
@@ -662,6 +723,9 @@ fn typing_dots(p: Palette, reduced: bool) -> AnyElement {
 }
 impl Render for Chat {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // A title-menu action may have explicitly chosen a different pane
+        // between opening the panel and its first visible frame.
+        self.initialize_terminal(cx);
         self.observe_scroll();
         self.follow_latest(window, cx);
         let p = self.palette();
@@ -678,7 +742,11 @@ impl Render for Chat {
             .border_t_1()
             .border_color(p.border)
             .text_color(p.text)
-            .bg(p.background)
+            // The host panel paints the background, including its rounded corners.
+            .when(
+                !history && (!self.terminals.is_empty() || !self.attached.links.is_empty()),
+                |body| body.child(self.terminal_bar(window, cx)),
+            )
             .when(self.provider_loading || self.history_loading, |body| {
                 body.child(div().px(px(12.)).child(Spinner::new()))
             })

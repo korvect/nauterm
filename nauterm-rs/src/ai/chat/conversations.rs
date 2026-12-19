@@ -5,15 +5,24 @@ use crate::{
 };
 
 impl Chat {
-    fn prepare_delete(&mut self, uuid: String, window: &mut Window, cx: &mut Context<Self>) {
-        if self.busy() || self.history_loading || self.delete_pending.is_some() {
+    fn prepare_delete(
+        &mut self,
+        uuid: String,
+        scope: Scope,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.busy()
+            || self.history_loading
+            || self.delete_pending.is_some()
+            || (self.history_owner)(&uuid, cx).is_some()
+        {
             return;
         }
         let Some(service) = self.service.clone() else {
             return;
         };
         self.history_loading = true;
-        let scope = self.scope;
         cx.spawn_in(window, async move |this, cx| {
             let result = service.prepare_conversation_delete(uuid, scope).await;
             let _ = this.update_in(cx, |this, _, cx| {
@@ -41,6 +50,11 @@ impl Chat {
         let Some(service) = self.service.clone() else {
             return;
         };
+        if (self.history_owner)(&target.uuid, cx).is_some() {
+            self.delete_error = Some("ai.history.error.delete".into());
+            cx.notify();
+            return;
+        }
         self.deleting = true;
         let uuid = target.uuid.clone();
         cx.spawn_in(window, async move |this, cx| {
@@ -56,11 +70,7 @@ impl Chat {
                             session.view().entry.uuid.as_deref() == Some(uuid.as_str())
                         }) && let Some(service) = this.service.clone()
                         {
-                            this.install(
-                                Session::new(service, this.scope, this.host_uuid.clone()),
-                                window,
-                                cx,
-                            );
+                            this.install(Session::new(service, Scope::Workspace, None), window, cx);
                         }
                         this.history = rows;
                         this.error = None;
@@ -162,7 +172,9 @@ impl Chat {
         let row = self.history.as_ref()?.row(index)?;
         let palette = self.palette();
         let uuid = row.uuid.clone();
+        let scope = row.scope;
         let delete_uuid = uuid.clone();
+        let owner = (self.history_owner)(&uuid, cx);
         let date = row
             .updated_at
             .and_then(chrono::DateTime::<chrono::Utc>::from_timestamp_millis)
@@ -194,14 +206,14 @@ impl Chat {
                                 )
                                 .h(px(50.))
                                 .w_full()
-                                .pr(px(36.))
+                                .pr(if owner.is_some() { px(10.) } else { px(36.) })
                                 .min_w_0()
                                 .content_start()
                                 .disabled(self.history_loading || self.deleting)
                                 .child(
                                     div()
                                         .min_w_0()
-                                        .w_full()
+                                        .flex_1()
                                         .flex()
                                         .flex_col()
                                         .gap(px(3.))
@@ -222,29 +234,47 @@ impl Chat {
                                             )
                                         }),
                                 )
+                                .when_some(owner.as_ref(), |button, name| {
+                                    button.child(
+                                        div()
+                                            .min_w_0()
+                                            .max_w(relative(0.5))
+                                            .whitespace_nowrap()
+                                            .text_ellipsis()
+                                            .text_size(px(11.))
+                                            .text_color(palette.accent)
+                                            .child(crate::localization::format(
+                                                cx,
+                                                "ai.history.openInWorkspace",
+                                                &[("name", name)],
+                                            )),
+                                    )
+                                })
                                 .on_click(cx.listener(move |this, _, window, cx| {
-                                    this.open_history(uuid.clone(), window, cx)
+                                    this.open_history(uuid.clone(), scope, window, cx)
                                 })),
                         )
-                        .child(
-                            Button::new(SharedString::from(format!(
-                                "ai-delete-history-{delete_uuid}"
-                            )))
-                            .absolute()
-                            .right(px(4.))
-                            .top(px(13.))
-                            .xsmall()
-                            .ghost()
-                            .custom(ButtonCustomVariant::for_surface(palette))
-                            .icon(IconName::Trash)
-                            .tooltip("ai.label.deleteConversation")
-                            .disabled(self.history_loading || self.busy() || self.deleting)
-                            .on_click(cx.listener(
-                                move |this, _, window, cx| {
-                                    this.prepare_delete(delete_uuid.clone(), window, cx)
-                                },
-                            )),
-                        ),
+                        .when(owner.is_none(), |row| {
+                            row.child(
+                                Button::new(SharedString::from(format!(
+                                    "ai-delete-history-{delete_uuid}"
+                                )))
+                                .absolute()
+                                .right(px(4.))
+                                .top(px(13.))
+                                .xsmall()
+                                .ghost()
+                                .custom(ButtonCustomVariant::for_surface(palette))
+                                .icon(IconName::Trash)
+                                .tooltip("ai.label.deleteConversation")
+                                .disabled(self.history_loading || self.busy() || self.deleting)
+                                .on_click(cx.listener(
+                                    move |this, _, window, cx| {
+                                        this.prepare_delete(delete_uuid.clone(), scope, window, cx)
+                                    },
+                                )),
+                            )
+                        }),
                 )
                 .into_any_element(),
         )

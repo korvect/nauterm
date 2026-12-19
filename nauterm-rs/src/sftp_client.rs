@@ -181,6 +181,7 @@ fn report_progress(sink: &ProgressSink, bytes: u64, total: u64, path: &str) {
 }
 #[derive(Clone, Debug, Deserialize)]
 pub struct TaskResult {
+    pub text: Option<String>,
     pub ok: bool,
     pub bytes: u64,
     pub item_kind: String,
@@ -425,6 +426,31 @@ impl Request {
         feed: &ProgressFeed,
         sudo: Option<&Sudo>,
     ) -> Result<TaskResult> {
+        operation.validate()?;
+        self.execute_wire(options, serde_json::to_value(operation)?, feed, sudo)
+    }
+
+    pub(super) fn assistant_file(
+        self,
+        options: &SshOptions,
+        file: serde_json::Value,
+    ) -> Result<Option<String>> {
+        let result = self.execute_wire(
+            options,
+            serde_json::json!({"op":"assistant_file","file":file}),
+            &ProgressFeed::with_notifier(None),
+            None,
+        )?;
+        ensure!(result.ok, "File operation failed.");
+        Ok(result.text)
+    }
+    fn execute_wire(
+        self,
+        options: &SshOptions,
+        mut wire: serde_json::Value,
+        feed: &ProgressFeed,
+        sudo: Option<&Sudo>,
+    ) -> Result<TaskResult> {
         let _gate = sudo.map(|sudo| sudo.gate.lock().unwrap());
         if let Some(sudo) = sudo {
             ensure!(
@@ -439,9 +465,8 @@ impl Request {
                 .into());
             }
         }
-        operation.validate()?;
+
         let arguments = SshArguments::new(options)?;
-        let mut wire = serde_json::to_value(operation)?;
         if let Some(sudo) = sudo {
             wire["sudo_session_id"] = sudo.id.as_str().into();
         }

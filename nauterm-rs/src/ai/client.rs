@@ -3,7 +3,7 @@
 use super::{Draft, Protocol, Record, tools};
 use anyhow::{Context, Result, ensure};
 use futures_util::future::{Either, select};
-use nauterm_core::AiMessageEntry;
+use nauterm_core::{AiMessageEntry, ai_capabilities::Registry};
 use reqwest::header::{HeaderMap, HeaderValue};
 use serde_json::{Value, json};
 use std::time::Duration;
@@ -36,9 +36,9 @@ pub fn validate(
     record: &Record,
     model: &str,
     messages: &[AiMessageEntry],
-    terminal_tool: bool,
+    registry: Registry,
 ) -> Result<()> {
-    request(&record.draft()?, model, messages, terminal_tool).map(drop)
+    request(&record.draft()?, model, messages, registry).map(drop)
 }
 
 pub fn stream(
@@ -46,7 +46,7 @@ pub fn stream(
     model: String,
     messages: Vec<AiMessageEntry>,
     cancel: Cancel,
-    terminal_tool: bool,
+    registry: Registry,
 ) -> Stream {
     let (sender, events) = async_channel::bounded(64);
     let owner = cancel.clone();
@@ -58,7 +58,7 @@ pub fn stream(
             runtime.block_on(async {
                 // Closing a channel wakes the cancellation future even before
                 // DNS, response headers or the first stream chunk arrive.
-                let work = execute(record, model, messages, terminal_tool, &sender);
+                let work = execute(record, model, messages, registry, &sender);
                 futures_util::pin_mut!(work);
                 let abort = owner.wait();
                 futures_util::pin_mut!(abort);
@@ -81,7 +81,7 @@ struct Request {
     headers: HeaderMap,
     body: Value,
     protocol: Protocol,
-    terminal_tool: bool,
+    registry: Registry,
 }
 fn encode_message(protocol: Protocol, message: &AiMessageEntry, text: String) -> Result<Value> {
     if protocol == Protocol::Google
@@ -149,7 +149,7 @@ fn request(
     draft: &Draft,
     model: &str,
     messages: &[AiMessageEntry],
-    terminal_tool: bool,
+    registry: Registry,
 ) -> Result<Request> {
     draft.validate()?;
     ensure!(!model.trim().is_empty(), "Choose a model before sending.");
@@ -172,10 +172,17 @@ fn request(
             format!("{}\n\n{}", message.content, message.context)
         }
     };
-    let system = std::iter::once(if terminal_tool { tools::SYSTEM } else { SYSTEM }.to_owned())
-        .chain(messages.iter().filter(|m| m.role == "system").map(text))
-        .collect::<Vec<_>>()
-        .join("\n\n");
+    let system = std::iter::once(
+        if !registry.is_empty() {
+            tools::SYSTEM
+        } else {
+            SYSTEM
+        }
+        .to_owned(),
+    )
+    .chain(messages.iter().filter(|m| m.role == "system").map(text))
+    .collect::<Vec<_>>()
+    .join("\n\n");
     let ordinary: Vec<_> = messages.iter().filter(|m| m.role != "system").collect();
     let mut encoded: Vec<Value> = vec![];
     let mut previous_result = false;
@@ -282,8 +289,8 @@ fn request(
     if let Some(value) = draft.sampling_temperature() {
         target["temperature"] = value.into();
     }
-    if terminal_tool {
-        body["tools"] = json!([tools::definition(draft.protocol)]);
+    if !registry.is_empty() {
+        body["tools"] = tools::definitions(draft.protocol, &registry);
     }
     url.set_path(&path);
     Ok(Request {
@@ -291,7 +298,7 @@ fn request(
         headers,
         body,
         protocol: draft.protocol,
-        terminal_tool,
+        registry,
     })
 }
 fn is_version(value: &str) -> bool {
@@ -311,10 +318,10 @@ async fn execute(
     record: Record,
     model: String,
     messages: Vec<AiMessageEntry>,
-    terminal_tool: bool,
+    registry: Registry,
     sender: &async_channel::Sender<Result<Event>>,
 ) -> Result<()> {
-    let request = request(&record.draft()?, &model, &messages, terminal_tool)?;
+    let request = request(&record.draft()?, &model, &messages, registry)?;
     let client = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         .connect_timeout(Duration::from_secs(15))
@@ -339,7 +346,7 @@ async fn execute(
         "AI provider returned HTTP {}. Check the endpoint, model and API key.",
         response.status().as_u16()
     );
-    let mut decoder = Decoder::new(request.protocol, request.terminal_tool);
+    let mut decoder = Decoder::new(request.protocol, request.registry);
     let mut total = 0;
     while let Some(chunk) = response
         .chunk()
@@ -411,14 +418,14 @@ struct Decoder {
     tool_completion: bool,
 }
 impl Decoder {
-    fn new(protocol: Protocol, terminal_tool: bool) -> Self {
+    fn new(protocol: Protocol, registry: Registry) -> Self {
         Self {
             protocol,
             pending: vec![],
             data: String::new(),
             done: false,
             error: None,
-            tools: tools::Collector::new(terminal_tool),
+            tools: tools::Collector::new(registry),
             tool_completion: true,
         }
     }
@@ -627,7 +634,7 @@ mod tests {
             (Protocol::Ollama, ollama),
         ] {
             for split in 0..=source.len() {
-                let mut decoder = Decoder::new(protocol, true);
+                let mut decoder = Decoder::new(protocol, Registry::current_terminal());
                 let mut text = decoder.push(&source.as_bytes()[..split], false)?;
                 text.extend(decoder.push(&source.as_bytes()[split..], false)?);
                 text.extend(decoder.push(&[], true)?);
@@ -637,7 +644,7 @@ mod tests {
                     calls.len(),
                     if protocol == Protocol::OpenAi { 2 } else { 1 }
                 );
-                assert_eq!(calls[0].terminal()?.command, "printf 测试");
+                assert_eq!(calls[0].review()?.command, "printf 测试");
                 if protocol != Protocol::Ollama {
                     assert_eq!(calls[0].id, "call-a");
                 }
@@ -657,14 +664,14 @@ mod tests {
     #[test]
     fn disabled_truncated_and_token_limited_tool_streams_never_publish_commands() -> Result<()> {
         let start = json!({"choices":[{"delta":{"content":"partial","tool_calls":[{"index":0,"id":"call-a","function":{"name":tools::NAME,"arguments":arguments().to_string()}}]}}]});
-        let mut disabled = Decoder::new(Protocol::OpenAi, false);
+        let mut disabled = Decoder::new(Protocol::OpenAi, Registry::default());
         assert!(
             disabled
                 .push(sse(std::slice::from_ref(&start)).as_bytes(), false)
                 .is_err()
         );
         assert!(disabled.finish_tools().is_err());
-        let mut truncated = Decoder::new(Protocol::OpenAi, true);
+        let mut truncated = Decoder::new(Protocol::OpenAi, Registry::current_terminal());
         assert_eq!(
             truncated
                 .push(sse(std::slice::from_ref(&start)).as_bytes(), true)?
@@ -673,7 +680,7 @@ mod tests {
         );
         assert!(truncated.finish_tools().is_err());
         for reason in ["length", "content_filter"] {
-            let mut limited = Decoder::new(Protocol::OpenAi, true);
+            let mut limited = Decoder::new(Protocol::OpenAi, Registry::current_terminal());
             limited.push(
                 sse(&[
                     start.clone(),
@@ -684,7 +691,7 @@ mod tests {
             )?;
             assert!(limited.finish_tools().is_err());
         }
-        let mut late_error = Decoder::new(Protocol::OpenAi, true);
+        let mut late_error = Decoder::new(Protocol::OpenAi, Registry::current_terminal());
         assert_eq!(
             late_error
                 .push(
@@ -719,7 +726,7 @@ mod tests {
                 event
             })
             .collect::<Vec<_>>());
-        let mut decoder = Decoder::new(Protocol::Google, true);
+        let mut decoder = Decoder::new(Protocol::Google, Registry::current_terminal());
         assert_eq!(
             decoder.push(source.as_bytes(), true)?.concat(),
             "先检查然后"
@@ -786,10 +793,15 @@ mod tests {
                 max_tokens: None,
                 temperature: None,
             };
-            let enabled = request(&draft, "test-model", &messages, true)?;
+            let enabled = request(
+                &draft,
+                "test-model",
+                &messages,
+                Registry::current_terminal(),
+            )?;
             assert!(enabled.body["tools"].is_array());
             assert!(
-                request(&draft, "test-model", &messages, false)?
+                request(&draft, "test-model", &messages, Registry::default())?
                     .body
                     .get("tools")
                     .is_none()
@@ -918,7 +930,7 @@ mod tests {
                 max_tokens: Some(123),
                 temperature: Some(0.4),
             };
-            let request = request(&draft, "model-test", &messages, false)?;
+            let request = request(&draft, "model-test", &messages, Registry::default())?;
             assert!(!request.url.as_str().contains("synthetic-api-key"));
             assert!(!request.body.to_string().contains("synthetic-api-key"));
             match protocol {
@@ -975,7 +987,7 @@ mod tests {
             ),
         ] {
             for split in 0..=source.len() {
-                let mut decoder = Decoder::new(protocol, false);
+                let mut decoder = Decoder::new(protocol, Registry::default());
                 let mut text = decoder.push(&source.as_bytes()[..split], false)?;
                 text.extend(decoder.push(&source.as_bytes()[split..], true)?);
                 assert_eq!(text.concat(), "你好");
@@ -986,7 +998,7 @@ mod tests {
     }
     #[test]
     fn errors_and_tool_requests_are_not_silently_treated_as_success() {
-        let mut decoder = Decoder::new(Protocol::OpenAi, false);
+        let mut decoder = Decoder::new(Protocol::OpenAi, Registry::default());
         assert!(
             decoder
                 .push(b"data: {\"error\":{\"message\":\"secret\"}}\n\n", false)
@@ -995,14 +1007,14 @@ mod tests {
                 .find("secret")
                 .is_none()
         );
-        assert!(!Decoder::new(Protocol::OpenAi, false).done);
+        assert!(!Decoder::new(Protocol::OpenAi, Registry::default()).done);
         assert!(has_tool_calls(&json!([{"name":"run"}])));
         assert!(!has_tool_calls(&json!([])));
         assert!(!has_tool_calls(&Value::Null));
     }
     #[test]
     fn a_late_error_preserves_text_from_the_same_network_chunk() -> Result<()> {
-        let mut decoder = Decoder::new(Protocol::OpenAi, false);
+        let mut decoder = Decoder::new(Protocol::OpenAi, Registry::default());
         let text = decoder.push(b"data: {\"choices\":[{\"delta\":{\"content\":\"partial\",\"tool_calls\":null}}]}\n\ndata: {\"error\":{}}\n\n", false)?;
         assert_eq!(text.concat(), "partial");
         assert!(decoder.error.is_some());

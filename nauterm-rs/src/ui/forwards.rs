@@ -8,7 +8,7 @@ mod mutations;
 pub(super) use crate::port_forward::Runtime;
 pub(super) struct ForwardSelects {
     kind: Kind,
-    host: Option<Id>,
+    pub(super) host: Option<Id>,
     types: SelectModel<Kind>,
     picker: Entity<HostPicker>,
     selecting_host: bool,
@@ -20,6 +20,11 @@ pub(super) struct ForwardSelects {
 impl ForwardSelects {
     pub(super) fn draft_fields(&self) -> (&'static str, Option<Id>) {
         (self.kind.as_str(), self.host)
+    }
+
+    pub(super) fn set_kind(&mut self, kind: Kind, window: &mut Window, cx: &mut App) {
+        self.kind = kind;
+        self.types.set_selected(Some(kind), window, cx);
     }
 
     pub fn saving(&self) -> bool {

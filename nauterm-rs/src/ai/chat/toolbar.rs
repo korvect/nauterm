@@ -5,10 +5,17 @@ struct ToolbarState {
     history: bool,
     blocked: bool,
     empty: bool,
+    activity: Option<bool>,
 }
 impl Chat {
+    pub(crate) fn activity(&self) -> Option<bool> {
+        let session = self.session.as_ref()?;
+        let running = session.busy() || session.has_running_command();
+        (running || self.unread || session.has_unresolved()).then_some(running)
+    }
     fn toolbar_state(&self) -> ToolbarState {
         ToolbarState {
+            activity: self.activity(),
             history: self.history.is_some(),
             blocked: self.busy() || self.history_loading || self.picking_attachments,
             empty: self.attachments.is_empty()
@@ -18,11 +25,12 @@ impl Chat {
                     .is_none_or(|session| session.is_empty()),
         }
     }
-    /// Repaint the host toolbar only when its controls change, not on each token.
+    /// Repaint the host toolbar when its controls or theme change.
     pub fn observe_toolbar<T: 'static>(view: &Entity<Self>, cx: &mut Context<T>) -> Subscription {
-        let mut previous = view.read(cx).toolbar_state();
+        let state = |chat: &Self| (chat.toolbar_state(), chat.palette());
+        let mut previous = state(view.read(cx));
         cx.observe(view, move |_, view, cx| {
-            let next = view.read(cx).toolbar_state();
+            let next = state(view.read(cx));
             if next != previous {
                 previous = next;
                 cx.notify();
@@ -48,6 +56,8 @@ impl Chat {
         let p = this.palette();
         let state = this.toolbar_state();
         div()
+            .flex_1()
+            .min_w_0()
             .h(px(48.))
             .flex_shrink_0()
             .px(px(10.))
@@ -70,6 +80,7 @@ impl Chat {
                     .min_w_0()
                     .text_size(px(13.))
                     .font_weight(crate::typography::FontWeights::MEDIUM)
+                    .truncate()
                     .child(crate::localization::view(if state.history {
                         "workspace.label.conversationHistory"
                     } else {

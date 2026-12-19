@@ -5,16 +5,72 @@ use super::{
     client::{self, Cancel},
 };
 use anyhow::{Context, Result, ensure};
-use nauterm_core::{AiConversationEntry, AiMessageEntry, NautermDatabase};
+use nauterm_core::{AiConversationEntry, AiMessageEntry};
 use serde_json::json;
-use sha2::{Digest, Sha256};
 use std::sync::{
     Arc, Mutex, OnceLock, Weak,
     atomic::{AtomicBool, Ordering},
 };
 mod commands;
+pub use commands::{AppRequest, ApprovedAction};
 mod presentation;
 use crate::native::CommandOwner;
+use nauterm_core::ai_capabilities::Registry;
+
+/// Live targets belong to one turn. IDs from persisted history have no authority.
+#[derive(Clone, Default)]
+pub struct Targets {
+    pub terminal_chat: bool,
+    pub sftp: bool,
+    pub actions: Option<async_channel::Sender<AppRequest>>,
+    pub terminals: std::collections::BTreeMap<String, CommandOwner>,
+    pub sources: Vec<&'static str>,
+    pub recent_output: std::collections::BTreeSet<String>,
+}
+
+impl Targets {
+    fn allows_context(&self, name: &str, args: &serde_json::Value) -> bool {
+        name != nauterm_core::ai_capabilities::READ_TERMINAL_CONTEXT
+            || args["source"] != "recent_output"
+            || args["terminal_id"]
+                .as_str()
+                .is_some_and(|id| self.recent_output.contains(id))
+    }
+
+    fn registry(&self) -> Registry {
+        let registry = self.terminal_registry();
+        if self.actions.is_some() {
+            if self.terminal_chat {
+                return registry.with_resources();
+            }
+            let registry = registry.with_workspace();
+            if self.sftp {
+                registry.with_sftp()
+            } else {
+                registry
+            }
+        } else {
+            registry
+        }
+    }
+
+    fn terminal_registry(&self) -> Registry {
+        if let Some(current) = self.terminals.get("") {
+            return if current.ready() {
+                Registry::current_terminal()
+            } else {
+                Registry::default()
+            };
+        }
+        let ids = self
+            .terminals
+            .iter()
+            .filter(|(_, owner)| owner.ready())
+            .map(|(id, _)| id.clone())
+            .collect::<Vec<_>>();
+        Registry::attached_terminals(&ids, &self.sources)
+    }
+}
 
 static SHUTTING_DOWN: AtomicBool = AtomicBool::new(false);
 
@@ -56,9 +112,6 @@ pub async fn close_window() {
             eprintln!("Could not save AI conversation: {error}");
         }
     }
-}
-fn stamp(entry: &AiConversationEntry) -> Result<[u8; 32]> {
-    Ok(Sha256::digest(serde_json::to_vec(entry)?).into())
 }
 fn message(role: &str, content: String, context: String, sequence: i64) -> AiMessageEntry {
     serde_json::from_value(json!({"uuid":uuid::Uuid::new_v4().to_string(),"role":role,"content":content,"context":context,"sequence":sequence,"created_at":chrono::Utc::now().timestamp_millis()})).expect("valid new message")
@@ -180,8 +233,8 @@ pub struct View {
     pub busy: bool,
     pub error: Option<String>,
     pub stopped: bool,
-    pub active_command: Option<String>,
-    pub command_owner: Option<CommandOwner>,
+    pub executing_actions: bool,
+
     pub supported: bool,
     pub stopping: bool,
 }
@@ -193,7 +246,6 @@ pub struct ConversationView {
     pub provider_uuid: Option<String>,
     pub model: String,
     pub messages: Vec<Arc<MessageView>>,
-    pub host_uuid: Option<String>,
     pub command_blocks: presentation::CommandRecords,
 }
 impl ConversationView {
@@ -227,8 +279,9 @@ struct Data {
     error: Option<String>,
     stopped: bool,
     stop_requested: bool,
-    command_owner: Option<CommandOwner>,
-    active_command: Option<String>,
+    targets: Targets,
+    executing_actions: bool,
+    automatic: commands::AutomaticActions,
 }
 impl Data {
     fn commands_changed(&mut self) {
@@ -242,7 +295,7 @@ struct Generation {
     messages: Vec<AiMessageEntry>,
     cancel: Cancel,
     prepared: Option<Record>,
-    target: Option<CommandOwner>,
+    target: Targets,
     done: async_channel::Sender<()>,
 }
 pub struct Session {
@@ -255,7 +308,7 @@ pub struct Session {
 impl Session {
     fn from_entry(service: Service, entry: AiConversationEntry, saved: bool) -> Result<Arc<Self>> {
         let supported = text_history(&entry);
-        let fingerprint = saved.then(|| stamp(&entry)).transpose()?;
+        let fingerprint = saved.then(|| entry.fingerprint()).transpose()?;
         let (changed, changes) = async_channel::bounded(1);
         let session = Arc::new(Self {
             service,
@@ -273,8 +326,9 @@ impl Session {
                 error: None,
                 stopped: false,
                 stop_requested: false,
-                command_owner: None,
-                active_command: None,
+                targets: Targets::default(),
+                executing_actions: false,
+                automatic: commands::AutomaticActions::default(),
             }),
             changed,
             changes,
@@ -298,6 +352,9 @@ impl Session {
     }
     fn notify(&self) {
         let _ = self.changed.try_send(());
+    }
+    pub fn owns_conversation(&self, uuid: &str) -> bool {
+        self.data.lock().unwrap().entry.uuid.as_deref() == Some(uuid)
     }
     pub fn view(&self) -> View {
         let mut state = self.data.lock().unwrap();
@@ -356,15 +413,14 @@ impl Session {
                 uuid: state.entry.uuid.clone(),
                 provider_uuid: state.entry.provider_uuid.clone(),
                 model: state.entry.model.clone(),
-                host_uuid: state.entry.host_uuid.clone(),
                 command_blocks,
                 messages: state.view_messages.clone(),
             },
             busy: state.cancel.is_some(),
             error: state.error.clone(),
             stopped: state.stopped,
-            active_command: state.active_command.clone(),
-            command_owner: state.command_owner.clone(),
+            executing_actions: state.executing_actions,
+
             supported: state.supported,
             stopping: state.cancel.as_ref().is_some_and(Cancel::cancelled),
         }
@@ -426,7 +482,7 @@ impl Session {
         attachments: Vec<serde_json::Value>,
         provider: String,
         model: String,
-        target: Option<CommandOwner>,
+        target: Targets,
     ) -> Result<()> {
         super::attachment::parse(&attachments)?;
         let mut user = message("user", prompt, context, 0);
@@ -439,7 +495,7 @@ impl Session {
         content: String,
         provider: String,
         model: String,
-        target: Option<CommandOwner>,
+        target: Targets,
     ) -> Result<()> {
         let user = edited_user(&self.data.lock().unwrap().entry, &uuid, &content)?;
         let Some(user) = user else {
@@ -454,7 +510,7 @@ impl Session {
         turn: Turn,
         provider: String,
         model: String,
-        target: Option<CommandOwner>,
+        target: Targets,
     ) -> Result<()> {
         ensure!(
             (!user.content.is_empty() || !user.attachments.is_empty())
@@ -486,12 +542,7 @@ impl Session {
             .service
             .provider_for_chat(Some(provider.clone()))
             .await?;
-        client::validate(
-            &record,
-            &model,
-            &messages,
-            target.as_ref().is_some_and(CommandOwner::ready),
-        )?;
+        client::validate(&record, &model, &messages, target.registry())?;
         // A failed provider/model validation leaves the original timeline intact.
         self.begin(
             user,
@@ -509,7 +560,7 @@ impl Session {
         provider: String,
         model: String,
         prepared: Option<(Record, u64)>,
-        target: Option<CommandOwner>,
+        target: Targets,
     ) -> Result<()> {
         ensure!(
             !SHUTTING_DOWN.load(Ordering::Acquire),
@@ -564,7 +615,8 @@ impl Session {
             state.error = None;
             state.stopped = false;
             state.stop_requested = false;
-            state.command_owner = target.clone();
+            state.targets = target.clone();
+            state.automatic = commands::AutomaticActions::default();
             messages
         };
         self.notify();
@@ -628,7 +680,7 @@ impl Session {
         messages: Vec<AiMessageEntry>,
         cancel: Cancel,
         prepared: Option<Record>,
-        target: Option<CommandOwner>,
+        target: Targets,
     ) -> Result<()> {
         let record = match prepared {
             Some(record) => record,
@@ -636,13 +688,13 @@ impl Session {
         };
         // Validate before saving a request that cannot be sent. The worker owns
         // the credential record; it never becomes part of conversation state.
-        let terminal_tool = target.as_ref().is_some_and(CommandOwner::ready);
-        client::validate(&record, &model, &messages, terminal_tool)?;
+        let registry = target.registry();
+        client::validate(&record, &model, &messages, registry.clone())?;
         self.persist().await?;
         if cancel.cancelled() {
             return Ok(());
         }
-        let stream = client::stream(record, model, messages, cancel.clone(), terminal_tool);
+        let stream = client::stream(record, model, messages, cancel.clone(), registry);
         while let Ok(event) = stream.events.recv().await {
             let text = match event? {
                 client::Event::Text(text) => text,
@@ -667,11 +719,15 @@ impl Session {
                 client::Event::Tools(_) if cancel.cancelled() => continue,
                 client::Event::Tools(calls) => {
                     ensure!(
-                        target.is_some(),
-                        "This conversation is not bound to a terminal."
+                        calls
+                            .iter()
+                            .all(|call| target.allows_context(&call.name, &call.arguments)),
+                        "ai.error.invalidTool"
                     );
                     let mut state = self.data.lock().unwrap();
+                    let batch = calls.iter().map(|call| call.id.clone()).collect();
                     commands::propose(&mut state.entry, calls)?;
+                    state.automatic.batch = batch;
                     state.commands_changed();
                     drop(state);
                     self.notify();
@@ -708,8 +764,11 @@ impl Session {
                     }
                     (state.entry.clone(), state.stamp, state.revision)
                 };
-                let saved = db.inner.atomic(|db| save(db, &entry, expected))?;
-                let fingerprint = stamp(&saved)?;
+                let saved = db
+                    .inner
+                    .save_ai_conversation_checked(&entry, expected)?
+                    .context("ai.error.historyConflict")?;
+                let fingerprint = saved.fingerprint()?;
                 let mut state = session.data.lock().unwrap();
                 ensure!(
                     state.revision == revision,
@@ -724,22 +783,6 @@ impl Session {
             })
             .await
     }
-}
-fn save(
-    db: &mut NautermDatabase,
-    entry: &AiConversationEntry,
-    expected: Option<[u8; 32]>,
-) -> Result<AiConversationEntry> {
-    let uuid = entry
-        .uuid
-        .as_deref()
-        .context("The conversation has no UUID.")?;
-    let current = db.get_ai_conversation(uuid)?;
-    ensure!(
-        current.as_ref().map(stamp).transpose()? == expected,
-        "This conversation changed in another window or application. Its current contents were preserved; reload the history before continuing."
-    );
-    Ok(db.save_ai_conversation(entry)?)
 }
 #[derive(Clone)]
 pub struct DeleteTarget {
@@ -766,38 +809,27 @@ impl Service {
                 Ok(DeleteTarget {
                     uuid,
                     title: entry.title.clone(),
-                    fingerprint: stamp(&entry)?,
+                    fingerprint: entry.fingerprint()?,
                 })
             })
             .await
     }
     pub async fn delete_conversation(&self, target: DeleteTarget) -> Result<()> {
-        self.vault.dispatch(move |db| db.inner.atomic(|db| {
-            if let Some(current) = db.get_ai_conversation(&target.uuid)? {
-                ensure!(stamp(&current)? == target.fingerprint, "This conversation changed after the dialog opened. Close this dialog and review it again before deleting.");
-                db.delete_ai_conversation(&target.uuid)?;
-            }
-            Ok(())
-        })).await
-    }
-    pub async fn conversations(
-        &self,
-        scope: Scope,
-        host_uuid: Option<String>,
-    ) -> Result<Vec<AiConversationEntry>> {
-        let host_uuid = if scope == Scope::Terminal {
-            host_uuid
-        } else {
-            None
-        };
         self.vault
             .dispatch(move |db| {
-                Ok(db.inner.list_ai_conversations(
-                    Some(scope.id()),
-                    host_uuid.as_deref(),
-                    Some(100),
-                )?)
+                ensure!(
+                    db.inner
+                        .delete_ai_conversation_checked(&target.uuid, target.fingerprint)?,
+                    "ai.history.error.delete"
+                );
+                Ok(())
             })
+            .await
+    }
+    // Keep legacy terminal sessions accessible through the shared history.
+    pub async fn conversations(&self) -> Result<Vec<AiConversationEntry>> {
+        self.vault
+            .dispatch(move |db| Ok(db.inner.list_ai_conversations(None, None, Some(100))?))
             .await
     }
     pub async fn conversation(&self, uuid: String, scope: Scope) -> Result<Arc<Session>> {
@@ -927,16 +959,37 @@ mod tests {
         Ok(())
     }
     #[test]
+    fn reading_recent_output_requires_permission_for_the_requested_terminal() {
+        use nauterm_core::ai_capabilities::READ_TERMINAL_CONTEXT;
+        let targets = Targets {
+            recent_output: ["t1".to_string()].into(),
+            ..Default::default()
+        };
+        let allowed = |id: &str, source: &str| {
+            targets.allows_context(
+                READ_TERMINAL_CONTEXT,
+                &json!({"terminal_id": id, "source": source}),
+            )
+        };
+        assert!(allowed("t1", "recent_output"));
+        assert!(!allowed("t2", "recent_output"));
+        assert!(allowed("t2", "selection"));
+        assert!(
+            !targets.allows_context(READ_TERMINAL_CONTEXT, &json!({"source": "recent_output"}))
+        );
+    }
+
+    #[test]
     fn full_record_fingerprints_include_tools_attachments_and_context() -> Result<()> {
         let mut entry = blank(Some("host".into()));
         entry
             .messages
             .push(message("user", "hello".into(), "context".into(), 0));
-        let original = stamp(&entry)?;
+        let original = entry.fingerprint()?;
         entry.messages[0]
             .attachments
             .push(json!({"unknownFutureField":true}));
-        assert_ne!(original, stamp(&entry)?);
+        assert_ne!(original, entry.fingerprint()?);
         let encoded = serde_json::to_vec(&entry)?;
         assert_eq!(
             entry,

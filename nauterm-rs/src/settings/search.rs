@@ -27,11 +27,12 @@ pub(super) enum Section {
     Bindings,
     AiProviders,
     AiContext,
+    AiPermissions,
     Sync,
     About,
 }
 impl Section {
-    const ALL: [Self; 23] = [
+    const ALL: [Self; 24] = [
         Self::Appearance,
         Self::Window,
         Self::Behavior,
@@ -53,6 +54,7 @@ impl Section {
         Self::Bindings,
         Self::AiProviders,
         Self::AiContext,
+        Self::AiPermissions,
         Self::Sync,
         Self::About,
     ];
@@ -61,7 +63,7 @@ impl Section {
             Self::Appearance | Self::Window | Self::Behavior | Self::UrlHandlers => Page::General,
             Self::SftpWorkspace | Self::Editors | Self::Transfers | Self::Files => Page::Sftp,
             Self::Keyboard | Self::Bindings => Page::Shortcuts,
-            Self::AiProviders | Self::AiContext => Page::Ai,
+            Self::AiProviders | Self::AiPermissions | Self::AiContext => Page::Ai,
             Self::Sync => Page::Sync,
             Self::About => Page::About,
             _ => Page::Terminal,
@@ -89,6 +91,7 @@ impl Section {
             Self::Keyboard => "settings.label.keyboardBehavior",
             Self::Bindings => "settings.label.keyBindings",
             Self::AiProviders => "common.label.providers",
+            Self::AiPermissions => "ai.permissions.title",
             Self::AiContext => "settings.label.terminalContext",
             Self::Sync => "settings.pages.sync.title",
             Self::About => "common.label.about",
@@ -204,6 +207,12 @@ const ENTRIES: &[Entry] = &[
         "settings.label.terminalContext",
         "settings.ai.terminalContext.summary",
         "ai assistant selected text history output 上下文 选区 输出",
+    ),
+    Entry::new(
+        S::AiPermissions,
+        "ai.permissions.title",
+        "ai.permissions.default.description",
+        "ai assistant tools permissions balanced ask 工具权限",
     ),
     Entry::new(
         S::Appearance,

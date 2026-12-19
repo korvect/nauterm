@@ -88,16 +88,6 @@ impl Source {
             _ => false,
         }
     }
-    pub(super) fn set_terminal_theme(&mut self, next: TerminalPalette) -> bool {
-        if let Self::Terminal { colors, .. } = self
-            && *colors != next
-        {
-            *colors = next;
-            true
-        } else {
-            false
-        }
-    }
     pub(super) fn palette(&self) -> Palette {
         match self {
             Self::Terminal { colors, .. } => {
@@ -171,6 +161,9 @@ impl Chat {
         }
     }
     pub(super) fn context_controls(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if !self.attached.uses_current() {
+            return None;
+        }
         let (selection, recent) = self.source.context_kinds(cx);
         let selection = selection.filter(|_| self.context.include_selection);
         let recent = recent && self.context.include_recent_output;
@@ -233,6 +226,9 @@ impl Chat {
         )
     }
     pub(super) fn restore_context_button(&self, cx: &mut Context<Self>) -> Option<Button> {
+        if !self.attached.uses_current() {
+            return None;
+        }
         let (selection, recent) = self.source.context_kinds(cx);
         ((selection.is_some() && !self.context.include_selection)
             || (recent && !self.context.include_recent_output))

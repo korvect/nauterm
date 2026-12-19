@@ -167,7 +167,7 @@ impl Chat {
         let uuid = editor.uuid.clone();
         let provider = self.provider.clone().unwrap_or_default();
         let model = self.model.read(cx).value().trim().to_owned();
-        let target = self.command_owner(cx);
+        let target = self.targets(cx);
         self.history_loading = true;
         cx.spawn_in(window, async move |this, cx| {
             let result = session.edit(uuid, content, provider, model, target).await;
@@ -273,7 +273,7 @@ impl Chat {
         let busy = view.as_ref().is_some_and(|view| view.busy);
         let generating = view
             .as_ref()
-            .is_some_and(|view| view.busy && view.active_command.is_none() && !view.stopping);
+            .is_some_and(|view| view.busy && !view.executing_actions && !view.stopping);
         let editable = !self.history_loading
             && self
                 .session
@@ -396,7 +396,6 @@ impl Chat {
                 });
             }));
         if let Some(view) = &view {
-            let current = self.command_owner(cx);
             self.command_scroll.retain(|id, _| {
                 view.entry
                     .command_blocks
@@ -661,7 +660,10 @@ impl Chat {
                             .when(!editing, |row| row.child(actions)),
                     );
                 for block in blocks {
-                    group = group.child(self.command_card(block, view, current.as_ref(), cx));
+                    group = group.child(self.command_card(block, view, cx));
+                }
+                if let Some(review) = self.batch_review(blocks, view, cx) {
+                    group = group.child(review);
                 }
                 let key = message.sequence;
                 let owner = cx.weak_entity();
@@ -727,6 +729,15 @@ impl Chat {
             .min_h_0()
             .relative()
             .child(messages)
+            .when(!self.attached.links.is_empty(), |body| {
+                body.child(div().absolute().top_0().left_0().right_0().h(px(12.)).bg(
+                    linear_gradient(
+                        180.,
+                        linear_color_stop(palette.background, 0.),
+                        linear_color_stop(palette.background.alpha(0.), 1.),
+                    ),
+                ))
+            })
             .when(!self.follow, |body| {
                 body.child(
                     div()

@@ -430,6 +430,7 @@ pub struct Nauterm {
     checkpoint_task: Option<Task<()>>,
     restore_task: Option<Task<()>>,
     terminal_tools_drag: Option<(u64, Pixels)>,
+    assistant_layout: assistant::PanelState,
     workspace_assistants: HashMap<Id, assistant::WorkspaceAssistant>,
     workspace_assistant_drag: Option<(Id, Pixels, f32)>,
     settings_window: Option<settings::SettingsWindow>,
@@ -718,6 +719,7 @@ impl Nauterm {
             checkpoint_task: None,
             restore_task: None,
             terminal_tools_drag: None,
+            assistant_layout: Default::default(),
             workspace_assistants: HashMap::new(),
             workspace_assistant_drag: None,
             settings_window: None,
@@ -1422,7 +1424,11 @@ impl Nauterm {
             CloseTarget::Session(id) => self.close_pane_session(id, window, cx),
             CloseTarget::Tab(id) => {
                 let active = self.active_terminal() == Some(id);
-                self.terminals.remove(id);
+                if let Some(tab) = self.terminals.remove(id) {
+                    for session in tab.tree.sessions() {
+                        self.ai_terminal_closed(session.id, cx);
+                    }
+                }
                 if active {
                     if self.active_terminal().is_none() {
                         self.overview = false;
@@ -2909,22 +2915,27 @@ impl Nauterm {
             })
             .when(self.assistant_available(), |bar| {
                 bar.child(
-                    Button::new("toggle-ai-assistant")
-                        .toolbar()
-                        .custom(if self.assistant_open() {
-                            plain_style.foreground(self.assistant_accent().into())
-                        } else {
-                            plain_style
-                        })
-                        .icon(IconName::Sparkles)
-                        .tooltip(if self.assistant_open() {
-                            "terminal.action.hideAiAssistant"
-                        } else {
-                            "terminal.action.showAiAssistant"
-                        })
-                        .on_click(
-                            cx.listener(|this, _, window, cx| this.toggle_assistant(window, cx)),
-                        ),
+                    div()
+                        .relative()
+                        .child(
+                            Button::new("toggle-ai-assistant")
+                                .toolbar()
+                                .custom(if self.assistant_open() {
+                                    plain_style.foreground(self.assistant_accent().into())
+                                } else {
+                                    plain_style
+                                })
+                                .icon(IconName::Sparkles)
+                                .tooltip(if self.assistant_open() {
+                                    "terminal.action.hideAiAssistant"
+                                } else {
+                                    "terminal.action.showAiAssistant"
+                                })
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.toggle_assistant(window, cx)
+                                })),
+                        )
+                        .children(self.assistant_badge(cx)),
                 )
             })
             .when(session_page, |view| {
@@ -4234,7 +4245,11 @@ impl Render for Nauterm {
         let drawer_amount = self.drawer_motion.frame(drawer_open, window, cx);
         let drawer = (drawer_open || drawer_amount > 0.)
             .then(|| self.animated_drawer(drawer_amount, window, cx));
-        let content_width = viewport_width - sidebar_width - layout::DRAWER_WIDTH * drawer_amount;
+        let content_width = (viewport_width
+            - sidebar_width
+            - layout::DRAWER_WIDTH * drawer_amount
+            - self.workspace_assistant_inset(window))
+        .max(0.);
         for view in self.keychain.iter() {
             view.update(cx, |view, cx| view.set_parent_width(content_width, cx));
         }
@@ -4322,7 +4337,7 @@ impl Render for Nauterm {
                 .unwrap_or_else(|| div().into_any_element()),
             Page::Sessions => {
                 if self.overview {
-                    self.workspace_with_assistant(window, cx)
+                    self.workspace_page(window, cx)
                 } else {
                     match self
                         .terminals
@@ -4335,7 +4350,7 @@ impl Render for Nauterm {
                             .min_w_0()
                             .child(self.terminal_area(tab, window, cx))
                             .into_any_element(),
-                        None => self.workspace_with_assistant(window, cx),
+                        None => self.workspace_page(window, cx),
                     }
                 }
             }
@@ -4627,60 +4642,78 @@ impl Render for Nauterm {
                         ))
                     })
                     .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .flex()
-                            .flex_col()
-                            .when_some(
-                                self.searches
-                                    .get(&self.page)
-                                    .filter(|_| self.page == Page::Hosts),
-                                |view, search| {
-                                    view.child(
-                                        div().px(px(10.)).py(px(8.)).bg(p.surface).child(
-                                            Input::new(search)
-                                                .palette(Palette {
-                                                    surface: p.hover,
-                                                    ..p
-                                                })
-                                                .placeholder_color(crate::components::motion::mix(
-                                                    p.text, p.hover, 0.34,
-                                                ))
-                                                .pl(px(12.))
-                                                .pr(px(4.))
-                                                .py_0()
-                                                .when(self.page == Page::Hosts, |input| {
-                                                    input.suffix(
-                                                        Button::new("quick-connect")
-                                                            .xsmall()
-                                                            .primary()
-                                                            .h(px(24.))
-                                                            .px(px(10.))
-                                                            .rounded(px(4.))
-                                                            .label("common.action.connect")
-                                                            .disabled(!can_quick_connect)
-                                                            .when(!can_quick_connect, |button| {
-                                                                button
-                                                                    .custom(connect_disabled)
-                                                                    .opacity(1.)
-                                                            })
-                                                            .on_click(cx.listener(
-                                                                |this, _, window, cx| {
-                                                                    this.connect_search(window, cx)
-                                                                },
-                                                            )),
+                        self.workspace_with_assistant(
+                            viewport_width
+                                - (if show_sidebar { sidebar_width } else { 0. })
+                                - layout::DRAWER_WIDTH
+                                    * (drawer_amount + f32::from(self.child_drawer_open)),
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .flex()
+                                .flex_col()
+                                .when_some(
+                                    self.searches
+                                        .get(&self.page)
+                                        .filter(|_| self.page == Page::Hosts),
+                                    |view, search| {
+                                        view.child(
+                                            div().px(px(10.)).py(px(8.)).bg(p.surface).child(
+                                                Input::new(search)
+                                                    .palette(Palette {
+                                                        surface: p.hover,
+                                                        ..p
+                                                    })
+                                                    .placeholder_color(
+                                                        crate::components::motion::mix(
+                                                            p.text, p.hover, 0.34,
+                                                        ),
                                                     )
-                                                }),
-                                        ),
-                                    )
-                                },
-                            )
-                            .when(
-                                self.new_kind().is_some() || self.page == Page::Hosts,
-                                |view| view.child(self.toolbar(content_width, window, cx)),
-                            )
-                            .child(content),
+                                                    .pl(px(12.))
+                                                    .pr(px(4.))
+                                                    .py_0()
+                                                    .when(self.page == Page::Hosts, |input| {
+                                                        input.suffix(
+                                                            Button::new("quick-connect")
+                                                                .xsmall()
+                                                                .primary()
+                                                                .h(px(24.))
+                                                                .px(px(10.))
+                                                                .rounded(px(4.))
+                                                                .label("common.action.connect")
+                                                                .disabled(!can_quick_connect)
+                                                                .when(
+                                                                    !can_quick_connect,
+                                                                    |button| {
+                                                                        button
+                                                                            .custom(
+                                                                                connect_disabled,
+                                                                            )
+                                                                            .opacity(1.)
+                                                                    },
+                                                                )
+                                                                .on_click(cx.listener(
+                                                                    |this, _, window, cx| {
+                                                                        this.connect_search(
+                                                                            window, cx,
+                                                                        )
+                                                                    },
+                                                                )),
+                                                        )
+                                                    }),
+                                            ),
+                                        )
+                                    },
+                                )
+                                .when(
+                                    self.new_kind().is_some() || self.page == Page::Hosts,
+                                    |view| view.child(self.toolbar(content_width, window, cx)),
+                                )
+                                .child(content)
+                                .into_any_element(),
+                            window,
+                            cx,
+                        ),
                     )
                     .when_some(drawer, |view, drawer| view.child(drawer))
                     .when(show_sidebar, |view| {
