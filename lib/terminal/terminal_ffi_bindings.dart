@@ -20,6 +20,12 @@ class _TerminalBindings {
         Pointer<Utf8> Function(Pointer<Utf8>)
       >('nauterm_font_faces');
 
+  late final aiLocalFile = library
+      .lookupFunction<
+        Pointer<Utf8> Function(Pointer<Utf8>),
+        Pointer<Utf8> Function(Pointer<Utf8>)
+      >('nauterm_ai_local_file');
+
   late final generateSshKey = library
       .lookupFunction<
         Pointer<Utf8> Function(Pointer<Utf8>),

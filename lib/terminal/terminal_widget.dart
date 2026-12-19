@@ -24,6 +24,8 @@ import 'terminal_selection.dart';
 import 'terminal_sensitive_input.dart';
 import 'terminal_theme.dart';
 import 'terminal_text_width.dart';
+import '../ai/ai_terminal_menu.dart';
+import '../ui/terminal_orb.dart';
 import '../ui/nauterm_context_menu.dart';
 import '../ui/nauterm_overlay.dart';
 import '../ui/nauterm_tab_strip_scroll.dart';
@@ -311,6 +313,7 @@ class TerminalWidget extends StatefulWidget {
 @immutable
 class TerminalViewTabToolbar {
   const TerminalViewTabToolbar({
+    this.activeIndex = 0,
     required this.tabs,
     this.sessionTitle,
     this.sessionTitleListenable,
@@ -319,6 +322,8 @@ class TerminalViewTabToolbar {
   });
 
   final List<TerminalViewTabToolbarTab> tabs;
+  final int activeIndex;
+  TerminalViewTabToolbarTab? get activeTab => tabs.elementAtOrNull(activeIndex);
   final ValueGetter<String>? sessionTitle;
   final Listenable? sessionTitleListenable;
   final VoidCallback? onSftpRequested;
@@ -328,12 +333,14 @@ class TerminalViewTabToolbar {
 @immutable
 class TerminalViewTabToolbarTab {
   const TerminalViewTabToolbarTab({
+    this.aiMenu,
     required this.title,
     this.selected = false,
     this.onSelected,
     this.onClose,
   });
 
+  final AiTerminalMenu? aiMenu;
   final String title;
   final bool selected;
   final VoidCallback? onSelected;
@@ -1121,18 +1128,34 @@ class _TerminalViewState extends State<TerminalView>
       return;
     }
 
+    final ai = widget.readOnly ? null : widget.tabToolbar?.activeTab?.aiMenu;
     _contextMenuOverlay = showNautermTransientOverlay(
       context: context,
       token: _contextMenuOverlayToken,
       dismissExisting: true,
       onDismissed: () => _contextMenuOverlay = null,
-      builder: (context) => _TerminalContextMenuOverlay(
+      builder: (context) => NautermContextMenuOverlay<Object>(
         position: _contextMenuPosition,
-        newTabEnabled: _onNewTabRequested != null,
-        readOnly: widget.readOnly,
-        theme: widget.theme,
+        entries: _visibleTerminalContextMenuRows(
+          newTabEnabled: _onNewTabRequested != null,
+          readOnly: widget.readOnly,
+          shortcuts: terminalShortcutConfig,
+          ai: ai,
+        ),
+        animate: true,
+        scaleAnimation: false,
+        showScrollbarOnHover: true,
+        width: _terminalContextMenuWidth,
+        style: _terminalContextMenuStyle(widget.theme),
         onDismissed: _closeContextMenu,
-        onAction: _handleContextMenuAction,
+        onSelected: (action) {
+          if (action is AiTerminalAction) {
+            _closeContextMenu();
+            ai?.apply(action);
+          } else if (action is _TerminalContextAction) {
+            _handleContextMenuAction(action);
+          }
+        },
       ),
     );
   }

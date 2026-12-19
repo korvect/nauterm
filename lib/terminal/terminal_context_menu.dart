@@ -112,98 +112,30 @@ _readOnlyTerminalContextMenuRows(TerminalShortcutConfig shortcuts) => [
   ),
 ];
 
-List<NautermContextMenuEntry<_TerminalContextAction>>
-_visibleTerminalContextMenuRows({
+List<NautermContextMenuEntry<Object>> _visibleTerminalContextMenuRows({
   required bool newTabEnabled,
   required bool readOnly,
   required TerminalShortcutConfig shortcuts,
+  required AiTerminalMenu? ai,
 }) {
   if (readOnly) return _readOnlyTerminalContextMenuRows(shortcuts);
-  final rows = _terminalContextMenuRows(shortcuts);
-  if (newTabEnabled) {
-    return rows;
-  }
   return [
-    for (final row in rows)
-      if (row is! NautermContextMenuAction<_TerminalContextAction> ||
+    for (final row in _terminalContextMenuRows(shortcuts)) ...[
+      if (ai != null &&
+          row is NautermContextMenuAction<_TerminalContextAction> &&
+          row.value == _TerminalContextAction.settings)
+        NautermContextMenuAction<Object>(
+          value: ai,
+          label: 'common.label.aiAssistant',
+          icon: LucideIcons.sparkles,
+          children: ai.entries,
+        ),
+      if (newTabEnabled ||
+          row is! NautermContextMenuAction<_TerminalContextAction> ||
           row.value != _TerminalContextAction.newTab)
         row,
+    ],
   ];
-}
-
-class _TerminalContextMenuOverlay extends StatelessWidget {
-  const _TerminalContextMenuOverlay({
-    required this.position,
-    required this.newTabEnabled,
-    required this.readOnly,
-    required this.onDismissed,
-    required this.onAction,
-    required this.theme,
-  });
-
-  final Offset position;
-  final bool newTabEnabled;
-  final bool readOnly;
-  final VoidCallback onDismissed;
-  final ValueChanged<_TerminalContextAction> onAction;
-  final TerminalTheme theme;
-
-  @override
-  Widget build(BuildContext context) {
-    final size = MediaQuery.sizeOf(context);
-    final padding = nautermTransientOverlaySafePadding(
-      context,
-      base: MediaQuery.paddingOf(context),
-    );
-    final rows = _visibleTerminalContextMenuRows(
-      newTabEnabled: newTabEnabled,
-      readOnly: readOnly,
-      shortcuts: terminalShortcutConfig,
-    );
-    final contentHeight = nautermContextMenuHeight(rows);
-    final menuHeight = math.min(
-      contentHeight,
-      math.max(0.0, size.height - padding.vertical - 16),
-    );
-    final preferredRect = nautermContextMenuRect(
-      anchor: position,
-      overlaySize: size,
-      menuSize: Size(_terminalContextMenuWidth, menuHeight),
-      safePadding: padding,
-    );
-    final rect = positionNautermTransientOverlay(
-      context: context,
-      preferredRect: preferredRect,
-      overlaySize: size,
-      safePadding: padding,
-    );
-
-    return Stack(
-      children: [
-        Positioned.fromRect(
-          rect: rect,
-          child: TapRegion(
-            onTapOutside: (_) => onDismissed(),
-            child: TweenAnimationBuilder<double>(
-              tween: Tween<double>(begin: 0, end: 1),
-              duration: nautermContextMenuAnimationDuration,
-              curve: Curves.easeOutCubic,
-              builder: (context, value, child) =>
-                  Opacity(opacity: value, child: child),
-              child: NautermContextMenu<_TerminalContextAction>(
-                entries: rows,
-                width: _terminalContextMenuWidth,
-                height: menuHeight < contentHeight ? menuHeight : null,
-                style: _terminalContextMenuStyle(theme),
-                showScrollbarOnHover: menuHeight < contentHeight,
-                onSelected: onAction,
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
 }
 
 NautermContextMenuStyle _terminalContextMenuStyle(TerminalTheme theme) {

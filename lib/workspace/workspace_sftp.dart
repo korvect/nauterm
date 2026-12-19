@@ -5674,7 +5674,7 @@ class _SftpPaneState extends ConsumerState<_SftpPane> {
         context: context,
         position: position,
         width: colors == null ? 220 : 210,
-        style: colors == null ? null : _terminalSftpMenuStyle(colors),
+        style: colors?.menuStyle,
         scaleAnimation: false,
         entries: initialEntries,
         updatedEntries: updates,

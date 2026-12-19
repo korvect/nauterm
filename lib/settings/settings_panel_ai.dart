@@ -363,6 +363,7 @@ class _AiProviderEditorState extends State<_AiProviderEditor> {
           includeTerminalSelection: aiAssistantConfig.includeTerminalSelection,
           includeRecentTerminalOutput:
               aiAssistantConfig.includeRecentTerminalOutput,
+          toolPermissions: aiAssistantConfig.toolPermissions,
         ),
       );
       Navigator.of(context).pop();

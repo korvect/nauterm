@@ -453,6 +453,7 @@ void main() {
           model: 'claude-test',
           apiKey: 'test-key',
           includeTerminalSelection: false,
+          toolPermissions: AiToolPermissions.ask,
         ),
         window: WindowConfig(width: 1180, height: 760, x: -320, y: 48),
         autocompleteEnabled: true,
@@ -517,7 +518,7 @@ void main() {
     expect(loaded.recording.maxSessionBytes, 1234);
     expect(loaded.recording.maxTotalBytes, 5678);
     // AI provider settings are now stored in the database, not JSON config
-    // Only preference booleans are persisted in JSON
+    expect(loaded.aiAssistant.toolPermissions, AiToolPermissions.ask);
     expect(loaded.window.width, 1180);
     expect(loaded.window.height, 760);
     expect(loaded.window.x, -320);
@@ -528,6 +529,7 @@ void main() {
     ) as Map<String, dynamic>;
     expect(json['schemaVersion'], 1);
     expect(json, isNot(contains('aiAssistant')));
+    expect(json['ai']['toolPermissions'], 'ask');
     expect((json['appearance'] as Map)['hostIcon'], 'osIcon');
     final terminal = json['terminal'] as Map<String, dynamic>;
     expect(terminal, isNot(contains('font')));

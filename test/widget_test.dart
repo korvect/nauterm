@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nauterm/app/nauterm_localizations.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import 'package:nauterm/ai/ai_terminal_strip.dart';
 import 'package:nauterm/app/nauterm_app.dart';
 import 'package:nauterm/terminal/terminal_driver.dart';
 import 'package:nauterm/terminal/terminal_config.dart';
@@ -1292,12 +1293,27 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('AI Assistant opens only for the selected terminal page', (
+  testWidgets('AI Assistant shares drafts across Vaults and terminal tabs', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(NautermApp(onOpenSettings: () {}));
-    expect(find.byTooltip('Show AI Assistant'), findsNothing);
+    expect(find.byTooltip('Show AI Assistant'), findsOneWidget);
     expect(find.byTooltip('Show terminal tools'), findsNothing);
+    await tester.tap(find.byTooltip('Show AI Assistant'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 260));
+    final composer = find.byKey(const ValueKey('ai-assistant-composer'));
+    await tester.enterText(composer, 'Vaults draft');
+    await tester.tap(find.byTooltip('Hide AI Assistant'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 260));
+    await tester.tap(find.byTooltip('Show AI Assistant'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 260));
+    expect(tester.widget<TextField>(composer).controller!.text, 'Vaults draft');
+    await tester.tap(find.byTooltip('Hide AI Assistant'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 260));
 
     await _openTraditionalLocalTerminal(tester);
     expect(find.byTooltip('Show terminal tools'), findsOneWidget);
@@ -1305,6 +1321,9 @@ void main() {
     await tester.tap(find.byTooltip('Show AI Assistant'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
+    expect(tester.widget<TextField>(composer).controller!.text, 'Vaults draft');
+    expect(find.byType(AiTerminalStrip), findsNothing);
+    expect(find.byTooltip('Select terminals'), findsOneWidget);
     for (final tooltip in const ['Remove selection', 'Remove recent output']) {
       final removeContext = find.byTooltip(tooltip);
       if (removeContext.evaluate().isNotEmpty) {
@@ -1776,7 +1795,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pump(const Duration(milliseconds: 200));
 
-    expect(find.text('Start a conversation'), findsNothing);
+    expect(find.text('Start a conversation'), findsOneWidget);
+    expect(
+      tester.widget<TextField>(composer).controller!.text,
+      'draft question',
+    );
 
     await tester.tap(_terminalTopTabs().first);
     await tester.pump(const Duration(milliseconds: 200));
@@ -1810,6 +1833,8 @@ void main() {
     expect(overviewBorder.left.color, isNot(Colors.transparent));
     expect(overviewBorder.top.style, BorderStyle.none);
 
+    final composer = find.byKey(const ValueKey('ai-assistant-composer'));
+    await tester.enterText(composer, 'Only in Default');
     final newWorkspace = find.text('New workspace');
     final newWorkspaceLabel = tester.widget<Text>(newWorkspace);
     expect(newWorkspaceLabel.style?.fontSize, 13);
@@ -1826,12 +1851,21 @@ void main() {
 
     expect(find.text('Start a conversation'), findsNothing);
     expect(find.byTooltip('Show AI Assistant'), findsOneWidget);
+    await tester.tap(find.byTooltip('Show AI Assistant'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 260));
+    expect(tester.widget<TextField>(composer).controller!.text, isEmpty);
+    await tester.enterText(composer, 'Other workspace');
 
     await tester.tap(find.text('Default').first);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 200));
 
     expect(find.text('Start a conversation'), findsOneWidget);
+    expect(
+      tester.widget<TextField>(composer).controller!.text,
+      'Only in Default',
+    );
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -1867,6 +1901,157 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets('floating terminal chat stays independent of the tools panel', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1440, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(NautermApp(onOpenSettings: () {}));
+    await _openTraditionalLocalTerminal(tester);
+    Future<void> click(Finder finder) async {
+      await tester.tap(finder);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+    }
+
+    final composer = find.byKey(const ValueKey('ai-assistant-composer'));
+    final tools = find.byKey(const ValueKey('terminal-tools-region'));
+    final panel = find.byKey(const ValueKey('ai-assistant-panel'));
+    await click(find.byTooltip('Show AI Assistant'));
+    await tester.enterText(composer, 'Independent draft');
+    await click(find.byTooltip('Float assistant'));
+    expect(tools, findsNothing);
+    await tester.drag(
+      find.byKey(const ValueKey('ai-panel-header')),
+      const Offset(-440, 0),
+    );
+    await tester.pump();
+    final bounds = tester.getRect(panel);
+    await click(find.byTooltip('Show terminal tools'));
+    expect(tools, findsOneWidget);
+    await click(find.byKey(const ValueKey('terminal-tool-mode:snippets')));
+    final snippets = find.byKey(const ValueKey('terminal-snippets-panel'));
+    expect(snippets, findsOneWidget);
+    expect(tester.getRect(panel), bounds);
+    await click(find.byTooltip('Minimize assistant'));
+    expect(composer, findsNothing);
+    expect(snippets, findsOneWidget);
+    await click(find.byTooltip('Show AI Assistant'));
+    expect(snippets, findsOneWidget);
+    await click(find.byTooltip('Hide terminal tools'));
+    expect(tools, findsNothing);
+    expect(tester.getRect(panel), bounds);
+    expect(
+      tester.widget<TextField>(composer).controller!.text,
+      'Independent draft',
+    );
+    await click(find.byTooltip('Show terminal tools'));
+    await tester.enterText(composer, 'Changed while floating');
+    await click(find.byTooltip('Dock assistant'));
+    expect(
+      tester.widget<TextField>(composer).controller!.text,
+      'Changed while floating',
+    );
+    expect(tools, findsOneWidget);
+    expect(composer, findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets(
+    'AI Assistant floats, moves, resizes and restores the same conversation',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 840));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(NautermApp(onOpenSettings: () {}));
+      Future<void> click(String tooltip) async {
+        await tester.tap(find.byTooltip(tooltip));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+
+      await click('Show AI Assistant');
+      final composer = find.byKey(const ValueKey('ai-assistant-composer'));
+      await tester.enterText(composer, 'still here');
+      await click('Float assistant');
+      final panel = find.byKey(const ValueKey('ai-assistant-panel'));
+      final start = tester.getRect(panel);
+      await tester.drag(
+        find.byKey(const ValueKey('ai-panel-header')),
+        const Offset(-100, 55),
+      );
+      await tester.pump();
+      final moved = tester.getRect(panel);
+      expect(moved.left, lessThan(start.left));
+      expect(moved.top, greaterThan(start.top));
+      const macCursor = MethodChannel('com.korvect.nauterm/mouse_cursor');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      String? activeDiagonal;
+      messenger.setMockMethodCallHandler(macCursor, (call) async {
+        expect(call.method, 'activateResizeCursor');
+        activeDiagonal = call.arguments as String;
+        return null;
+      });
+      messenger.setMockMethodCallHandler(SystemChannels.mouseCursor, (
+        call,
+      ) async {
+        expect(call.method, 'activateSystemCursor');
+        activeDiagonal = null;
+        return null;
+      });
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: moved.center);
+      for (final (name, corner) in const [
+        ('top-left', Alignment.topLeft),
+        ('top-right', Alignment.topRight),
+        ('bottom-left', Alignment.bottomLeft),
+        ('bottom-right', Alignment.bottomRight),
+      ]) {
+        final handle = find.byKey(ValueKey('ai-resize-$name'));
+        final cursor = corner.x == corner.y
+            ? SystemMouseCursors.resizeUpLeftDownRight
+            : SystemMouseCursors.resizeUpRightDownLeft;
+        await mouse.moveTo(corner.withinRect(moved));
+        await tester.pump();
+        expect(activeDiagonal, cursor.kind, reason: name);
+        await mouse.moveTo(moved.center);
+        await tester.pump();
+        expect(activeDiagonal, isNull, reason: name);
+        final opposite = Alignment(-corner.x, -corner.y);
+        final before = tester.getRect(panel);
+        final delta = Offset(40 * corner.x, 40 * corner.y);
+        await tester.drag(handle, delta);
+        await tester.pump();
+        final after = tester.getRect(panel);
+        expect(opposite.withinRect(after), opposite.withinRect(before));
+        expect(corner.withinRect(after), corner.withinRect(before) + delta);
+        await tester.drag(handle, -delta);
+        await tester.pump();
+        expect(tester.getRect(panel), before);
+      }
+      await mouse.removePointer();
+      await tester.drag(
+        find.byKey(const ValueKey('ai-resize-top-left')),
+        const Offset(500, 500),
+      );
+      await tester.pump();
+      final resized = tester.getRect(panel);
+      expect(resized.size, const Size(320, 350));
+      expect(resized.bottomRight, moved.bottomRight);
+      await click('Minimize assistant');
+      expect(panel, findsNothing);
+      await click('Show AI Assistant');
+      expect(tester.getRect(panel), resized);
+      await click('Dock assistant');
+      expect(tester.widget<TextField>(composer).controller!.text, 'still here');
+      expect(
+        find.byKey(const ValueKey('ai-assistant-resize-handle')),
+        findsOneWidget,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
+
   testWidgets('AI Assistant panel can be resized from its left edge', (
     WidgetTester tester,
   ) async {
@@ -1883,6 +2068,15 @@ void main() {
       find.byKey(const ValueKey('ai-assistant-add-attachment')),
       findsOneWidget,
     );
+    await tester.tap(find.byTooltip('Tool Permissions · Balanced'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ask every time'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Tool Permissions · Ask every time'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Use settings · Balanced'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Tool Permissions · Balanced'), findsOneWidget);
     final feedback = find.byKey(const ValueKey('ai-assistant-resize-feedback'));
     final idleFeedbackDecoration =
         tester.widget<AnimatedContainer>(feedback).decoration as BoxDecoration;
@@ -2756,6 +2950,202 @@ void main() {
     expect(find.byType(TerminalView), findsOneWidget);
     expect(_terminalTopTabs(), findsOneWidget);
 
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets(
+    'floating chat follows the workspace and outlives its terminals',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1280, 840));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(NautermApp(onOpenSettings: () {}));
+      await _switchToMultiWorkspace(tester);
+      await _openLocalTerminal(tester);
+      await _openLocalTerminal(tester);
+
+      Future<void> tap(Finder finder) async {
+        await tester.tap(finder);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 260));
+      }
+
+      await tap(find.byTooltip('Show AI Assistant'));
+      await tap(find.byTooltip('Float assistant'));
+      final composer = find.byKey(const ValueKey('ai-assistant-composer'));
+      final panel = find.byKey(const ValueKey('ai-assistant-panel'));
+      final bounds = tester.getRect(panel);
+      final strip = find.byType(AiTerminalStrip);
+      final links = tester.widget<AiTerminalStrip>(strip);
+      final original = links.terminals.single;
+      final chat = links.menuFor(original).chat;
+      await tester.enterText(composer, 'Persistent draft');
+
+      for (final target in [
+        _terminalTopTabs().first,
+        find.byIcon(Icons.folder_rounded).first,
+        find.text('Default').first,
+        _terminalTopTabs().last,
+      ]) {
+        await tap(target);
+        final current = tester.widget<AiTerminalStrip>(strip);
+        expect(current.terminals.single.id, original.id);
+        expect(current.menuFor(current.terminals.single).chat, same(chat));
+        expect(
+          tester.widget<TextField>(composer).controller!.text,
+          'Persistent draft',
+        );
+        expect(tester.getRect(panel), bounds);
+      }
+
+      for (var remaining = 1; remaining >= 0; remaining--) {
+        await tap(
+          find.descendant(
+            of: _terminalTopTabs().last,
+            matching: find.byIcon(Icons.close_rounded),
+          ),
+        );
+        if (find.text('Close Terminal?').evaluate().isNotEmpty) {
+          await tap(find.text('Close').last);
+        }
+        expect(_terminalTopTabs(), findsNWidgets(remaining));
+        expect(chat.attachedTerminals, isEmpty);
+        expect(strip, findsNothing);
+        expect(
+          tester.widget<TextField>(composer).controller!.text,
+          'Persistent draft',
+        );
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets('terminal chat keeps the split that opened it when focus moves', (
+    tester,
+  ) async {
+    await tester.pumpWidget(NautermApp(onOpenSettings: () {}));
+    await _switchToMultiWorkspace(tester);
+    await _openLocalTerminal(tester);
+
+    Future<void> tap(Finder finder) async {
+      await tester.tap(finder);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 260));
+    }
+
+    await tap(find.byTooltip('Split right'));
+    final panes = find.byType(TerminalWidget);
+    expect(panes, findsNWidgets(2));
+    final right = tester.widget<TerminalWidget>(panes.last).controller;
+    await tap(panes.last);
+    await tap(find.byTooltip('Show AI Assistant'));
+    AiTerminalStrip strip() =>
+        tester.widget<AiTerminalStrip>(find.byType(AiTerminalStrip));
+    final first = strip().terminals.single;
+    expect(first.controller, same(right));
+    final chat = strip().menuFor(first).chat;
+    chat.setRecentOutput(first.id, false);
+    await tap(find.byTooltip('Hide AI Assistant'));
+    await tap(panes.first);
+    await tap(find.byTooltip('Show AI Assistant'));
+    expect(strip().terminals.single.controller, same(right));
+    expect(chat.includesRecentOutput(first.id), isFalse);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('terminal picker keeps its checks in sync until dismissed', (
+    tester,
+  ) async {
+    await tester.pumpWidget(NautermApp(onOpenSettings: () {}));
+    await _switchToMultiWorkspace(tester);
+    await _openLocalTerminal(tester);
+    await _openLocalTerminal(tester);
+    await tester.tap(find.byTooltip('Show AI Assistant'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 260));
+
+    Future<void> tap(Finder item) async {
+      await tester.tap(item);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 240));
+    }
+
+    final picker = find.byTooltip('Select terminals');
+    final items = find.textContaining(RegExp(r' · t[0-9]+'));
+    final checked = find.byWidgetPredicate(
+      (w) => w is NautermDropdownItemContent && w.selected,
+    );
+    final strip = find.byType(AiTerminalStrip);
+    final initialId = tester.widget<AiTerminalStrip>(strip).terminals.single.id;
+    await tap(picker);
+    expect(items, findsNWidgets(2));
+    expect(checked, findsOneWidget);
+    expect(find.descendant(of: checked, matching: items.last), findsOneWidget);
+    await tap(items.first);
+    expect(checked, findsNWidgets(2));
+    expect(tester.widget<AiTerminalStrip>(strip).terminals, hasLength(2));
+    await tap(items.first);
+    expect(checked, findsOneWidget);
+    expect(
+      tester.widget<AiTerminalStrip>(strip).terminals.single.id,
+      initialId,
+    );
+    await tap(items.last);
+    expect(checked, findsNothing);
+    expect(strip, findsNothing);
+    expect(items, findsNWidgets(2));
+    await tap(items.last);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(items, findsNothing);
+    expect(strip, findsOneWidget);
+    await tap(picker);
+    expect(checked, findsOneWidget);
+    await tester.tapAt(const Offset(6, 100));
+    await tester.pump();
+    expect(items, findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('closing a linked background tab clears the active chat strip', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(NautermApp(onOpenSettings: () {}));
+    await _switchToMultiWorkspace(tester);
+    await _openLocalTerminal(tester);
+    await _openLocalTerminal(tester);
+    await tester.tap(find.byTooltip('Show AI Assistant'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 260));
+    await tester.tap(find.byTooltip('Select terminals'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 240));
+    final items = find.textContaining(RegExp(r' · t[0-9]+'));
+    expect(items, findsNWidgets(2));
+    await tester.tap(items.first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 240));
+    await tester.tap(items.last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 240));
+    expect(
+      tester.widget<AiTerminalStrip>(find.byType(AiTerminalStrip)).terminals,
+      hasLength(1),
+    );
+    await tester.tap(
+      find.descendant(
+        of: _terminalTopTabs().first,
+        matching: find.byIcon(Icons.close_rounded),
+      ),
+    );
+    await tester.pump();
+    if (find.text('Close Terminal?').evaluate().isNotEmpty) {
+      await tester.tap(find.text('Close').last);
+      await tester.pump();
+    }
+    await tester.pump(const Duration(milliseconds: 260));
+    expect(_terminalTopTabs(), findsOneWidget);
+    expect(find.byType(AiTerminalStrip), findsNothing);
+    expect(find.byTooltip('Select terminals'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

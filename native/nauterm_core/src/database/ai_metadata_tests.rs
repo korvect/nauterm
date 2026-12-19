@@ -120,3 +120,37 @@ fn preview_schema_five_migrates_to_shared_schema() {
         .execute("UPDATE ai_messages SET provider_metadata = NULL", [])
         .is_err());
 }
+
+#[test]
+fn stale_conversation_edits_cannot_overwrite_or_restore_history() {
+    let mut db = NautermDatabase::open_in_memory().unwrap();
+    let mut first = db
+        .save_ai_conversation_checked(&conversation(), None)
+        .unwrap()
+        .unwrap();
+    let id = first.uuid.clone().unwrap();
+    let original = first.fingerprint().unwrap();
+    first.messages[0].content = "Updated".into();
+    let second = db
+        .save_ai_conversation_checked(&first, Some(original))
+        .unwrap()
+        .unwrap();
+    assert_ne!(original, second.fingerprint().unwrap());
+    assert!(db
+        .save_ai_conversation_checked(&first, None)
+        .unwrap()
+        .is_none());
+    assert!(db
+        .save_ai_conversation_checked(&first, Some(original))
+        .unwrap()
+        .is_none());
+    assert!(!db.delete_ai_conversation_checked(&id, original).unwrap());
+    assert_eq!(db.get_ai_conversation(&id).unwrap().as_ref(), Some(&second));
+    let current = second.fingerprint().unwrap();
+    assert!(db.delete_ai_conversation_checked(&id, current).unwrap());
+    assert!(db
+        .save_ai_conversation_checked(&second, Some(current))
+        .unwrap()
+        .is_none());
+    assert!(db.get_ai_conversation(&id).unwrap().is_none());
+}

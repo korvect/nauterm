@@ -1,9 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show Alignment;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nauterm/app/window_config.dart';
 import 'package:nauterm/terminal/terminal_config.dart';
 import 'package:nauterm/window/native_windowing.dart';
+import 'package:nauterm/window/resize_cursor.dart';
 import 'package:nativeapi/nativeapi.dart' as native;
 import 'package:nativeapi_flutter/nativeapi_flutter.dart' show SizeToNative;
 
@@ -35,6 +37,24 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
       messenger.setMockMethodCallHandler(titleBarChannel, null);
     });
+  });
+
+  test('Linux and Windows use the built-in diagonal resize cursors', () {
+    for (final platform in [TargetPlatform.linux, TargetPlatform.windows]) {
+      debugDefaultTargetPlatformOverride = platform;
+      for (final corner in [Alignment.topLeft, Alignment.bottomRight]) {
+        expect(
+          cornerResizeCursor(corner),
+          SystemMouseCursors.resizeUpLeftDownRight,
+        );
+      }
+      for (final corner in [Alignment.topRight, Alignment.bottomLeft]) {
+        expect(
+          cornerResizeCursor(corner),
+          SystemMouseCursors.resizeUpRightDownLeft,
+        );
+      }
+    }
   });
 
   test(

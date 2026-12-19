@@ -8,6 +8,7 @@ class _WorkspaceEditorDraft extends ChangeNotifier {
   final Map<Object, _WorkspaceEditorDraft> children = {};
   Map<String, Object?>? Function()? capture;
   bool Function()? readHasChanges;
+  _AiDrawerFields? assistant;
   bool _hasChanges = false;
   bool _discarded = false;
 
@@ -21,6 +22,8 @@ class _WorkspaceEditorDraft extends ChangeNotifier {
     if (notify) notifyListeners();
   }
 
+  void notifyAssistantChanged() => notifyListeners();
+
   void checkpoint() {
     if (!_discarded && capture != null) {
       values = capture!();
@@ -30,6 +33,7 @@ class _WorkspaceEditorDraft extends ChangeNotifier {
 
   void discard() {
     _discarded = true;
+    assistant = null;
     values = null;
     fido2Key = null;
     capture = null;
@@ -146,6 +150,24 @@ mixin _WorkspaceEditorDraftState<T extends StatefulWidget> on State<T> {
     if (values != null) didRestoreEditorDraft();
     draft._discarded = false;
     draft.capture = _captureDraft;
+    draft.assistant = _AiDrawerFields(fields, (patch) {
+      if (!mounted ||
+          draft._discarded ||
+          !identical(draft.capture, _captureDraft)) {
+        throw StateError('ai.error.changedDraft');
+      }
+      setState(() {
+        restoringEditorDraft = true;
+        try {
+          for (final entry in patch.entries) {
+            fields[entry.key]!.write(entry.value);
+          }
+        } finally {
+          restoringEditorDraft = false;
+        }
+        if (patch.containsKey('type')) didRestoreEditorDraft();
+      });
+    }, draft.notifyAssistantChanged);
     draft.readHasChanges = () => fields.entries.any(
       (entry) =>
           entry.value.affectsContent &&
@@ -200,6 +222,7 @@ mixin _WorkspaceEditorDraftState<T extends StatefulWidget> on State<T> {
     }
     _changes.clear();
     if (identical(_editorDraft?.capture, _captureDraft)) {
+      _editorDraft?.assistant = null;
       _editorDraft?.capture = null;
       _editorDraft?.readHasChanges = null;
     }

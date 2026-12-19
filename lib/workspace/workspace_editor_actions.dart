@@ -718,7 +718,8 @@ extension _NautermWorkspaceEditorActions on _NautermWorkspaceState {
     _openEditor(
       _LoadHostEditorRequest(
         host: item,
-        databasePath: NautermPaths.resolve().databasePath,
+        databasePath: (widget.controller?._dataPaths ?? NautermPaths.resolve())
+            .databasePath,
       ),
     );
   }
@@ -3490,10 +3491,15 @@ extension _NautermWorkspaceEditorActions on _NautermWorkspaceState {
       return;
     }
 
+    if (lines[item.lineIndex].trimRight() != item.line.trimRight()) {
+      _showWorkspaceMessage('Known host entry is no longer available.');
+      return;
+    }
     lines.removeAt(item.lineIndex);
     final updatedText = lines.join('\n');
-    await KnownHostsStore(NautermPaths.resolve().knownHostsFile)
-        .writeText(updatedText);
+    await KnownHostsStore(
+      (widget.controller?._dataPaths ?? NautermPaths.resolve()).knownHostsFile,
+    ).writeText(updatedText);
     if (!mounted) {
       return;
     }

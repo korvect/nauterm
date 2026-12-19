@@ -6,19 +6,7 @@ import '../ai/ai_conversation.dart';
 import '../app/nauterm_log.dart';
 import 'nauterm_data_store.dart';
 
-@immutable
-class AiConversationPersistenceTarget {
-  const AiConversationPersistenceTarget({required this.scope, this.hostUuid});
-
-  final String scope;
-  final String? hostUuid;
-}
-
 /// Owns AI conversation persistence timing and database operations.
-///
-/// UI code remains responsible for choosing a persistence target and asking
-/// for destructive-action confirmation. This repository owns listeners,
-/// debounce timers, save ordering, and history reads/writes.
 class AiConversationRepository {
   AiConversationRepository({required this._dataStore});
 
@@ -26,18 +14,18 @@ class AiConversationRepository {
 
   final NautermDataStore? Function() _dataStore;
   final Map<AiConversationController, VoidCallback> _listeners = {};
-  final Map<AiConversationController, AiConversationPersistenceTarget>
-  _targets = {};
   final Map<AiConversationController, Timer> _saveTimers = {};
 
   Set<AiConversationController> get watchedConversations =>
       _listeners.keys.toSet();
 
-  void watch(
-    AiConversationController conversation,
-    AiConversationPersistenceTarget target,
-  ) {
-    _targets[conversation] = target;
+  // Ownership follows the live controllers, so switching history, clearing a
+  // chat or closing its workspace releases it without a separate lock table.
+  AiConversationController? ownerOf(String? uuid) => uuid == null
+      ? null
+      : _listeners.keys.where((chat) => chat.persistenceId == uuid).firstOrNull;
+
+  void watch(AiConversationController conversation) {
     if (_listeners.containsKey(conversation)) return;
     void listener() => scheduleSave(conversation);
     _listeners[conversation] = listener;
@@ -55,19 +43,16 @@ class AiConversationRepository {
 
   bool saveNow(AiConversationController conversation) {
     _saveTimers.remove(conversation)?.cancel();
-    final store = _dataStore();
-    final target = _targets[conversation];
-    if (store == null || target == null) return false;
+    if (!_listeners.containsKey(conversation)) return false;
     if (conversation.sending || conversation.hasRunningTerminalCommand) {
       return false;
     }
-    if (_isEmptyUnsaved(conversation)) return true;
+    if (conversation.hasSaveConflict) return false;
+    if (!conversation.hasUnsavedContent) return true;
+    final store = _dataStore();
+    if (store == null) return false;
     try {
-      conversation.saveTo(
-        store,
-        scope: target.scope,
-        hostUuid: target.hostUuid,
-      );
+      conversation.saveTo(store, scope: 'workspace');
       return true;
     } on Object catch (error, stackTrace) {
       NautermLog.warning(
@@ -85,7 +70,6 @@ class AiConversationRepository {
     saveNow(conversation);
     final listener = _listeners.remove(conversation);
     if (listener != null) conversation.removeListener(listener);
-    _targets.remove(conversation);
   }
 
   Future<List<AiConversationEntry>> loadHistory(
@@ -96,23 +80,21 @@ class AiConversationRepository {
       throw StateError('Unable to save the current AI conversation.');
     }
     final store = _dataStore();
-    final target = _targets[conversation];
-    if (store == null || target == null) return const [];
-    return store.listAiConversations(
-      scope: target.scope,
-      hostUuid: target.hostUuid,
-      limit: 100,
-    );
+    if (store == null) return const [];
+    // Include terminal conversations saved before the workspace-wide assistant.
+    return store.listAiConversations(limit: 100);
   }
 
   Future<bool> openHistory(
     AiConversationController conversation,
     AiConversationEntry entry,
   ) async {
-    _saveTimers.remove(conversation)?.cancel();
-    if (!saveNow(conversation)) return false;
     final uuid = entry.uuid;
-    final stored = uuid == null ? null : _dataStore()?.getAiConversation(uuid);
+    if (uuid == null) return false;
+    final owner = ownerOf(uuid);
+    if (owner != null) return identical(owner, conversation);
+    if (!saveNow(conversation)) return false;
+    final stored = _dataStore()?.getAiConversation(uuid);
     return stored != null && conversation.load(stored);
   }
 
@@ -122,9 +104,19 @@ class AiConversationRepository {
   ) {
     final uuid = entry.uuid;
     final store = _dataStore();
-    if (uuid == null || store == null) return false;
-    _saveTimers.remove(conversation)?.cancel();
-    final deleted = store.deleteAiConversation(uuid) > 0;
+    final expected = entry.fingerprint;
+    final owner = ownerOf(uuid);
+    if (uuid == null ||
+        expected == null ||
+        store == null ||
+        (owner != null && !identical(owner, conversation)) ||
+        (owner != null &&
+            (owner.hasUnsavedContent ||
+                owner.sending ||
+                owner.hasRunningTerminalCommand))) {
+      return false;
+    }
+    final deleted = store.deleteAiConversation(uuid, expected);
     if (deleted && conversation.persistenceId == uuid) conversation.clear();
     return deleted;
   }
@@ -138,18 +130,12 @@ class AiConversationRepository {
       entry.key.removeListener(entry.value);
     }
     _listeners.clear();
-    _targets.clear();
   }
 
   bool _canSave(AiConversationController conversation) {
     return !conversation.sending &&
         !conversation.hasRunningTerminalCommand &&
-        !_isEmptyUnsaved(conversation);
-  }
-
-  bool _isEmptyUnsaved(AiConversationController conversation) {
-    return conversation.persistenceId == null &&
-        conversation.messages.isEmpty &&
-        conversation.terminalCommands.isEmpty;
+        !conversation.hasSaveConflict &&
+        conversation.hasUnsavedContent;
   }
 }

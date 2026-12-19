@@ -38,10 +38,9 @@ class _TerminalTab {
     this.sftpPaneMounted = false,
     this.sftpConnectRequestId = 0,
     this.sftpConnectRequest,
-    this.aiAssistantOpen = false,
-    this.aiAssistantWidth = 360,
-    this.toolPanelMode = _TerminalToolPanelMode.ai,
-    AiConversationController? aiConversation,
+    this.toolsOpen = false,
+    this.toolPanelWidth = 360,
+    this.toolPanelMode = _TerminalToolPanelMode.shellHistory,
   }) : font = font ?? terminalFontConfig,
        rootLayout =
            rootLayout ??
@@ -56,8 +55,7 @@ class _TerminalTab {
                composerVisible:
                    !replay && currentTerminalConfig().composer.enabled,
              ),
-           ),
-       aiConversation = aiConversation ?? AiConversationController();
+           );
 
   final int id;
   final String title;
@@ -71,10 +69,9 @@ class _TerminalTab {
   bool sftpPaneMounted;
   int sftpConnectRequestId;
   _SftpConnectRequest? sftpConnectRequest;
-  bool aiAssistantOpen;
-  double aiAssistantWidth;
+  bool toolsOpen;
+  double toolPanelWidth;
   _TerminalToolPanelMode toolPanelMode;
-  final AiConversationController aiConversation;
 
   _TerminalViewEntry get primaryView => rootLayout.views.first;
 
@@ -112,10 +109,9 @@ class _TerminalTab {
       sftpPaneMounted: sftpPaneMounted,
       sftpConnectRequestId: sftpConnectRequestId,
       sftpConnectRequest: sftpConnectRequest,
-      aiAssistantOpen: aiAssistantOpen,
-      aiAssistantWidth: aiAssistantWidth,
+      toolsOpen: toolsOpen,
+      toolPanelWidth: toolPanelWidth,
       toolPanelMode: toolPanelMode,
-      aiConversation: aiConversation,
     );
   }
 }
@@ -204,6 +200,9 @@ class _TerminalViewTabEntry {
     this.pendingConnection,
     this.sourceHostUuid,
   }) : connectionPageVisible = controller.serialProfile != null;
+
+  AiTerminalBinding get aiBinding =>
+      AiTerminalBinding('t$id', title, controller);
 
   final int id;
   final String title;

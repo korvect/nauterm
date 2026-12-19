@@ -1,6 +1,62 @@
 use super::super::*;
 
+impl AiConversationEntry {
+    /// Covers messages, attachments and tool results, including same-millisecond edits.
+    pub fn fingerprint(&self) -> rusqlite::Result<[u8; 32]> {
+        use sha2::{Digest, Sha256};
+        let bytes = serde_json::to_vec(self)
+            .map_err(|err| rusqlite::Error::ToSqlConversionFailure(Box::new(err)))?;
+        Ok(Sha256::digest(bytes).into())
+    }
+
+    pub(in crate::database) fn with_fingerprint(&self) -> rusqlite::Result<Value> {
+        let mut value = json!(self);
+        value["fingerprint"] = json!(self.fingerprint()?);
+        Ok(value)
+    }
+}
+
 impl NautermDatabase {
+    /// None is the expected state for a new UUID. A missing existing record
+    /// is a conflict too, so a stale autosave cannot revive deleted history.
+    pub fn save_ai_conversation_checked(
+        &mut self,
+        entry: &AiConversationEntry,
+        expected: Option<[u8; 32]>,
+    ) -> rusqlite::Result<Option<AiConversationEntry>> {
+        self.atomic(|db| {
+            let current = match entry.uuid.as_deref() {
+                Some(id) => db.get_ai_conversation(id)?,
+                None => None,
+            };
+            if current
+                .as_ref()
+                .map(AiConversationEntry::fingerprint)
+                .transpose()?
+                != expected
+            {
+                return Ok(None);
+            }
+            db.save_ai_conversation(entry).map(Some)
+        })
+    }
+
+    pub fn delete_ai_conversation_checked(
+        &mut self,
+        uuid: &str,
+        expected: [u8; 32],
+    ) -> rusqlite::Result<bool> {
+        self.atomic(|db| {
+            let Some(current) = db.get_ai_conversation(uuid)? else {
+                return Ok(false);
+            };
+            if current.fingerprint()? != expected {
+                return Ok(false);
+            }
+            Ok(db.delete_ai_conversation(uuid)? == 1)
+        })
+    }
+
     pub fn save_ai_provider(
         &mut self,
         provider: &AiProviderEntry,

@@ -936,6 +936,10 @@ class TerminalController extends ChangeNotifier {
   }
 
   double? get sshLatencyMs => _sshLatencyMs;
+  // An in-place reconnect can reuse the same native session ID.
+  int _connectionGeneration = 0;
+  int get connectionGeneration => _connectionGeneration;
+
   int? get nativeSessionId {
     final driver = _driver;
     return driver is NativeTerminalDriver ? driver.sessionId : null;
@@ -1179,6 +1183,7 @@ class TerminalController extends ChangeNotifier {
       _clearMoshPrediction();
     }
 
+    _connectionGeneration++;
     final nextProfile = (profile ?? currentProfile).copyWith(
       host: host,
       port: port,
@@ -1326,6 +1331,7 @@ class TerminalController extends ChangeNotifier {
   bool reconnectSerial({SerialConnectionConfig? serialConfig}) {
     final profile = _serialProfile;
     if (_disposed || profile == null) return false;
+    _connectionGeneration++;
     final next = serialConfig ?? profile.config;
     _driver.dispose();
     _serialProfile = SerialConnectionProfile(

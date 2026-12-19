@@ -24,9 +24,13 @@ import 'package:nativeapi_flutter/windowing.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 
+import '../ai/ai_capabilities.dart';
 import '../ai/ai_client.dart';
 import '../ai/ai_message_scroll_controller.dart';
 import '../ai/ai_message_viewport.dart';
+import '../ai/ai_terminal_menu.dart';
+import '../ai/ai_terminal_strip.dart';
+import '../ui/terminal_orb.dart';
 import '../ai/ai_attachment.dart';
 import '../ai/ai_config.dart';
 import '../ai/ai_conversation.dart';
@@ -74,6 +78,7 @@ import '../update/startup_update.dart';
 import '../terminal/terminal_widget.dart';
 import '../window/file_drop_channel.dart';
 import '../window/native_windowing.dart';
+import '../window/resize_cursor.dart';
 import 'host_connection_query.dart';
 import 'workspace_composer_completion.dart';
 import 'terminal_lifecycle_service.dart';
@@ -131,6 +136,9 @@ part 'workspace_terminal_theme_gallery.dart';
 part 'workspace_terminal_reconnect.dart';
 part 'workspace_ai_controls.dart';
 part 'workspace_ai_conversation.dart';
+part 'workspace_ai_actions.dart';
+part 'workspace_ai_files.dart';
+part 'workspace_ai_panel.dart';
 part 'workspace_restore.dart';
 
 final Set<_SftpPaneState> _workspaceSftpPanes = {};
@@ -172,6 +180,14 @@ class NautermWorkspaceController extends ChangeNotifier {
       _state?._localDataKeyUnavailable ?? false;
   Set<String> get selectedWorkspaceItemIds =>
       _state?._selectedWorkspaceItemIds ?? const <String>{};
+
+  @visibleForTesting
+  AiCapabilityRegistry get debugWorkspaceCapabilities {
+    final state = _state!;
+    return const AiCapabilityRegistry.empty().withActions(
+      state._workspaceAiActions(state._selectedWorkspace.aiConversation),
+    );
+  }
 
   void closeSelectedTerminalTab() {
     _state?._closeSelectedTerminalTab();
@@ -484,6 +500,7 @@ class _NautermWorkspaceState extends ConsumerState<NautermWorkspace>
   bool _filePickerInFlight = false;
   bool _quickConnectDialogOpen = false;
   bool _aiAssistantResizing = false;
+  final _aiPlacement = _AiPanelPlacement();
   bool _isClosing = false;
   Future<void>? _flushAndCloseFuture;
   WorkspaceStateStore? _workspaceStateStore;
@@ -1151,12 +1168,8 @@ class _NautermWorkspaceState extends ConsumerState<NautermWorkspace>
     }
     if (!mounted || generation != _aiConfigLoadGeneration) return;
     final preferences = aiAssistantConfig;
-    final conversations = {
-      for (final tab in _allTerminalTabs) tab.aiConversation,
-      for (final workspace in _workspaces) workspace.aiConversation,
-    };
-    for (final conversation in conversations) {
-      conversation.applyProviderCatalog(providers, preferences);
+    for (final workspace in _workspaces) {
+      workspace.aiConversation.applyProviderCatalog(providers, preferences);
     }
   }
 
@@ -1222,7 +1235,6 @@ class _NautermWorkspaceState extends ConsumerState<NautermWorkspace>
     await _flushSftpForClose();
 
     final conversations = <AiConversationController>{
-      for (final tab in _allTerminalTabs) tab.aiConversation,
       for (final workspace in _workspaces) workspace.aiConversation,
       ..._aiConversationRepository.watchedConversations,
     };
@@ -1369,7 +1381,6 @@ class _NautermWorkspaceState extends ConsumerState<NautermWorkspace>
     fullscreenNotifier.removeListener(_handleFullscreenChanged);
     widget.controller?._detach(this);
     for (final tab in _allTerminalTabs) {
-      _disposeAiConversation(tab.aiConversation);
       for (final controller in tab.controllers) {
         _disposeTerminalController(controller);
       }

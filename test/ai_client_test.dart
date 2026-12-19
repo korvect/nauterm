@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nauterm/ai/ai_attachment.dart';
+import 'package:nauterm/ai/ai_capabilities.dart';
 import 'package:nauterm/ai/ai_client.dart';
 import 'package:nauterm/ai/ai_config.dart';
 
@@ -33,7 +34,7 @@ void main() {
           messages: const [
             AiChatMessage(role: AiChatRole.user, content: 'hello'),
           ],
-          enableTerminalTool: false,
+          capabilities: const AiCapabilityRegistry.empty(),
         )
         .drain<void>();
 
@@ -102,7 +103,7 @@ void main() {
                 context: '<terminal_context>safe output</terminal_context>',
               ),
             ],
-            enableTerminalTool: true,
+            capabilities: AiCapabilityRegistry.currentTerminal(),
           )
           .toList();
 
@@ -166,7 +167,7 @@ void main() {
             AiChatMessage(role: AiChatRole.system, content: 'system prompt'),
             AiChatMessage(role: AiChatRole.user, content: 'hello'),
           ],
-          enableTerminalTool: true,
+          capabilities: AiCapabilityRegistry.currentTerminal(),
         )
         .toList();
 
@@ -211,7 +212,7 @@ void main() {
           messages: const [
             AiChatMessage(role: AiChatRole.user, content: 'hello'),
           ],
-          enableTerminalTool: true,
+          capabilities: AiCapabilityRegistry.currentTerminal(),
         )
         .toList();
     await handled;
@@ -252,7 +253,7 @@ void main() {
           messages: const [
             AiChatMessage(role: AiChatRole.user, content: 'hello'),
           ],
-          enableTerminalTool: true,
+          capabilities: AiCapabilityRegistry.currentTerminal(),
         )
         .toList();
     await handled;
@@ -551,7 +552,7 @@ void main() {
             messages: const [
               AiChatMessage(role: AiChatRole.user, content: 'hello'),
             ],
-            enableTerminalTool: false,
+            capabilities: const AiCapabilityRegistry.empty(),
           )
           .drain<void>();
       await handled;

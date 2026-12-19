@@ -41,6 +41,7 @@ class _TopBar extends StatelessWidget {
     required this.onQuickConnect,
     this.updateNotice,
     required this.onUpdateDetails,
+    required this.aiConversation,
     required this.aiAssistantAvailable,
     required this.aiAssistantOpen,
     required this.onAiAssistant,
@@ -70,6 +71,7 @@ class _TopBar extends StatelessWidget {
   final VoidCallback onQuickConnect;
   final StartupUpdateNotice? updateNotice;
   final VoidCallback onUpdateDetails;
+  final AiConversationController aiConversation;
   final bool aiAssistantAvailable;
   final bool aiAssistantOpen;
   final VoidCallback onAiAssistant;
@@ -316,19 +318,23 @@ class _TopBar extends StatelessWidget {
                           },
                         ),
                       if (aiAssistantAvailable)
-                        _TopBarIconButton(
-                          tooltip: context.tr(
-                            aiAssistantOpen
-                                ? 'terminal.action.hideAiAssistant'
-                                : 'terminal.action.showAiAssistant',
+                        _AiActivityIndicator(
+                          chat: aiConversation,
+                          open: aiAssistantOpen,
+                          child: _TopBarIconButton(
+                            tooltip: context.tr(
+                              aiAssistantOpen
+                                  ? 'terminal.action.hideAiAssistant'
+                                  : 'terminal.action.showAiAssistant',
+                            ),
+                            onPressed: onAiAssistant,
+                            icon: LucideIcons.sparkles,
+                            color: aiAssistantOpen
+                                ? terminalTheme.primary.accent
+                                : foreground,
+                            background: background,
+                            hoverBackground: actionHover,
                           ),
-                          onPressed: onAiAssistant,
-                          icon: LucideIcons.sparkles,
-                          color: aiAssistantOpen
-                              ? terminalTheme.primary.accent
-                              : foreground,
-                          background: background,
-                          hoverBackground: actionHover,
                         ),
                       if (terminalToolsAvailable)
                         _TopBarIconButton(

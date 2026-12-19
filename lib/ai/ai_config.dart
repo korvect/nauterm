@@ -32,6 +32,19 @@ enum AiApiProtocol {
   }
 }
 
+enum AiToolPermissions {
+  balanced('ai.permissions.balanced'),
+  ask('ai.permissions.ask');
+
+  const AiToolPermissions(this.labelKey);
+  final String labelKey;
+
+  static AiToolPermissions fromJson(Object? value) => switch (value) {
+    null || 'balanced' => balanced,
+    _ => ask,
+  };
+}
+
 @immutable
 class AiAssistantConfig {
   const AiAssistantConfig({
@@ -43,6 +56,7 @@ class AiAssistantConfig {
     this.temperature,
     this.includeTerminalSelection = true,
     this.includeRecentTerminalOutput = true,
+    this.toolPermissions = AiToolPermissions.balanced,
   });
 
   static const String openAiDefaultBaseUrl = 'https://api.openai.com/v1';
@@ -59,6 +73,7 @@ class AiAssistantConfig {
   final double? temperature;
   final bool includeTerminalSelection;
   final bool includeRecentTerminalOutput;
+  final AiToolPermissions toolPermissions;
 
   String? get validationError {
     final uri = Uri.tryParse(baseUrl.trim());
@@ -86,6 +101,7 @@ class AiAssistantConfig {
     Object? temperature = _unset,
     bool? includeTerminalSelection,
     bool? includeRecentTerminalOutput,
+    AiToolPermissions? toolPermissions,
   }) {
     return AiAssistantConfig(
       protocol: protocol ?? this.protocol,
@@ -102,6 +118,7 @@ class AiAssistantConfig {
           includeTerminalSelection ?? this.includeTerminalSelection,
       includeRecentTerminalOutput:
           includeRecentTerminalOutput ?? this.includeRecentTerminalOutput,
+      toolPermissions: toolPermissions ?? this.toolPermissions,
     );
   }
 
@@ -115,6 +132,7 @@ class AiAssistantConfig {
       'temperature': temperature,
       'includeTerminalSelection': includeTerminalSelection,
       'includeRecentTerminalOutput': includeRecentTerminalOutput,
+      'toolPermissions': toolPermissions.name,
     };
   }
 
@@ -137,6 +155,7 @@ class AiAssistantConfig {
           json['includeTerminalSelection'] as bool? ?? true,
       includeRecentTerminalOutput:
           json['includeRecentTerminalOutput'] as bool? ?? true,
+      toolPermissions: AiToolPermissions.fromJson(json['toolPermissions']),
     );
   }
 }

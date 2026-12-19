@@ -103,6 +103,7 @@ class _AiConversationHistoryView extends StatelessWidget {
   const _AiConversationHistoryView({
     required this.colors,
     required this.entries,
+    required this.historyOwner,
     required this.currentConversationId,
     required this.loading,
     required this.error,
@@ -115,6 +116,7 @@ class _AiConversationHistoryView extends StatelessWidget {
 
   final _AiAssistantColors colors;
   final List<AiConversationEntry> entries;
+  final String? Function(String?) historyOwner;
   final String? currentConversationId;
   final bool loading;
   final String? error;
@@ -266,6 +268,7 @@ class _AiConversationHistoryView extends StatelessWidget {
                     return _AiConversationHistoryRow(
                       colors: colors,
                       entry: entry,
+                      owner: historyOwner(uuid),
                       active: uuid != null && uuid == currentConversationId,
                       deleting: uuid != null && deletingIds.contains(uuid),
                       enabled: !loading && deletingIds.isEmpty,
@@ -284,6 +287,7 @@ class _AiConversationHistoryRow extends StatelessWidget {
   const _AiConversationHistoryRow({
     required this.colors,
     required this.entry,
+    required this.owner,
     required this.active,
     required this.deleting,
     required this.enabled,
@@ -293,6 +297,7 @@ class _AiConversationHistoryRow extends StatelessWidget {
 
   final _AiAssistantColors colors;
   final AiConversationEntry entry;
+  final String? owner;
   final bool active;
   final bool deleting;
   final bool enabled;
@@ -368,35 +373,51 @@ class _AiConversationHistoryRow extends StatelessWidget {
                 ),
               ),
               SizedBox(width: 4),
-              IconButton(
-                tooltip: tr(
-                  'ai.label.deleteConversation',
-                  fallback: 'Delete conversation',
+              if (owner case final name?)
+                Flexible(
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: Text(
+                      context.tr(
+                        'ai.history.openInWorkspace',
+                        args: {'name': name},
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: colors.accent, fontSize: 11),
+                    ),
+                  ),
+                )
+              else
+                IconButton(
+                  tooltip: tr(
+                    'ai.label.deleteConversation',
+                    fallback: 'Delete conversation',
+                  ),
+                  onPressed: enabled && !deleting ? onDelete : null,
+                  icon: deleting
+                      ? SizedBox(
+                          width: 12,
+                          height: 12,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 1.3,
+                            color: colors.muted,
+                          ),
+                        )
+                      : Icon(LucideIcons.trash2, size: 14),
+                  color: colors.muted,
+                  disabledColor: colors.muted.withValues(alpha: 0.35),
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 26,
+                    height: 26,
+                  ),
+                  visualDensity: VisualDensity.compact,
+                  style: IconButton.styleFrom(
+                    hoverColor: colors.inputBackground,
+                    highlightColor: colors.accent.withValues(alpha: 0.10),
+                  ),
                 ),
-                onPressed: enabled && !deleting ? onDelete : null,
-                icon: deleting
-                    ? SizedBox(
-                        width: 12,
-                        height: 12,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 1.3,
-                          color: colors.muted,
-                        ),
-                      )
-                    : Icon(LucideIcons.trash2, size: 14),
-                color: colors.muted,
-                disabledColor: colors.muted.withValues(alpha: 0.35),
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints.tightFor(
-                  width: 26,
-                  height: 26,
-                ),
-                visualDensity: VisualDensity.compact,
-                style: IconButton.styleFrom(
-                  hoverColor: colors.inputBackground,
-                  highlightColor: colors.accent.withValues(alpha: 0.10),
-                ),
-              ),
             ],
           ),
         ),
@@ -959,21 +980,23 @@ TextStyle _aiMarkdownHeading(Color color, double size) {
 
 class _AiPendingAttachmentChip extends StatelessWidget {
   const _AiPendingAttachmentChip({
-    required this.attachment,
+    super.key,
+    required this.name,
+    required this.icon,
     required this.colors,
     required this.onRemove,
   });
 
-  final AiAttachment attachment;
+  final String name;
+  final IconData icon;
   final _AiAssistantColors colors;
-  final VoidCallback onRemove;
+  final VoidCallback? onRemove;
 
   @override
   Widget build(BuildContext context) {
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 210),
       child: Container(
-        key: ValueKey('ai-pending-attachment-${attachment.id}'),
         height: 29,
         padding: const EdgeInsets.only(left: 7, right: 2),
         decoration: BoxDecoration(
@@ -984,17 +1007,11 @@ class _AiPendingAttachmentChip extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              attachment.kind == AiAttachmentKind.image
-                  ? LucideIcons.image
-                  : LucideIcons.fileText,
-              size: 13,
-              color: colors.accent,
-            ),
+            Icon(icon, size: 13, color: colors.accent),
             SizedBox(width: 5),
             Flexible(
               child: Text(
-                attachment.name,
+                name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
@@ -1005,10 +1022,7 @@ class _AiPendingAttachmentChip extends StatelessWidget {
               ),
             ),
             IconButton(
-              tooltip: tr(
-                'ai.attachment.remove',
-                args: {'name': attachment.name},
-              ),
+              tooltip: tr('ai.attachment.remove', args: {'name': name}),
               onPressed: onRemove,
               icon: Icon(LucideIcons.x, size: 13),
               color: colors.muted,
@@ -1238,28 +1252,104 @@ String _formatAiCommandDuration(Duration duration) {
 class _AiTerminalCommandCard extends StatelessWidget {
   const _AiTerminalCommandCard({
     required this.command,
+    required this.target,
+    required this.call,
     required this.colors,
     required this.terminalAvailable,
     required this.providerAvailable,
     required this.ownsRunningCommand,
     required this.anotherCommandRunning,
     required this.onRun,
+    this.onShareFile,
     required this.onSkip,
     required this.onStop,
   });
 
   final AiTerminalCommand command;
+  final AiToolCall? call;
+  final AiTerminalBinding? target;
   final _AiAssistantColors colors;
   final bool terminalAvailable;
   final bool providerAvailable;
   final bool ownsRunningCommand;
   final bool anotherCommandRunning;
   final VoidCallback onRun;
+  final VoidCallback? onShareFile;
   final VoidCallback onSkip;
   final VoidCallback onStop;
 
+  String _actionSummary(BuildContext context, AiToolCall action) {
+    final label = AiCapabilityRegistry.labelKey(action.name);
+    if (label == null) return command.command;
+    final parameters =
+        action.arguments.keys
+            .where((key) => key != 'explanation' && key != 'draft_token')
+            .toList()
+          ..sort();
+    return [
+      context.tr(label),
+      for (final key in parameters)
+        '$key = ${jsonEncode(action.arguments[key])}',
+    ].join('\n');
+  }
+
+  Widget _fileDiff(Map<String, Object?> args) {
+    final before = args['before'] as String?;
+    final after = args['after'] as String;
+    final dark = colors.background.computeLuminance() < 0.5;
+    return SelectableText.rich(
+      TextSpan(
+        style: TextStyle(
+          fontSize: 12,
+          fontFamily: 'monospace',
+          height: 1.4,
+          color: colors.foreground,
+        ),
+        children: [
+          TextSpan(text: '${args["scope"]}\n${args["name"]}\n'),
+          if (before != null)
+            TextSpan(
+              text: '- ${before.replaceAll("\n", "\n- ")}\n',
+              style: TextStyle(
+                color: dark ? const Color(0xffffa6a6) : const Color(0xffb42c30),
+              ),
+            ),
+          TextSpan(
+            text: '+ ${after.replaceAll("\n", "\n+ ")}',
+            style: TextStyle(
+              color: dark ? const Color(0xff86daa4) : const Color(0xff087744),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final read = call?.name == AiCapabilityRegistry.readContext;
+    final app =
+        call != null && !AiCapabilityRegistry.isTerminalAction(call!.name);
+    final effect = AiCapabilityRegistry.effect(call?.name ?? '');
+    final targetId =
+        target?.id ?? call?.arguments['terminal_id'] as String? ?? '';
+    final title = context.tr(
+      app
+          ? switch (effect) {
+              AiCapabilityEffect.read => 'ai.label.shareData',
+              AiCapabilityEffect.draft => 'ai.label.changeDraft',
+              _ => 'ai.label.reviewAction',
+            }
+          : read
+          ? 'settings.label.terminalContext'
+          : 'common.label.command',
+    );
+    final titleStyle = TextStyle(
+      color: colors.foreground,
+      fontSize: 11.5,
+      fontWeight: NautermFontWeights.semibold,
+      letterSpacing: 0,
+    );
     final running = command.status == AiTerminalCommandStatus.running;
     final runningStatus = command.cancellationRequested
         ? 'common.status.stopping'
@@ -1300,28 +1390,38 @@ class _AiTerminalCommandCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Icon(
-                  LucideIcons.squareTerminal,
+                  switch (effect) {
+                    AiCapabilityEffect.read => LucideIcons.eye,
+                    AiCapabilityEffect.draft => LucideIcons.pencil,
+                    AiCapabilityEffect.write => LucideIcons.folder,
+                    _ => LucideIcons.squareTerminal,
+                  },
                   size: 14,
                   color: statusColor,
                 ),
               ),
               SizedBox(width: 8),
               Expanded(
-                child: Text(
-                  tr('common.label.command', fallback: 'Command'),
-                  style: TextStyle(
-                    color: colors.foreground,
-                    fontSize: 11.5,
-                    fontWeight: NautermFontWeights.semibold,
-                    letterSpacing: 0,
-                  ),
+                child: !app && targetId.isNotEmpty
+                    ? TerminalOrbLabel(
+                        id: targetId,
+                        label: target?.displayName ?? targetId,
+                        prefix: title,
+                        style: titleStyle,
+                      )
+                    : Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: titleStyle,
+                      ),
+              ),
+              if (!read && !app)
+                _AiCopyCommandButton(
+                  command: command.command,
+                  color: colors.muted,
+                  accent: colors.accent,
                 ),
-              ),
-              _AiCopyCommandButton(
-                command: command.command,
-                color: colors.muted,
-                accent: colors.accent,
-              ),
               SizedBox(width: 4),
               if (running)
                 SizedBox(
@@ -1357,16 +1457,26 @@ class _AiTerminalCommandCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(9),
               border: Border.all(color: colors.border.withValues(alpha: 0.72)),
             ),
-            child: Text(
-              command.command,
-              style: TextStyle(
-                color: colors.foreground,
-                fontSize: 12,
-                height: 1.4,
-                fontFamily: 'monospace',
-                letterSpacing: 0,
-              ),
-            ),
+            child: call?.name == 'write_sftp_text'
+                ? _fileDiff(call!.arguments)
+                : Text(
+                    read
+                        ? context.tr(
+                            call?.arguments['source'] == 'selection'
+                                ? 'ai.label.selection'
+                                : 'ai.label.recentOutput',
+                          )
+                        : app
+                        ? _actionSummary(context, call!)
+                        : command.command,
+                    style: TextStyle(
+                      color: colors.foreground,
+                      fontSize: 12,
+                      height: 1.4,
+                      fontFamily: 'monospace',
+                      letterSpacing: 0,
+                    ),
+                  ),
           ),
           if (command.output case final output? when output.isNotEmpty) ...[
             SizedBox(height: 10),
@@ -1394,7 +1504,7 @@ class _AiTerminalCommandCard extends StatelessWidget {
           if (command.error case final error? when error.isNotEmpty) ...[
             SizedBox(height: 9),
             Text(
-              error,
+              error.startsWith('ai.error.') ? context.tr(error) : error,
               style: TextStyle(
                 color: colors.muted,
                 fontSize: 11,
@@ -1417,7 +1527,9 @@ class _AiTerminalCommandCard extends StatelessWidget {
                             ? tr('ai.commands.submitted')
                             : cancelled
                             ? tr('common.label.stopped')
-                            : command.exitCode == null
+                            : (app || read) && succeeded
+                            ? tr('common.status.completed')
+                            : app || read || command.exitCode == null
                             ? tr('common.label.failed')
                             : tr(
                                 'ai.commands.exited',
@@ -1479,19 +1591,22 @@ class _AiTerminalCommandCard extends StatelessWidget {
                       ),
                     ],
                   )
-                : Row(
-                    mainAxisSize: MainAxisSize.min,
+                : Wrap(
+                    alignment: WrapAlignment.end,
+                    spacing: 6,
+                    runSpacing: 6,
                     children: [
                       _AiCommandActionButton(
                         key: ValueKey('skip-ai-terminal-command-${command.id}'),
-                        onPressed: providerAvailable ? onSkip : null,
+                        onPressed: providerAvailable && !anotherCommandRunning
+                            ? onSkip
+                            : null,
                         label: context.tr(
                           'common.action.skip',
                           fallback: 'Skip',
                         ),
                         colors: colors,
                       ),
-                      SizedBox(width: 6),
                       _AiCommandActionButton(
                         key: ValueKey('run-ai-terminal-command-${command.id}'),
                         onPressed:
@@ -1505,14 +1620,31 @@ class _AiTerminalCommandCard extends StatelessWidget {
                           !providerAvailable
                               ? 'ai.label.unavailableProvider'
                               : !terminalAvailable
-                              ? 'ai.error.noActiveTerminal'
+                              ? app
+                                    ? 'ai.label.requestUnavailable'
+                                    : 'ai.error.noActiveTerminal'
                               : anotherCommandRunning
                               ? 'ai.commands.running'
+                              : effect == AiCapabilityEffect.read
+                              ? 'ai.action.share'
+                              : app
+                              ? 'ai.action.approve'
                               : 'common.action.run',
                         ),
                         colors: colors,
                         primary: true,
                       ),
+                      if (onShareFile != null)
+                        _AiCommandActionButton(
+                          onPressed:
+                              providerAvailable &&
+                                  terminalAvailable &&
+                                  !anotherCommandRunning
+                              ? onShareFile
+                              : null,
+                          label: context.tr('ai.permissions.shareFile'),
+                          colors: colors,
+                        ),
                     ],
                   ),
           ),

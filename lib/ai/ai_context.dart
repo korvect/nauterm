@@ -63,6 +63,7 @@ class AiTerminalContext {
     required TerminalController controller,
     required bool includeSelection,
     required bool includeRecentOutput,
+    String? terminalId,
     int maximumCharacters = 12000,
   }) {
     final attachments = <AiContextAttachment>[];
@@ -90,7 +91,8 @@ class AiTerminalContext {
       final visibleOutput = visibleSelection == null
           ? ''
           : terminalSelectedText(controller.snapshot, visibleSelection).trim();
-      if (visibleOutput.isNotEmpty && visibleOutput != selectedText) {
+      if (visibleOutput.isNotEmpty &&
+          (!includeSelection || visibleOutput != selectedText)) {
         attachments.add(
           _attachment(
             kind: AiContextKind.recentOutput,
@@ -103,7 +105,7 @@ class AiTerminalContext {
     }
 
     return AiTerminalContext(
-      terminalLabel: _terminalLabel(controller),
+      terminalLabel: terminalId ?? _terminalLabel(controller),
       attachments: List.unmodifiable(attachments),
     );
   }
@@ -115,12 +117,11 @@ class AiTerminalContext {
     required int maximumCharacters,
   }) {
     final plainText = AiContextSanitizer.plainTerminalText(content);
-    final truncated = _keepTail(plainText, maximumCharacters);
-    final sanitized = AiContextSanitizer.redact(truncated);
+    final sanitized = AiContextSanitizer.redact(plainText);
     return AiContextAttachment(
       kind: kind,
       label: label,
-      content: sanitized.text,
+      content: _keepTail(sanitized.text, maximumCharacters),
       redacted: sanitized.redacted,
     );
   }
@@ -240,7 +241,7 @@ class AiContextSanitizer {
     ),
     (
       pattern: RegExp(
-        r'''\b([A-Za-z0-9_-]*(?:api[_-]?key|access[_-]?token|auth[_-]?token|password|passwd|secret|token))\s*([=:])\s*("[^"]*"|'[^']*'|[^\s]+)''',
+        r'''\b([A-Za-z0-9_-]*(?:api[_-]?key|access[_-]?token|auth[_-]?token|password|passwd|passphrase|secret|token))\s*([=:])\s*("[^"]*"|'[^']*'|[^\s]+)''',
         caseSensitive: false,
       ),
       replacement: (match) => '${match.group(1)}${match.group(2)}[REDACTED]',

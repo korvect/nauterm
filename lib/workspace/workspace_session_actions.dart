@@ -45,6 +45,7 @@ extension _NautermWorkspaceSessionActions on _NautermWorkspaceState {
         _recordingService.removeRecording(id);
       }
 
+      if (_dataStore == null) _aiPlacement.load(dataStore);
       _dataStore?.dispose();
       _setWorkspaceState(() {
         final portForwardIds = {
@@ -427,9 +428,6 @@ extension _NautermWorkspaceSessionActions on _NautermWorkspaceState {
     });
     widget.controller?._notifyTabsChanged();
     _disposeAiConversation(closedWorkspace.aiConversation);
-    for (final tab in closedWorkspace.terminalTabs) {
-      _disposeAiConversation(tab.aiConversation);
-    }
     for (final controller in controllers) {
       _disposeTerminalController(controller);
     }

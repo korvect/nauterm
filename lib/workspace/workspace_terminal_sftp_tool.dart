@@ -301,7 +301,7 @@ class _TerminalSftpBrowserState extends State<_TerminalSftpBrowser> {
       context: context,
       anchor: anchor,
       width: 210,
-      style: _terminalSftpMenuStyle(widget.colors),
+      style: widget.colors.menuStyle,
       entries: _sftpContextMenuEntries(
         _sftpActionMenuGroups(
           hasSelection: widget.entries.any(
@@ -342,7 +342,7 @@ class _TerminalSftpBrowserState extends State<_TerminalSftpBrowser> {
       context: context,
       anchor: anchor,
       width: 150,
-      style: _terminalSftpMenuStyle(widget.colors),
+      style: widget.colors.menuStyle,
       entries: [
         for (final value in _SftpSortColumn.values)
           NautermContextMenuAction<_SftpSortColumn>(
@@ -1724,24 +1724,4 @@ String _terminalSftpSortLabel(_SftpSortColumn column) {
     _SftpSortColumn.size => tr('common.label.size', fallback: 'Size'),
     _SftpSortColumn.kind => tr('common.label.kind', fallback: 'Kind'),
   };
-}
-
-NautermContextMenuStyle _terminalSftpMenuStyle(_AiAssistantColors colors) {
-  return NautermContextMenuStyle(
-    background: colors.background,
-    foreground: colors.foreground,
-    mutedForeground: colors.muted,
-    disabledForeground: colors.muted.withValues(alpha: 0.34),
-    border: colors.border,
-    hoverBackground: colors.inputBackground,
-    accent: colors.accent,
-    shadows: [
-      BoxShadow(
-        color: Colors.black.withValues(alpha: 0.16),
-        blurRadius: 16,
-        spreadRadius: -4,
-        offset: const Offset(0, 6),
-      ),
-    ],
-  );
 }

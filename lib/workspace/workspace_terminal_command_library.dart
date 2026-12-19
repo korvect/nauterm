@@ -78,7 +78,7 @@ class _TerminalCommandLibraryState<T>
       context: context,
       anchor: anchor,
       width: 190,
-      style: _terminalSftpMenuStyle(widget.colors),
+      style: widget.colors.menuStyle,
       entries: _workspaceSortMenuEntries(_sortOrder),
     );
     if (selected != null && selected != _sortOrder && mounted) {

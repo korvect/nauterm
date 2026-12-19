@@ -51,6 +51,22 @@ List<TerminalFontFace> _listTerminalFontFaces(String family) {
   }
 }
 
+Future<String?> executeAssistantLocalFile(Map<String, Object?> file) =>
+    Isolate.run(() {
+      final bindings = _TerminalBindings.open();
+      final request = jsonEncode(file).toNativeUtf8();
+      try {
+        return _readNativeResponse(
+              bindings,
+              bindings.aiLocalFile(request),
+              operation: 'Local file',
+            )['text']
+            as String?;
+      } finally {
+        malloc.free(request);
+      }
+    });
+
 bool lockNativeDataDirectory(String path) {
   final nativePath = path.toNativeUtf8();
   try {
@@ -220,7 +236,7 @@ Future<({String privateKey, String publicKey})> generateNativeSshKey({
       'bits': bits,
     }).toNativeUtf8();
     try {
-      final response = _readNativeKeyResponse(
+      final response = _readNativeResponse(
         bindings,
         bindings.generateSshKey(request),
         operation: 'SSH key generation',
@@ -267,9 +283,9 @@ Fido2GeneratedKey _generateFido2KeySync(Map<String, Object> request) {
 Map<String, dynamic> _readFido2Response(
   _TerminalBindings bindings,
   Pointer<Utf8> pointer,
-) => _readNativeKeyResponse(bindings, pointer, operation: 'FIDO2');
+) => _readNativeResponse(bindings, pointer, operation: 'FIDO2');
 
-Map<String, dynamic> _readNativeKeyResponse(
+Map<String, dynamic> _readNativeResponse(
   _TerminalBindings bindings,
   Pointer<Utf8> pointer, {
   required String operation,

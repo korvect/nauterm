@@ -47,10 +47,37 @@ class AppDelegate: FlutterAppDelegate {
   private var externalEditorsChannel: FlutterMethodChannel?
   private var sparkleChannel: FlutterMethodChannel?
   private var titleBarRegionsChannel: FlutterMethodChannel?
+  private var mouseCursorChannel: FlutterMethodChannel?
   private var sparkleUpdater: NautermUpdater?
   private var positioningWindowControls = false
   private var titleBarInteractiveRegions: [NSRect] = []
   private var titleBarEventMonitor: Any?
+
+  private static let resizeCursors = [
+    "resizeUpLeftDownRight": diagonalResizeCursor(descending: true),
+    "resizeUpRightDownLeft": diagonalResizeCursor(descending: false),
+  ]
+
+  private static func diagonalResizeCursor(descending: Bool) -> NSCursor {
+    if #available(macOS 15.0, *) {
+      return .frameResize(position: descending ? .topLeft : .topRight, directions: .all)
+    }
+
+    // Older AppKit versions only expose horizontal and vertical resize cursors.
+    let arrow = NSCursor.resizeLeftRight.image
+    let side = ceil(hypot(arrow.size.width, arrow.size.height))
+    let center = NSPoint(x: side / 2, y: side / 2)
+    let image = NSImage(size: NSSize(width: side, height: side), flipped: false) { _ in
+      let transform = NSAffineTransform()
+      transform.translateX(by: center.x, yBy: center.y)
+      transform.rotate(byDegrees: descending ? -45 : 45)
+      transform.concat()
+      arrow.draw(at: NSPoint(x: -arrow.size.width / 2, y: -arrow.size.height / 2),
+                 from: .zero, operation: .sourceOver, fraction: 1)
+      return true
+    }
+    return NSCursor(image: image, hotSpot: center)
+  }
 
   override func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {
     return true
@@ -141,6 +168,20 @@ class AppDelegate: FlutterAppDelegate {
         name: "com.korvect.nauterm/title_bar_regions",
         binaryMessenger: engine.binaryMessenger
       )
+      mouseCursorChannel = FlutterMethodChannel(
+        name: "com.korvect.nauterm/mouse_cursor",
+        binaryMessenger: engine.binaryMessenger
+      )
+      mouseCursorChannel?.setMethodCallHandler { call, result in
+        guard call.method == "activateResizeCursor",
+              let kind = call.arguments as? String,
+              let cursor = Self.resizeCursors[kind] else {
+          result(FlutterMethodNotImplemented)
+          return
+        }
+        cursor.set()
+        result(nil)
+      }
       MainActor.assumeIsolated { configureSparkle(binaryMessenger: engine.binaryMessenger) }
       externalEditorsChannel?.setMethodCallHandler { call, result in
         switch call.method {
