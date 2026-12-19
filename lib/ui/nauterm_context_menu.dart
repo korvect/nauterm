@@ -145,6 +145,7 @@ class NautermContextMenuAction<T> extends NautermContextMenuEntry<T> {
   const NautermContextMenuAction({
     required this.value,
     required this.label,
+    this.leading,
     this.icon,
     this.iconBytes,
     this.shortcut,
@@ -156,6 +157,7 @@ class NautermContextMenuAction<T> extends NautermContextMenuEntry<T> {
 
   final T value;
   final String label;
+  final Widget? leading;
   final IconData? icon;
   final Uint8List? iconBytes;
   final String? shortcut;
@@ -256,7 +258,7 @@ Future<T?> showNautermContextMenu<T>({
     onDismissed: () => complete(null, dismiss: false),
     builder: (context) {
       Widget menu(List<NautermContextMenuEntry<T>> items) {
-        return _NautermContextMenuOverlay<T>(
+        return NautermContextMenuOverlay<T>(
           position: position,
           entries: items,
           width: width,
@@ -317,7 +319,7 @@ Future<T?> showNautermDropdownMenu<T>({
         (entry) => entry is NautermContextMenuAction<T> && entry.hasSubmenu,
       );
       if (hasSubmenus) {
-        return _NautermContextMenuOverlay<T>(
+        return NautermContextMenuOverlay<T>(
           position: anchor.bottomLeft,
           dropdownAnchor: anchor,
           entries: entries,
@@ -348,8 +350,9 @@ Future<T?> showNautermDropdownMenu<T>({
   return completer.future;
 }
 
-class _NautermContextMenuOverlay<T> extends StatefulWidget {
-  const _NautermContextMenuOverlay({
+class NautermContextMenuOverlay<T> extends StatefulWidget {
+  const NautermContextMenuOverlay({
+    super.key,
     required this.position,
     required this.entries,
     required this.width,
@@ -376,12 +379,12 @@ class _NautermContextMenuOverlay<T> extends StatefulWidget {
   final bool showScrollbarOnHover;
 
   @override
-  State<_NautermContextMenuOverlay<T>> createState() =>
+  State<NautermContextMenuOverlay<T>> createState() =>
       _NautermContextMenuOverlayState<T>();
 }
 
 class _NautermContextMenuOverlayState<T>
-    extends State<_NautermContextMenuOverlay<T>> {
+    extends State<NautermContextMenuOverlay<T>> {
   final Object _tapRegionGroup = Object();
   final List<_NautermOpenSubmenu<T>> _openSubmenus = [];
   final NautermSubmenuAimController _submenuAimController =
@@ -490,7 +493,7 @@ class _NautermContextMenuOverlayState<T>
   }
 
   @override
-  void didUpdateWidget(covariant _NautermContextMenuOverlay<T> oldWidget) {
+  void didUpdateWidget(covariant NautermContextMenuOverlay<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (identical(widget.entries, oldWidget.entries)) return;
     _cancelSubmenuIntent();
@@ -1370,26 +1373,28 @@ class _NautermContextMenuItemState<T>
         style: style,
         foreground: foreground,
         selected: entry.selected,
-        leading: switch (entry.iconBytes) {
-          final iconBytes? => ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: Image.memory(
-              iconBytes,
-              width: 18,
-              height: 18,
-              fit: BoxFit.contain,
-              gaplessPlayback: true,
-              errorBuilder: (context, error, stackTrace) =>
-                  const SizedBox(width: 18, height: 18),
-            ),
-          ),
-          null when entry.icon != null => Icon(
-            entry.icon,
-            size: 16,
-            color: foreground,
-          ),
-          _ => null,
-        },
+        leading:
+            entry.leading ??
+            switch (entry.iconBytes) {
+              final iconBytes? => ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: Image.memory(
+                  iconBytes,
+                  width: 18,
+                  height: 18,
+                  fit: BoxFit.contain,
+                  gaplessPlayback: true,
+                  errorBuilder: (context, error, stackTrace) =>
+                      const SizedBox(width: 18, height: 18),
+                ),
+              ),
+              null when entry.icon != null => Icon(
+                entry.icon,
+                size: 16,
+                color: foreground,
+              ),
+              _ => null,
+            },
         leadingGap: entry.iconBytes == null ? 10 : 8,
         trailing: entry.shortcut != null
             ? Text(

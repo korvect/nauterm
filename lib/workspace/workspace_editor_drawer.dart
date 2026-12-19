@@ -1142,6 +1142,43 @@ class _EditorShell extends StatelessWidget {
             },
           ),
         ),
+        if (draftScope != null)
+          ListenableBuilder(
+            listenable: draftScope.draft,
+            builder: (context, _) {
+              final assistant = draftScope.draft.assistant;
+              if (assistant == null || assistant.changes.isEmpty) {
+                return const SizedBox.shrink();
+              }
+              return Container(
+                color: _blue.withValues(alpha: 0.08),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                child: Row(
+                  children: [
+                    Icon(LucideIcons.sparkles, size: 14, color: _blue),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        context.tr(
+                          'ai.label.draftChanges',
+                          args: {'fields': assistant.changes.join(', ')},
+                        ),
+                        style: TextStyle(color: _text, fontSize: 12),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: context.tr('ai.action.undoDraft'),
+                      icon: const Icon(LucideIcons.undo2, size: 16),
+                      onPressed: saving ? null : assistant.undo,
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
         Expanded(
           child:
               body ??

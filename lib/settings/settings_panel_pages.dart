@@ -1658,7 +1658,7 @@ Widget _buildSettingsAiContent(_SettingsPanelState state) {
         Text(
           tr(
             'settings.pages.ai.description',
-            fallback: 'Configure AI providers and terminal context.',
+            fallback: 'Configure AI providers, terminal context and tool permissions.',
           ),
           style: TextStyle(
             color: _mutedText,
@@ -1742,6 +1742,36 @@ Widget _buildSettingsAiContent(_SettingsPanelState state) {
                   ),
                 ),
               ],
+            ),
+          ),
+        ),
+        SizedBox(height: 30),
+        _SettingsSection(
+          key: state._settingsSectionKey('ai-permissions'),
+          icon: LucideIcons.shield,
+          title: 'Tool Permissions',
+          localizationKey: 'ai.permissions.title',
+          child: _SettingsRow(
+            localizationKey: 'ai.permissions.default',
+            title: 'Default mode',
+            subtitle: state.context.tr('ai.permissions.default.description'),
+            trailing: _SettingsSelect(
+              key: const ValueKey('ai-tool-permissions'),
+              label: state.context.tr('ai.permissions.default.label'),
+              showLabel: false,
+              value: aiAssistantConfig.toolPermissions.name,
+              values: [for (final mode in AiToolPermissions.values) mode.name],
+              format: (value) =>
+                  state.context.tr(AiToolPermissions.fromJson(value).labelKey),
+              onChanged: (value) {
+                state._mutate(
+                  () => state._updateAiSettings(
+                    aiAssistantConfig.copyWith(
+                      toolPermissions: AiToolPermissions.fromJson(value),
+                    ),
+                  ),
+                );
+              },
             ),
           ),
         ),

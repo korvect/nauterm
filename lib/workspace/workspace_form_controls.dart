@@ -1436,7 +1436,7 @@ class _WorkspaceSelectState<T> extends State<_WorkspaceSelect<T>> {
     final fieldBottom = fieldBottomLeft.dy;
     final visibleItems = _visibleItems;
     final showCreateOption = _showCreateOption;
-    final style = colors == null ? null : _terminalSftpMenuStyle(colors);
+    final style = colors?.menuStyle;
     final rows = <Widget>[
       if (showCreateOption)
         NautermDropdownRow(

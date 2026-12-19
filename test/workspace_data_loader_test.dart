@@ -831,6 +831,338 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets(
+    'opening history owned by a hidden workspace returns to its live chat',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final directory = Directory.systemTemp.createTempSync(
+        'nauterm-workspace-chat-',
+      );
+      addTearDown(() => directory.deleteSync(recursive: true));
+      final paths = NautermPaths(
+        configDirectory: directory,
+        dataDirectory: directory,
+      );
+      File(nautermLinuxDefaultConfigAsset).copySync(paths.configFile.path);
+      final store = NautermDataStore.openPath(paths.databasePath);
+      store.initEncryption();
+      store.saveAiConversation(
+        const AiConversationEntry(
+          title: 'Shared example',
+          scope: 'workspace',
+          messages: [
+            AiMessageEntry(role: 'user', content: 'hello', sequence: 0),
+          ],
+        ),
+      );
+      store.dispose();
+      final controller = NautermWorkspaceController(
+        dataPaths: paths,
+        dataLoader: (_, _) async => const NautermWorkspaceData(),
+      );
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        controller.dispose();
+      });
+      var ready = false;
+      unawaited(controller.initialDataReady.then((_) => ready = true));
+      await tester.pumpWidget(
+        NautermApp(onOpenSettings: () {}, workspaceController: controller),
+      );
+      await _pumpUntil(tester, () => ready);
+      Future<void> tap(Finder finder) async {
+        await tester.tap(finder);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 300));
+      }
+
+      await tap(find.text('Default').first);
+      await tap(find.byTooltip('Show AI Assistant'));
+      await tap(find.byTooltip('Conversation history'));
+      await tap(find.text('Shared example'));
+      final composer = find.byKey(const ValueKey('ai-assistant-composer'));
+      await tester.enterText(composer, 'Only in Default');
+      await tap(find.byTooltip('Hide AI Assistant'));
+      await tap(find.text('New workspace'));
+      await tap(
+        find
+            .descendant(
+              of: find.byType(GridView),
+              matching: find.byType(Tooltip),
+            )
+            .first,
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      await tap(find.byTooltip('Show AI Assistant'));
+      await tap(find.byTooltip('Conversation history'));
+      expect(find.byTooltip('Delete conversation'), findsNothing);
+      await tap(find.text('Open in Default'));
+      expect(
+        tester.widget<TextField>(composer).controller!.text,
+        'Only in Default',
+      );
+    },
+  );
+
+  testWidgets(
+    'approved assistant edits stay in the current unsaved host draft',
+    (tester) async {
+      tester.view.physicalSize = const Size(1440, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final directory = Directory.systemTemp.createTempSync(
+        'nauterm-assistant-',
+      );
+      addTearDown(() => directory.deleteSync(recursive: true));
+      final paths = NautermPaths(
+        configDirectory: directory,
+        dataDirectory: directory,
+      );
+      File(nautermLinuxDefaultConfigAsset).copySync(paths.configFile.path);
+      final store = NautermDataStore.openPath(paths.databasePath);
+      store.initEncryption();
+      final id = store.saveKey(
+        const KeyEntry(
+          name: 'Test key',
+          privateKey: 'dummy-private',
+          passphrase: 'dummy-passphrase',
+        ),
+      );
+      final savedKey = store.getKey(id)!;
+      final hostId = store.saveHost(
+        const HostEntry(
+          name: 'Existing',
+          type: NautermHostType.remote,
+          host: 'example.test',
+          port: 22,
+          password: 'dummy-password',
+          telnetPassword: 'dummy-telnet',
+          environmentVariables: [
+            HostEnvironmentVariable(variable: 'TOKEN', value: 'dummy-env'),
+          ],
+        ),
+      );
+      final savedHost = store.getHost(hostId)!;
+      store.dispose();
+      final controller = NautermWorkspaceController(
+        dataPaths: paths,
+        dataLoader: (_, _) async => NautermWorkspaceData(
+          keys: [savedKey],
+          hosts: [savedHost],
+          terminalLogs: [
+            TerminalLogEntry(
+              id: 'log-1',
+              title: 'Example',
+              captureFile: 'dummy-capture',
+              startedAt: DateTime(2026),
+              endedAt: DateTime(2026, 2),
+            ),
+          ],
+          groups: const [
+            HostGroup(id: 1, name: 'Dev'),
+            HostGroup(id: 2, name: 'dev'),
+          ],
+          knownHostsText: 'node.test ssh-ed25519 dummy-host-key',
+        ),
+      );
+      addTearDown(controller.dispose);
+      var ready = false;
+      unawaited(controller.initialDataReady.then((_) => ready = true));
+      await tester.pumpWidget(
+        NautermApp(onOpenSettings: () {}, workspaceController: controller),
+      );
+      await _pumpUntil(tester, () => ready);
+      final registry = controller.debugWorkspaceCapabilities;
+      Future<Map> invoke(
+        String name, [
+        Map<String, String> fields = const {},
+      ]) async {
+        final args = {'explanation': 'Test requested edits', ...fields};
+        final handler = registry.action(name, args)!;
+        return await handler(args, () => false) as Map;
+      }
+
+      await invoke('open_workspace_editor', {
+        'resource': 'host',
+        'resource_id': 'new',
+      });
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      final draft = await invoke('read_workspace_draft');
+      expect(draft['resource'], 'host');
+      expect(draft['fields'], isNot(contains('password')));
+      final patch = {
+        'draft_token': draft['draft_token'] as String,
+        'name': 'Draft name',
+        'address': 'example.test',
+      };
+      final change = await invoke('update_workspace_draft', patch);
+      expect(change['saved'], false);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.text('example.test'), findsOneWidget);
+      expect(find.byTooltip('Undo AI changes'), findsOneWidget);
+      await expectLater(
+        invoke('update_workspace_draft', patch),
+        throwsStateError,
+      );
+      final updated = await invoke('read_workspace_draft');
+      final nameField = find.byWidgetPredicate(
+        (w) => w is EditableText && w.controller.text == 'Draft name',
+      );
+      await tester.enterText(nameField, 'My manual edit');
+      await tester.pump();
+      await expectLater(
+        invoke('update_workspace_draft', {
+          ...patch,
+          'draft_token': updated['draft_token'] as String,
+        }),
+        throwsStateError,
+      );
+      await tester.tap(find.byTooltip('Undo AI changes'));
+      await tester.pump();
+      final undone = await invoke('read_workspace_draft');
+      expect(undone['fields']['name'], 'My manual edit');
+      expect(undone['fields']['address'], draft['fields']['address']);
+      final saved = await invoke('search_workspace', {'resource': 'host'});
+      expect(saved['items'], hasLength(1));
+      expect(saved.toString(), isNot(contains('dummy-')));
+      final logs = await invoke('search_workspace', {'resource': 'log'});
+      expect(logs['items'].single['id'], 'log-1');
+      expect(logs.toString(), isNot(contains('dummy-')));
+      Future<Map> open(Map<String, String> values) async {
+        final task = invoke('open_workspace_editor', values);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        return task;
+      }
+
+      await expectLater(
+        invoke('open_workspace_editor', {
+          'resource': 'group',
+          'resource_name': 'dev',
+          'name': 'Wrong',
+        }),
+        throwsStateError,
+      );
+      expect(
+        registry.validate('open_workspace_editor', {
+          'resource': 'identity',
+          'resource_id': 'new',
+          'password': 'secret',
+          'explanation': 'Invalid',
+        }),
+        isNull,
+      );
+      var edited = false;
+      final changing = invoke('open_workspace_editor', {
+        'resource': 'host',
+        'resource_name': 'existing',
+        'port': '2022',
+      }).whenComplete(() => edited = true);
+      await _pumpUntil(tester, () => edited);
+      expect((await changing)['saved'], false);
+      await tester.pump(const Duration(milliseconds: 400));
+      final hostDraft = await invoke('read_workspace_draft');
+      expect(hostDraft['fields']['port'], '2022');
+      expect(hostDraft.toString(), isNot(contains('dummy-')));
+      expect(
+        (await invoke('search_workspace', {
+          'resource': 'host',
+        }))['items'].single['port'],
+        22,
+      );
+      final key = await open({
+        'resource': 'key',
+        'resource_name': 'Test key',
+        'name': 'Renamed',
+      });
+      expect(key['saved'], false);
+      final renamed = await invoke('read_workspace_draft');
+      expect(renamed['fields'], {'name': 'Renamed'});
+      expect(
+        (await invoke('search_workspace', {'resource': 'key'})).toString(),
+        isNot(contains('dummy-')),
+      );
+      final identity = await open({
+        'resource': 'identity',
+        'resource_id': 'new',
+        'name': 'Operator',
+        'username': 'ops',
+        'key_id': id.toString(),
+      });
+      expect(identity['saved'], false);
+      expect((await invoke('read_workspace_draft'))['fields'], {
+        'name': 'Operator',
+        'username': 'ops',
+        'key_id': id.toString(),
+      });
+      await open({
+        'resource': 'proxy',
+        'resource_id': 'new',
+        'name': 'Local proxy',
+        'address': 'localhost',
+        'proxy_type': 'http',
+        'port': '8123',
+      });
+      final proxy = await invoke('read_workspace_draft');
+      expect(proxy['fields']['port'], '8123');
+      expect(proxy['fields'], isNot(contains('password')));
+      final records = await invoke('search_workspace', {
+        'resource': 'known_host',
+      });
+      expect(records.toString(), isNot(contains('dummy-host-key')));
+      await invoke('manage_workspace_record', {
+        'resource': 'known_host',
+        'resource_id': records['items'].single['id'] as String,
+        'action': 'details',
+      });
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('node.test'), findsOneWidget);
+      await open({
+        'resource': 'snippet',
+        'resource_id': 'new',
+        'description': 'Example',
+        'script': 'echo ok',
+      });
+      expect(
+        (await invoke('read_workspace_draft'))['fields']['script'],
+        'echo ok',
+      );
+      await open({
+        'resource': 'port_forward',
+        'resource_id': 'new',
+        'forward_type': 'remote',
+        'bind_port': '9090',
+      });
+      expect(
+        (await invoke('read_workspace_draft'))['fields']['forward_type'],
+        'remote',
+      );
+      final guarded = expectLater(
+        invoke('open_workspace_editor', {
+          'resource': 'host',
+          'resource_id': 'new',
+          'name': 'Overwrite',
+        }),
+        throwsStateError,
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await guarded;
+      expect(
+        (await invoke('read_workspace_draft'))['fields']['name'],
+        'My manual edit',
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets('workspace toolbar searches can focus and show empty results', (
     tester,
   ) async {

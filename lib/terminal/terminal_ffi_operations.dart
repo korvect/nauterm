@@ -1721,10 +1721,12 @@ class FfiSftpTaskResult {
     required this.ok,
     required this.bytes,
     required this.itemKind,
+    this.text,
     this.error,
     this.events = const [],
   });
 
+  final String? text;
   final bool ok;
   final int bytes;
   final String itemKind;
@@ -1734,6 +1736,7 @@ class FfiSftpTaskResult {
   factory FfiSftpTaskResult.fromJson(Map<String, Object?> json) {
     return FfiSftpTaskResult(
       ok: json['ok'] == true,
+      text: json['text'] as String?,
       bytes: (json['bytes'] as num?)?.toInt() ?? 0,
       itemKind: json['item_kind'] as String? ?? 'unknown',
       error: json['error'] as String?,

@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:nauterm/ai/ai_config.dart';
 import 'package:nauterm/app/nauterm_localizations.dart';
 import 'package:nauterm/data/nauterm_data_store.dart';
 import 'package:nauterm/data/nauterm_paths.dart';
@@ -1006,6 +1007,38 @@ void main() {
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }
+  });
+
+  testWidgets('AI tool permissions change the saved default', (tester) async {
+    final original = aiAssistantConfig;
+    final saver = settingsRuntimeSettingsSaverOverride;
+    AiToolPermissions? saved;
+    settingsRuntimeSettingsSaverOverride = (settings) async {
+      saved = settings.aiAssistant.toolPermissions;
+    };
+    addTearDown(() {
+      setAiAssistantConfig(original);
+      settingsRuntimeSettingsSaverOverride = saver;
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1120, 1400);
+    await tester.pumpWidget(
+      const MaterialApp(home: SettingsPanel(detectExternalEditors: false)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('settings-nav-ai')));
+    await tester.pumpAndSettle();
+    expect(find.text('TOOL PERMISSIONS'), findsOneWidget);
+    final picker = find.byKey(const ValueKey('ai-tool-permissions'));
+    await tester.ensureVisible(picker);
+    await tester.tap(picker);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ask every time'));
+    await tester.pumpAndSettle();
+    expect(aiAssistantConfig.toolPermissions, AiToolPermissions.ask);
+    expect(saved, AiToolPermissions.ask);
   });
 
   testWidgets('settings select shows compact options and selected check', (

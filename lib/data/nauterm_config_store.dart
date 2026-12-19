@@ -185,6 +185,7 @@ class NautermConfigStore {
               settings.aiAssistant.includeTerminalSelection,
           includeRecentTerminalOutput:
               settings.aiAssistant.includeRecentTerminalOutput,
+          toolPermissions: settings.aiAssistant.toolPermissions,
         ),
         recording: settings.recording,
         sync: existing.sync,

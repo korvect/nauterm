@@ -53,19 +53,21 @@ class AiTerminalCommandRunner {
 
   static const int _maximumCapturedBytes = 1024 * 1024;
   static const Duration _integrationTimeout = Duration(seconds: 4);
-  static final Expando<Future<TerminalShellIntegration?>> _integrations =
-      Expando();
+  static final _integrations =
+      Expando<({int generation, Future<TerminalShellIntegration?> pending})>();
 
   final Random _random;
   final Duration _cancellationGracePeriod;
+  // A terminal can be attached to several chats. Only the runner that
+  // acquired it may interrupt the in-flight command.
+  static final _owners = Expando<AiTerminalCommandRunner>();
   final Map<TerminalController, _ActiveTerminalCommand> _activeCommands = {};
 
-  bool isBusy(TerminalController controller) =>
-      _activeCommands.containsKey(controller);
+  bool isBusy(TerminalController controller) => _owners[controller] != null;
 
   bool cancel(TerminalController controller) {
     final active = _activeCommands[controller];
-    if (active == null || active.cancelRequested || controller.isDisposed) {
+    if (active == null || active.cancelRequested || !active.isCurrent) {
       return false;
     }
     active.requestCancellation(_cancellationGracePeriod);
@@ -81,10 +83,12 @@ class AiTerminalCommandRunner {
     if (controller.isDisposed) {
       throw StateError('The terminal session is closed.');
     }
-    if (_activeCommands.containsKey(controller)) {
+    if (_owners[controller] != null) {
       throw StateError('Another AI command is already running.');
     }
-    final active = _ActiveTerminalCommand();
+    final active = _ActiveTerminalCommand(controller);
+    active.checkCurrent();
+    _owners[controller] = this;
     _activeCommands[controller] = active;
     void inputSentListener(String data) {
       if (data.contains('\x03') && !active.cancelRequested) {
@@ -98,7 +102,7 @@ class AiTerminalCommandRunner {
       TerminalShellIntegration? integration;
       try {
         integration = await _waitForForcedCancellation(
-          _shellIntegration(controller),
+          _shellIntegration(controller, active),
           active,
         );
       } on AiTerminalCommandCancelled {
@@ -107,9 +111,11 @@ class AiTerminalCommandRunner {
       } on Object {
         _invalidateShellIntegration(controller);
         try {
+          active.checkCurrent();
           await _waitForTerminalQuiet(controller);
+          active.checkCurrent();
           integration = await _waitForForcedCancellation(
-            _shellIntegration(controller),
+            _shellIntegration(controller, active),
             active,
           );
         } on AiTerminalCommandCancelled {
@@ -119,9 +125,7 @@ class AiTerminalCommandRunner {
           integration = null;
         }
       }
-      if (controller.isDisposed) {
-        throw StateError('The terminal session is closed.');
-      }
+      active.checkCurrent();
       if (active.cancelRequested) {
         throw const AiTerminalCommandCancelled();
       }
@@ -143,19 +147,24 @@ class AiTerminalCommandRunner {
     } finally {
       controller.removeInputSentListener(inputSentListener);
       _activeCommands.remove(controller);
+      _owners[controller] = null;
       active.dispose();
     }
   }
 
   Future<TerminalShellIntegration?> _shellIntegration(
     TerminalController controller,
+    _ActiveTerminalCommand active,
   ) {
     final existing = _integrations[controller];
-    if (existing != null) {
-      return existing;
+    if (existing != null && existing.generation == active.generation) {
+      return existing.pending;
     }
-    final installing = _installShellIntegration(controller);
-    _integrations[controller] = installing;
+    final installing = _installShellIntegration(controller, active);
+    _integrations[controller] = (
+      generation: active.generation,
+      pending: installing,
+    );
     unawaited(
       installing.then<void>((_) {}, onError: (Object _, StackTrace _) {}),
     );
@@ -247,6 +256,7 @@ class AiTerminalCommandRunner {
 
   Future<TerminalShellIntegration?> _installShellIntegration(
     TerminalController controller,
+    _ActiveTerminalCommand active,
   ) async {
     final remoteSession =
         controller.sshProfile != null || controller.isMoshSession;
@@ -272,13 +282,15 @@ class AiTerminalCommandRunner {
       await _waitForInitialShellOutput(controller);
     }
     if (_currentTerminalLine(controller.snapshot).isNotEmpty) {
+      active.checkCurrent();
       await _preparePosixCommandLine(controller);
     }
 
+    active.checkCurrent();
     final token = _token();
     final marker = '\x1b]777;nauterm-integration-ready=$token\x07';
     final output = await _sendHiddenCommand(
-      controller: controller,
+      active: active,
       command: terminalShellSetupCommand(kind, token),
       marker: marker,
     );
@@ -289,10 +301,11 @@ class AiTerminalCommandRunner {
   }
 
   Future<Uint8List?> _sendHiddenCommand({
-    required TerminalController controller,
+    required _ActiveTerminalCommand active,
     required String command,
     required String marker,
   }) async {
+    final controller = active.controller;
     if (!controller.suppressOutputUntil(marker)) {
       return null;
     }
@@ -325,7 +338,7 @@ class AiTerminalCommandRunner {
       );
       return await completer.future.timeout(_integrationTimeout);
     } on Object {
-      controller.cancelOutputSuppression();
+      if (active.isCurrent) controller.cancelOutputSuppression();
       return null;
     } finally {
       controller.removeOutputListener(outputListener);
@@ -341,11 +354,13 @@ class AiTerminalCommandRunner {
   }) async {
     final token = integration.token;
     await _waitForTerminalQuiet(controller);
+    active.checkCurrent();
     await _waitForForcedCancellation(
       _prepareCommandLine(controller, integration),
       active,
     );
 
+    active.checkCurrent();
     final parser = _IntegratedCommandParser(
       token,
       _maximumCapturedBytes,
@@ -384,9 +399,7 @@ class AiTerminalCommandRunner {
       );
     };
     controllerListener = () {
-      if (controller.isDisposed ||
-          controller.connectionStatus.phase == TerminalConnectionPhase.exited ||
-          controller.connectionStatus.phase == TerminalConnectionPhase.failed) {
+      if (!active.isCurrent) {
         finishWithError(
           StateError(
             'The terminal session closed before the command finished.',
@@ -569,6 +582,21 @@ class AiTerminalCommandRunner {
 }
 
 class _ActiveTerminalCommand {
+  _ActiveTerminalCommand(this.controller)
+    : generation = controller.connectionGeneration;
+
+  final TerminalController controller;
+  final int generation;
+
+  bool get isCurrent =>
+      !controller.isDisposed &&
+      controller.connectionGeneration == generation &&
+      controller.connectionStatus.phase == TerminalConnectionPhase.connected;
+
+  void checkCurrent() {
+    if (!isCurrent) throw StateError('The terminal session is closed.');
+  }
+
   bool cancelRequested = false;
   Timer? _forceCancellationTimer;
   VoidCallback? _forceCancellation;

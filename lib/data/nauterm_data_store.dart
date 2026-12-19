@@ -1486,7 +1486,10 @@ class TerminalLogEvent {
 }
 
 class AiConversationEntry {
+  // Only full reads and successful writes carry a comparison token.
+  final List<int>? fingerprint;
   const AiConversationEntry({
+    this.fingerprint,
     this.id,
     this.uuid,
     required this.title,
@@ -1549,6 +1552,7 @@ class AiConversationEntry {
   static AiConversationEntry fromJson(Object? json) {
     final map = _jsonMap(json);
     return AiConversationEntry(
+      fingerprint: (map['fingerprint'] as List?)?.cast<int>(),
       id: _intOrNull(map['id']),
       uuid: _stringOrNull(map['uuid']),
       title: _string(map['title']),
@@ -1810,6 +1814,11 @@ class NautermDataException implements Exception {
 
   @override
   String toString() => message;
+}
+
+class AiConversationConflict extends NautermDataException {
+  const AiConversationConflict()
+    : super('This conversation changed or was deleted.');
 }
 
 class NautermLocalDataKeyUnavailable extends NautermDataException {
@@ -2739,9 +2748,12 @@ class NautermDataStore {
   }
 
   AiConversationEntry saveAiConversation(AiConversationEntry conversation) {
-    return AiConversationEntry.fromJson(
-      _call('save_ai_conversation', {'conversation': conversation.toJson()}),
-    );
+    final saved = _call('save_ai_conversation', {
+      'conversation': conversation.toJson(),
+      'expected': conversation.fingerprint,
+    });
+    if (saved == null) throw const AiConversationConflict();
+    return AiConversationEntry.fromJson(saved);
   }
 
   AiConversationEntry? getAiConversation(String uuid) {
@@ -2761,8 +2773,12 @@ class NautermDataStore {
     }).map(AiConversationEntry.fromJson).toList(growable: false);
   }
 
-  int deleteAiConversation(String uuid) {
-    return _callInt('delete_ai_conversation', {'uuid': uuid});
+  bool deleteAiConversation(String uuid, List<int> expected) {
+    return _call('delete_ai_conversation', {
+          'uuid': uuid,
+          'expected': expected,
+        }) ==
+        true;
   }
 
   Object? _call(

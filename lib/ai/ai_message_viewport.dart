@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -10,6 +11,7 @@ class AiMessageViewport extends StatefulWidget {
     super.key,
     required this.controller,
     required this.streaming,
+    this.fadeTop = false,
     required this.background,
     required this.foreground,
     required this.border,
@@ -19,6 +21,7 @@ class AiMessageViewport extends StatefulWidget {
 
   final AiMessageScrollController controller;
   final bool streaming;
+  final bool fadeTop;
   final Color background;
   final Color foreground;
   final Color border;
@@ -82,6 +85,32 @@ class _AiMessageViewportState extends State<AiMessageViewport> {
           child: Stack(
             children: [
               Positioned.fill(child: widget.child),
+              if (widget.fadeTop)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  height: 12,
+                  child: IgnorePointer(
+                    child: ClipRect(
+                      child: BackdropFilter(
+                        filter: ImageFilter.blur(sigmaX: 1.2, sigmaY: 1.2),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                widget.background,
+                                widget.background.withValues(alpha: 0),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               if (_showButton)
                 Positioned(
                   left: 0,

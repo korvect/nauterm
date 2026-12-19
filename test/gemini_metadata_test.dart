@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nauterm/ai/ai_capabilities.dart';
 import 'package:nauterm/ai/ai_client.dart';
 import 'package:nauterm/ai/ai_config.dart';
 import 'package:nauterm/ai/ai_conversation.dart';
@@ -188,7 +189,7 @@ void main() {
         await original.send(
           'Inspect',
           config: fixture.config,
-          enableTerminalTool: true,
+          capabilities: AiCapabilityRegistry.currentTerminal(),
         );
         expect(original.error, isNull);
         final saved = original.saveTo(store, scope: 'terminal');
@@ -207,7 +208,11 @@ void main() {
         expect(firstIds.toSet(), hasLength(2));
         await restored.skipTerminalCommand(firstIds[0], config: fixture.config);
         expect(fixture.requests, hasLength(1));
-        await restored.skipTerminalCommand(firstIds[1], config: fixture.config);
+        await restored.skipTerminalCommand(
+          firstIds[1],
+          config: fixture.config,
+          capabilities: AiCapabilityRegistry.currentTerminal(),
+        );
         expect(restored.error, isNull);
         final contents = fixture.requests[1]['contents'] as List;
         expect(contents[1], {'role': 'model', 'parts': firstParts});

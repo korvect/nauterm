@@ -23,8 +23,8 @@ extension _NautermWorkspaceRendering on _NautermWorkspaceState {
     Widget buildTopBar() {
       final aiAssistantAvailable = _aiAssistantAvailable(selectedTerminalTab);
       final terminalToolsAvailable =
-          aiAssistantAvailable && !_workspaceOverviewActive;
-      final assistantOpen = _aiAssistantOpen(selectedTerminalTab);
+          aiAssistantAvailable && !_workspaceAssistantScope;
+      final assistantOpen = _selectedWorkspace.aiAssistantOpen;
       return _TopBar(
         selectedTab: _tab,
         currentWorkspace: _selectedWorkspace,
@@ -45,15 +45,14 @@ extension _NautermWorkspaceRendering on _NautermWorkspaceState {
         onQuickConnect: _openQuickConnectDialog,
         updateNotice: _updateNotice,
         onUpdateDetails: _showUpdateDetails,
+        aiConversation: _selectedWorkspace.aiConversation,
         aiAssistantAvailable: aiAssistantAvailable,
-        aiAssistantOpen:
-            assistantOpen &&
-            (!terminalToolsAvailable ||
-                selectedTerminalTab?.toolPanelMode ==
-                    _TerminalToolPanelMode.ai),
+        aiAssistantOpen: assistantOpen,
         onAiAssistant: () => _toggleAiAssistant(selectedTerminalTab),
         terminalToolsAvailable: terminalToolsAvailable,
-        terminalToolsOpen: terminalToolsAvailable && assistantOpen,
+        terminalToolsOpen:
+            terminalToolsAvailable &&
+            (_assistantDocked || selectedTerminalTab!.toolsOpen),
         onTerminalTools: () => _toggleTerminalTools(selectedTerminalTab),
         onStartWindowDrag: widget.onStartWindowDrag,
         onToggleWindowMaximized: widget.onToggleWindowMaximized,
@@ -219,11 +218,13 @@ extension _NautermWorkspaceRendering on _NautermWorkspaceState {
     final terminalToolSftpActive =
         selectedTerminalPageActive &&
         selectedTerminalTab.pageMode == _TerminalTabPageMode.ssh &&
-        selectedTerminalTab.aiAssistantOpen &&
+        !_assistantDocked &&
+        selectedTerminalTab.toolsOpen &&
         selectedTerminalTab.toolPanelMode == _TerminalToolPanelMode.sftp &&
         _aiTerminalController(selectedTerminalTab)?.sshProfile != null;
     final sftpPane = (_sftpPaneMounted || sftpActive)
         ? _SftpPane(
+            key: GlobalObjectKey<_SftpPaneState>(this),
             sessionId: 'workspace:${_activeSessionWorkspace.id}:sftp',
             active: sftpActive,
             groups: _groups,
@@ -266,6 +267,9 @@ extension _NautermWorkspaceRendering on _NautermWorkspaceState {
                 onNewTerminal: _openWorkspaceQuickConnectDialog,
                 onSessionSelected: _focusWorkspaceSession,
                 onSessionOpened: _selectTerminalTab,
+                menuFor: (session) => session.replay
+                    ? null
+                    : _terminalAiMenu(session.primaryView.activeTab),
                 sessionBuilder: (session) => _buildTerminalViewLayout(
                   session,
                   session.rootLayout,
@@ -644,7 +648,7 @@ extension _NautermWorkspaceRendering on _NautermWorkspaceState {
   Widget _buildTerminalTabSftpPage(_TerminalTab tab, {required bool active}) {
     final sshView = _terminalViewForSftp(tab, _selectedTerminalViewId);
     return _SftpPane(
-      key: ValueKey('terminal-sftp:${tab.id}'),
+      key: GlobalObjectKey<_SftpPaneState>(tab),
       sessionId: 'terminal:${tab.id}:sftp-page',
       active: active,
       groups: _groups,
@@ -711,6 +715,24 @@ extension _NautermWorkspaceRendering on _NautermWorkspaceState {
     };
   }
 
+  AiTerminalMenu _terminalAiMenu(_TerminalViewTabEntry item) {
+    final chat = _selectedWorkspace.aiConversation;
+    return AiTerminalMenu(
+      chat,
+      item.aiBinding,
+      initialRecentOutput: _workspaceAssistantScope
+          ? null
+          : () => aiAssistantConfig.includeRecentTerminalOutput,
+      reveal: () {
+        if (mounted &&
+            identical(chat, _selectedWorkspace.aiConversation) &&
+            !_selectedWorkspace.aiAssistantOpen) {
+          _toggleAiAssistant(_selectedTerminalTab);
+        }
+      },
+    );
+  }
+
   TerminalViewTabToolbar? _terminalViewTabToolbar(
     _TerminalTab tab,
     _TerminalViewEntry view, {
@@ -723,6 +745,7 @@ extension _NautermWorkspaceRendering on _NautermWorkspaceState {
             (selectedViewId == null && tab.primaryView.id == view.id));
 
     return TerminalViewTabToolbar(
+      activeIndex: view.tabs.indexOf(view.activeTab),
       sessionTitle: () => _terminalViewSessionTitle(view.activeTab),
       sessionTitleListenable: view.activeTab.controller,
       sftpAvailable:
@@ -735,6 +758,7 @@ extension _NautermWorkspaceRendering on _NautermWorkspaceState {
         for (final terminalTab in view.tabs)
           TerminalViewTabToolbarTab(
             title: _terminalViewTabDisplayTitle(terminalTab),
+            aiMenu: _terminalAiMenu(terminalTab),
             selected: selected && terminalTab.id == view.activeTab.id,
             onSelected: () {
               _setWorkspaceState(() {
@@ -1121,31 +1145,52 @@ extension _NautermWorkspaceRendering on _NautermWorkspaceState {
   Widget _buildWorkspaceContent(_TerminalTab? selectedTerminalTab) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final aiAssistantOpen = _aiAssistantOpen(selectedTerminalTab);
+        final aiAssistantOpen = _selectedWorkspace.aiAssistantOpen;
         final aiAssistantColors = _aiAssistantColors(selectedTerminalTab);
-        final aiConversation = _aiConversation(selectedTerminalTab);
-        _watchAiConversationPersistence(aiConversation, selectedTerminalTab);
+        final aiConversation = _selectedWorkspace.aiConversation;
+        _aiConversationRepository.watch(aiConversation);
         final terminalPageActive =
             _tab == _WorkspaceTab.sessions &&
-            !_workspaceOverviewActive &&
+            !_workspaceAssistantScope &&
             selectedTerminalTab != null;
-        final narrow = constraints.maxWidth < 900;
+        final drawerWidth = _editorStack.isEmpty
+            ? 0.0
+            : _workspaceEditorDrawerWidth;
+        final availableWidth = math.max(
+          0.0,
+          constraints.maxWidth - drawerWidth,
+        );
+        final narrow = availableWidth < 900;
+        final floating = _aiPlacement.floating;
+        final dockedAi = _assistantDocked;
+        final dockOpen =
+            dockedAi || (terminalPageActive && selectedTerminalTab.toolsOpen);
+        final area = Size(availableWidth, constraints.maxHeight);
+        final bounds = _aiPlacement.bounds(area);
         final maximumPanelWidth = terminalPageActive
             ? math.min(640.0, math.max(240.0, constraints.maxWidth - 480))
             : narrow
-            ? math.min(640.0, math.max(240.0, constraints.maxWidth - 24))
-            : math.min(640.0, math.max(280.0, constraints.maxWidth - 360));
+            ? math.min(640.0, math.max(240.0, availableWidth - 24))
+            : math.min(640.0, math.max(280.0, availableWidth - 360));
         final minimumPanelWidth = math.min(280.0, maximumPanelWidth);
-        final panelWidth = _aiAssistantWidth(selectedTerminalTab)
-            .clamp(minimumPanelWidth, maximumPanelWidth)
-            .toDouble();
-        void resizePanel(double delta) {
-          _setAiAssistantWidth(
-            selectedTerminalTab,
-            (_aiAssistantWidth(selectedTerminalTab) - delta)
+        final toolTab = !dockedAi && terminalPageActive
+            ? selectedTerminalTab
+            : null;
+        final panelWidth =
+            (toolTab?.toolPanelWidth ?? _selectedWorkspace.aiAssistantWidth)
                 .clamp(minimumPanelWidth, maximumPanelWidth)
-                .toDouble(),
-          );
+                .toDouble();
+        void resizePanel(double delta) {
+          _setWorkspaceState(() {
+            final width = (panelWidth - delta)
+                .clamp(minimumPanelWidth, maximumPanelWidth)
+                .toDouble();
+            if (toolTab != null) {
+              toolTab.toolPanelWidth = width;
+            } else {
+              _selectedWorkspace.aiAssistantWidth = width;
+            }
+          });
         }
 
         void setPanelResizing(bool resizing) {
@@ -1166,31 +1211,61 @@ extension _NautermWorkspaceRendering on _NautermWorkspaceState {
           }
         }
 
-        Widget assistantPanel({required bool terminalTools}) {
-          final terminalController = terminalTools
+        void savePlacement() {
+          _aiPlacement.save(_dataStore);
+          setPanelResizing(false);
+        }
+
+        Widget assistantPanel({
+          required bool terminalTools,
+          bool floating = false,
+        }) {
+          final terminalController = terminalPageActive
               ? _aiTerminalController(selectedTerminalTab)
               : null;
           final sshProfile = terminalController?.sshProfile;
-          final panel = _AiAssistantResizablePanel(
+          return _AiAssistantResizablePanel(
             colors: aiAssistantColors,
+            floating: floating,
             onResize: resizePanel,
             onResizeStart: () => setPanelResizing(true),
             onResizeEnd: () => setPanelResizing(false),
-            persistentBorder: _workspaceOverviewActive,
+            persistentBorder: _workspaceAssistantScope,
             child: _AiAssistantPanel(
               colors: aiAssistantColors,
               conversation: aiConversation,
-              workspaceScope: _workspaceOverviewActive,
+              floating: floating,
+              onDrag: (delta) {
+                setPanelResizing(true);
+                _setWorkspaceState(() => _aiPlacement.move(area, delta));
+              },
+              onDragEnd: savePlacement,
+              onToggleFloat: () {
+                _setWorkspaceState(() {
+                  _aiPlacement.floating = !floating;
+                });
+                _aiPlacement.save(_dataStore);
+              },
+              onMinimize: () => _toggleAiAssistant(selectedTerminalTab),
+              workspaceScope: _workspaceAssistantScope,
+              appActions: _workspaceAiActions(aiConversation),
               terminalTools: terminalTools,
-              terminalToolMode:
-                  selectedTerminalTab?.toolPanelMode ??
-                  _TerminalToolPanelMode.ai,
+              terminalToolMode: terminalTools && !dockedAi
+                  ? selectedTerminalTab!.toolPanelMode
+                  : _TerminalToolPanelMode.ai,
               onTerminalToolModeChanged:
                   terminalTools && selectedTerminalTab != null
                   ? (mode) => _selectTerminalTool(selectedTerminalTab, mode)
                   : null,
-              terminalControllerResolver: () =>
-                  _aiTerminalController(_selectedTerminalTab),
+              terminalControllerResolver: () => terminalPageActive
+                  ? _aiTerminalController(selectedTerminalTab)
+                  : null,
+              availableTerminals: () => [
+                for (final tab in _terminalTabs)
+                  if (!tab.replay)
+                    for (final view in tab.rootLayout.views)
+                      for (final item in view.tabs) item.aiBinding,
+              ],
               snippets: terminalTools ? _snippets : const [],
               snippetPackages: terminalTools ? _snippetPackages : const [],
               shellHistory: terminalTools && terminalController != null
@@ -1289,15 +1364,35 @@ extension _NautermWorkspaceRendering on _NautermWorkspaceState {
                 AiAttachment.maximumCount -
                     aiConversation.pendingAttachments.length,
               ),
-              onClear: () {
-                if (_saveAiConversationNow(aiConversation)) {
+              onClear: () async {
+                final discard =
+                    aiConversation.hasSaveConflict &&
+                    await _confirmDelete(
+                      title: 'workspace.action.discardChanges',
+                      message: 'ai.history.discardConflict',
+                      confirmLabel: 'workspace.action.discardChanges',
+                      colors: aiAssistantColors,
+                    );
+                if (!mounted ||
+                    !context.mounted ||
+                    !identical(
+                      aiConversation,
+                      _selectedWorkspace.aiConversation,
+                    )) {
+                  return;
+                }
+                if (aiConversation.hasSaveConflict && !discard) return;
+                if (discard || _saveAiConversationNow(aiConversation)) {
                   aiConversation.clear();
+                  _initializeAiTerminal(selectedTerminalTab);
                 } else {
                   _showWorkspaceMessage(
                     context.tr('ai.error.saveConversation'),
                   );
                 }
               },
+              historyOwner: (uuid) =>
+                  _otherAiWorkspace(aiConversation, uuid)?.name,
               loadHistory: () => _loadAiConversationHistory(aiConversation),
               openHistory: (entry) =>
                   _openAiConversationHistory(aiConversation, entry),
@@ -1305,7 +1400,6 @@ extension _NautermWorkspaceRendering on _NautermWorkspaceState {
                   _deleteAiConversationHistory(aiConversation, entry),
             ),
           );
-          return panel;
         }
 
         final workspaceBody = KeyedSubtree(
@@ -1313,9 +1407,7 @@ extension _NautermWorkspaceRendering on _NautermWorkspaceState {
           child: _buildWorkspaceBody(selectedTerminalTab),
         );
         final separatePanel = terminalPageActive || !narrow;
-        final bodyRightInset = aiAssistantOpen && separatePanel
-            ? panelWidth
-            : 0.0;
+        final bodyRightInset = dockOpen && separatePanel ? panelWidth : 0.0;
         return ColoredBox(
           color: terminalPageActive
               ? aiAssistantColors.canvasBackground
@@ -1340,10 +1432,15 @@ extension _NautermWorkspaceRendering on _NautermWorkspaceState {
                     : _workspacePanelTransitionDuration,
                 curve: _workspacePanelTransitionCurve,
                 top: 0,
-                right: aiAssistantOpen ? 0 : -panelWidth,
+                right: dockOpen
+                    ? (separatePanel ? 0 : drawerWidth)
+                    : -panelWidth,
                 bottom: 0,
                 width: panelWidth,
-                child: ClipRect(
+                child: Material(
+                  type: MaterialType.canvas,
+                  color: Colors.transparent,
+                  clipBehavior: Clip.antiAlias,
                   child: AnimatedSwitcher(
                     duration: _workspacePanelTransitionDuration,
                     reverseDuration: _workspacePanelTransitionDuration,
@@ -1354,7 +1451,7 @@ extension _NautermWorkspaceRendering on _NautermWorkspaceState {
                       children: [...previousChildren, ?currentChild],
                     ),
                     transitionBuilder: (child, animation) => child,
-                    child: aiAssistantOpen
+                    child: dockOpen
                         ? KeyedSubtree(
                             key: terminalPageActive
                                 ? const ValueKey('terminal-tools-region')
@@ -1382,17 +1479,24 @@ extension _NautermWorkspaceRendering on _NautermWorkspaceState {
                   ),
                 ),
               ),
+              if (floating && aiAssistantOpen)
+                _AiFloatingPanel(
+                  bounds: bounds,
+                  colors: aiAssistantColors,
+                  onResize: (start, corner, delta) {
+                    setPanelResizing(true);
+                    _setWorkspaceState(
+                      () => _aiPlacement.resize(area, start, corner, delta),
+                    );
+                  },
+                  onResizeEnd: savePlacement,
+                  child: assistantPanel(terminalTools: false, floating: true),
+                ),
             ],
           ),
         );
       },
     );
-  }
-
-  double _aiAssistantWidth(_TerminalTab? tab) {
-    return _workspaceOverviewActive
-        ? _selectedWorkspace.aiAssistantWidth
-        : tab?.aiAssistantWidth ?? 360;
   }
 
   Future<void> _setCurrentTerminalTheme(
@@ -1454,16 +1558,6 @@ extension _NautermWorkspaceRendering on _NautermWorkspaceState {
     }
   }
 
-  void _setAiAssistantWidth(_TerminalTab? tab, double width) {
-    _setWorkspaceState(() {
-      if (_workspaceOverviewActive) {
-        _selectedWorkspace.aiAssistantWidth = width;
-      } else if (tab != null) {
-        tab.aiAssistantWidth = width;
-      }
-    });
-  }
-
   Future<_AiAttachmentPickerResult> _pickAiAttachments(
     int availableSlots,
   ) async {
@@ -1508,7 +1602,7 @@ extension _NautermWorkspaceRendering on _NautermWorkspaceState {
   }
 
   _AiAssistantColors _aiAssistantColors(_TerminalTab? tab) {
-    if (_workspaceOverviewActive) {
+    if (_workspaceAssistantScope) {
       return _AiAssistantColors(
         canvasBackground: _surface,
         background: _card,
@@ -1538,53 +1632,18 @@ extension _NautermWorkspaceRendering on _NautermWorkspaceState {
     return tab.primaryView.theme;
   }
 
-  bool _aiAssistantAvailable(_TerminalTab? tab) {
-    if (_tab != _WorkspaceTab.sessions) {
-      return false;
-    }
-    if (_workspaceOverviewActive) {
-      return true;
-    }
-    return tab?.pageMode == _TerminalTabPageMode.ssh;
-  }
+  // This only controls presentation and page-specific tools. The conversation
+  // always belongs to the workspace, including on terminal pages.
+  bool get _workspaceAssistantScope =>
+      _tab != _WorkspaceTab.sessions ||
+      _workspaceOverviewActive ||
+      _selectedTerminalTab?.pageMode == _TerminalTabPageMode.sftp;
 
-  bool _aiAssistantOpen(_TerminalTab? tab) {
-    if (!_aiAssistantAvailable(tab)) {
-      return false;
-    }
-    return _workspaceOverviewActive
-        ? _selectedWorkspace.aiAssistantOpen
-        : tab!.aiAssistantOpen;
-  }
+  bool _aiAssistantAvailable(_TerminalTab? tab) =>
+      _workspaceAssistantScope || tab != null;
 
-  AiConversationController _aiConversation(_TerminalTab? tab) {
-    return _workspaceOverviewActive
-        ? _selectedWorkspace.aiConversation
-        : tab?.aiConversation ?? _selectedWorkspace.aiConversation;
-  }
-
-  void _watchAiConversationPersistence(
-    AiConversationController conversation,
-    _TerminalTab? tab,
-  ) {
-    final terminalScope = !_workspaceOverviewActive && tab != null;
-    final sshProfile = terminalScope ? tab.controller.sshProfile : null;
-    String? hostUuid;
-    if (terminalScope) {
-      final hostId = sshProfile?.hostId;
-      hostUuid = _hostEntries
-          .where((host) => host.id == hostId)
-          .firstOrNull
-          ?.uuid;
-    }
-    _aiConversationRepository.watch(
-      conversation,
-      AiConversationPersistenceTarget(
-        scope: terminalScope ? 'terminal' : 'workspace',
-        hostUuid: hostUuid,
-      ),
-    );
-  }
+  bool get _assistantDocked =>
+      _selectedWorkspace.aiAssistantOpen && !_aiPlacement.floating;
 
   bool _saveAiConversationNow(AiConversationController conversation) {
     return _aiConversationRepository.saveNow(conversation);
@@ -1596,10 +1655,27 @@ extension _NautermWorkspaceRendering on _NautermWorkspaceState {
     return _aiConversationRepository.loadHistory(conversation);
   }
 
+  _WorkspaceRuntimeState? _otherAiWorkspace(
+    AiConversationController current,
+    String? uuid,
+  ) {
+    final owner = _aiConversationRepository.ownerOf(uuid);
+    if (owner == null || identical(owner, current)) return null;
+    return _workspaces
+        .where((workspace) => identical(owner, workspace.aiConversation))
+        .firstOrNull;
+  }
+
   Future<bool> _openAiConversationHistory(
     AiConversationController conversation,
     AiConversationEntry entry,
   ) async {
+    final owner = _otherAiWorkspace(conversation, entry.uuid);
+    if (owner != null) {
+      _selectRuntimeWorkspace(owner.id);
+      _setWorkspaceState(() => owner.aiAssistantOpen = true);
+      return true;
+    }
     return _aiConversationRepository.openHistory(conversation, entry);
   }
 
@@ -1608,63 +1684,68 @@ extension _NautermWorkspaceRendering on _NautermWorkspaceState {
     AiConversationEntry entry,
   ) async {
     final uuid = entry.uuid;
-    if (uuid == null) {
+    if (uuid == null || _otherAiWorkspace(conversation, uuid) != null) {
       return false;
     }
+    final reviewed = _dataStore?.getAiConversation(uuid);
+    if (reviewed == null) return false;
     final confirmed = await _confirmDelete(
       title: 'workspace.dialog.deleteConversation',
       message: 'ai.dialog.deleteConversation.description',
-      messageArgs: {'name': entry.title},
-      colors: _workspaceOverviewActive
+      messageArgs: {'name': reviewed.title},
+      colors: _workspaceAssistantScope
           ? null
           : _aiAssistantColors(_selectedTerminalTab),
     );
     if (!confirmed || !mounted) {
       return null;
     }
-    return _aiConversationRepository.deleteHistory(conversation, entry);
+    return _aiConversationRepository.deleteHistory(conversation, reviewed);
   }
 
-  TerminalController? _aiTerminalController(_TerminalTab? tab) {
-    if (tab == null || tab.replay) {
-      return null;
-    }
+  _TerminalViewTabEntry? _aiTerminalView(_TerminalTab? tab) {
+    if (tab == null || tab.replay) return null;
     final selectedViewId = _selectedTerminalViewId;
-    final controller = (selectedViewId == null
-        ? tab.controller
-        : tab.rootLayout.viewFor(selectedViewId)?.controller ?? tab.controller);
-    return controller;
+    final view = selectedViewId == null
+        ? tab.primaryView
+        : tab.rootLayout.viewFor(selectedViewId) ?? tab.primaryView;
+    return view.activeTab;
+  }
+
+  TerminalController? _aiTerminalController(_TerminalTab? tab) =>
+      _aiTerminalView(tab)?.controller;
+
+  void _initializeAiTerminal(_TerminalTab? tab) {
+    final chat = _selectedWorkspace.aiConversation;
+    if (!chat.usesCurrentTerminal) return;
+    final item = _workspaceAssistantScope ? null : _aiTerminalView(tab);
+    if (item == null) {
+      chat.initializeWithoutTerminal();
+      return;
+    }
+    chat.initializeTerminal(
+      item.aiBinding,
+      item.controller,
+      includeRecentOutput: aiAssistantConfig.includeRecentTerminalOutput,
+    );
   }
 
   void _toggleAiAssistant(_TerminalTab? tab) {
-    if (!_aiAssistantAvailable(tab)) {
-      return;
-    }
-    _setWorkspaceState(() {
-      if (_workspaceOverviewActive) {
-        _selectedWorkspace.aiAssistantOpen =
-            !_selectedWorkspace.aiAssistantOpen;
-      } else {
-        final terminalTab = tab!;
-        if (terminalTab.aiAssistantOpen &&
-            terminalTab.toolPanelMode == _TerminalToolPanelMode.ai) {
-          terminalTab.aiAssistantOpen = false;
-        } else {
-          terminalTab.toolPanelMode = _TerminalToolPanelMode.ai;
-          terminalTab.aiAssistantOpen = true;
-        }
-      }
-    });
+    if (!_aiAssistantAvailable(tab)) return;
+    final workspace = _selectedWorkspace;
+    _setWorkspaceState(
+      () => workspace.aiAssistantOpen = !workspace.aiAssistantOpen,
+    );
+    if (workspace.aiAssistantOpen) _initializeAiTerminal(tab);
   }
 
   void _toggleTerminalTools(_TerminalTab? tab) {
-    if (!_aiAssistantAvailable(tab) ||
-        _workspaceOverviewActive ||
-        tab == null) {
-      return;
-    }
-    final opening = !tab.aiAssistantOpen;
-    _setWorkspaceState(() => tab.aiAssistantOpen = opening);
+    if (tab == null || _workspaceAssistantScope) return;
+    final opening = !_assistantDocked && !tab.toolsOpen;
+    _setWorkspaceState(() {
+      if (_assistantDocked) _selectedWorkspace.aiAssistantOpen = false;
+      tab.toolsOpen = opening;
+    });
     if (opening && tab.toolPanelMode == _TerminalToolPanelMode.shellHistory) {
       final controller = _aiTerminalController(tab);
       if (controller != null) {
@@ -1674,10 +1755,16 @@ extension _NautermWorkspaceRendering on _NautermWorkspaceState {
   }
 
   void _selectTerminalTool(_TerminalTab tab, _TerminalToolPanelMode mode) {
-    if (tab.toolPanelMode == mode) {
+    if (mode == _TerminalToolPanelMode.ai) {
+      if (!_assistantDocked) _toggleAiAssistant(tab);
       return;
     }
-    _setWorkspaceState(() => tab.toolPanelMode = mode);
+    if (!_assistantDocked && tab.toolPanelMode == mode) return;
+    _setWorkspaceState(() {
+      if (_assistantDocked) _selectedWorkspace.aiAssistantOpen = false;
+      tab.toolsOpen = true;
+      tab.toolPanelMode = mode;
+    });
     if (mode == _TerminalToolPanelMode.shellHistory) {
       final controller = _aiTerminalController(tab);
       if (controller != null) {

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:collection';
 import 'dart:io';
 
 import 'package:anthropic_sdk_dart/anthropic_sdk_dart.dart' as anthropic;
@@ -8,6 +9,7 @@ import 'package:http/io_client.dart';
 import 'package:ollama_dart/ollama_dart.dart' as ollama;
 import 'package:openai_dart/openai_dart.dart' as openai;
 
+import 'ai_capabilities.dart';
 import 'ai_config.dart';
 import 'ai_attachment.dart';
 
@@ -41,15 +43,24 @@ class AiToolCall extends AiStreamEvent {
   final String name;
   final Map<String, Object?> arguments;
 
+  String get reviewText {
+    if (terminalCommand case final command?) {
+      return command.replaceAll('\r\n', '\n').trim();
+    }
+    final fields = SplayTreeMap<String, Object?>.of(arguments)
+      ..remove('explanation');
+    return '$name\n${const JsonEncoder.withIndent('  ').convert(fields)}';
+  }
+
   String? get terminalCommand {
-    if (name != 'run_terminal_command') {
+    if (name != AiCapabilityRegistry.runCommand) {
       return null;
     }
     return _nonEmptyString(arguments['command']);
   }
 
   String? get terminalCommandExplanation {
-    if (name != 'run_terminal_command') {
+    if (name != AiCapabilityRegistry.runCommand) {
       return null;
     }
     return _nonEmptyString(arguments['explanation']);
@@ -150,7 +161,7 @@ class AiProtocolClient {
   Stream<AiStreamEvent> streamCompletion({
     required AiAssistantConfig config,
     required List<AiChatMessage> messages,
-    bool enableTerminalTool = false,
+    AiCapabilityRegistry capabilities = const AiCapabilityRegistry.empty(),
   }) {
     HttpClient? activeClient;
     return _cancellableStream(
@@ -163,25 +174,25 @@ class AiProtocolClient {
             client,
             config,
             messages,
-            enableTerminalTool: enableTerminalTool,
+            capabilities: capabilities,
           ),
           AiApiProtocol.anthropic => _streamAnthropic(
             client,
             config,
             messages,
-            enableTerminalTool: enableTerminalTool,
+            capabilities: capabilities,
           ),
           AiApiProtocol.google => _streamGoogle(
             client,
             config,
             messages,
-            enableTerminalTool: enableTerminalTool,
+            capabilities: capabilities,
           ),
           AiApiProtocol.ollama => _streamOllama(
             client,
             config,
             messages,
-            enableTerminalTool: enableTerminalTool,
+            capabilities: capabilities,
           ),
         };
       },
@@ -193,7 +204,7 @@ class AiProtocolClient {
     HttpClient client,
     AiAssistantConfig config,
     List<AiChatMessage> messages, {
-    required bool enableTerminalTool,
+    required AiCapabilityRegistry capabilities,
   }) async* {
     final toolCalls = <int, _ToolCallAccumulator>{};
     final httpClient = IOClient(client);
@@ -213,7 +224,8 @@ class AiProtocolClient {
           'messages': [for (final message in messages) _openAiMessage(message)],
           if (config.maxTokens != null) 'max_tokens': config.maxTokens,
           if (config.temperature != null) 'temperature': config.temperature,
-          if (enableTerminalTool) 'tools': [_openAiTerminalCommandTool],
+          if (!capabilities.isEmpty)
+            'tools': capabilities.definitions(config.protocol),
         },
       );
       await for (final event in sdk.chat.completions.createStream(request)) {
@@ -221,24 +233,15 @@ class AiProtocolClient {
         if (text != null && text.isNotEmpty) yield AiTextDelta(text);
         for (final choice in event.choices ?? const []) {
           for (final toolCall in choice.delta.toolCalls ?? const []) {
-            final accumulator = toolCalls.putIfAbsent(
-              toolCall.index,
-              _ToolCallAccumulator.new,
-            );
+            final accumulator = _toolAccumulator(toolCalls, toolCall.index);
             accumulator.id += toolCall.id ?? '';
             accumulator.name += toolCall.function?.name ?? '';
             accumulator.arguments += toolCall.function?.arguments ?? '';
+            accumulator.checkSize();
           }
         }
       }
-      for (final toolCall
-          in toolCalls.entries.toList()
-            ..sort((left, right) => left.key.compareTo(right.key))) {
-        final event = toolCall.value.toEvent();
-        if (event != null) {
-          yield event;
-        }
-      }
+      yield* _toolCallEvents(toolCalls);
     } on openai.ApiException catch (error) {
       throw AiProtocolException(error.message, statusCode: error.statusCode);
     } finally {
@@ -252,7 +255,7 @@ class AiProtocolClient {
     HttpClient client,
     AiAssistantConfig config,
     List<AiChatMessage> messages, {
-    required bool enableTerminalTool,
+    required AiCapabilityRegistry capabilities,
   }) async* {
     final toolCalls = <int, _ToolCallAccumulator>{};
     final httpClient = IOClient(client);
@@ -275,16 +278,14 @@ class AiProtocolClient {
         'max_tokens': config.maxTokens ?? 4096,
         if (system.isNotEmpty) 'system': system,
         'messages': _anthropicMessages(messages),
-        if (enableTerminalTool) 'tools': [_anthropicTerminalCommandTool],
+        if (!capabilities.isEmpty)
+          'tools': capabilities.definitions(config.protocol),
       });
       await for (final event in sdk.messages.createStream(request)) {
         if (event is anthropic.ContentBlockStartEvent &&
             event.contentBlock is anthropic.ToolUseBlock) {
           final block = event.contentBlock as anthropic.ToolUseBlock;
-          final accumulator = toolCalls.putIfAbsent(
-            event.index,
-            _ToolCallAccumulator.new,
-          );
+          final accumulator = _toolAccumulator(toolCalls, event.index);
           accumulator.id = block.id;
           accumulator.name = block.name;
           if (block.input.isNotEmpty) {
@@ -296,10 +297,9 @@ class AiProtocolClient {
           if (delta is anthropic.TextDelta && delta.text.isNotEmpty) {
             yield AiTextDelta(delta.text);
           } else if (delta is anthropic.InputJsonDelta) {
-            toolCalls
-                    .putIfAbsent(event.index, _ToolCallAccumulator.new)
-                    .arguments +=
-                delta.partialJson;
+            final partial = _toolAccumulator(toolCalls, event.index);
+            partial.arguments += delta.partialJson;
+            partial.checkSize();
           }
         }
       }
@@ -317,7 +317,7 @@ class AiProtocolClient {
     HttpClient client,
     AiAssistantConfig config,
     List<AiChatMessage> messages, {
-    required bool enableTerminalTool,
+    required AiCapabilityRegistry capabilities,
   }) async* {
     final httpClient = IOClient(client);
     final sdk = google.GoogleAIClient(
@@ -332,7 +332,7 @@ class AiProtocolClient {
     );
     try {
       final request = google.GenerateContentRequest.fromJson(
-        _googleRequest(messages, config, enableTerminalTool),
+        _googleRequest(messages, config, capabilities),
       );
       var toolIndex = 0;
       final toolIdPrefix = 'google-${DateTime.now().microsecondsSinceEpoch}';
@@ -381,7 +381,7 @@ class AiProtocolClient {
     HttpClient client,
     AiAssistantConfig config,
     List<AiChatMessage> messages, {
-    required bool enableTerminalTool,
+    required AiCapabilityRegistry capabilities,
   }) async* {
     final httpClient = IOClient(client);
     final apiKey = config.apiKey.trim();
@@ -397,9 +397,10 @@ class AiProtocolClient {
     );
     try {
       final request = ollama.ChatRequest.fromJson(
-        _ollamaRequest(messages, config, enableTerminalTool),
+        _ollamaRequest(messages, config, capabilities),
       );
       var toolIndex = 0;
+      final toolIdPrefix = 'ollama-${DateTime.now().microsecondsSinceEpoch}';
       await for (final event in sdk.chat.createStream(request: request)) {
         final message = event.message;
         final text = message?.content;
@@ -408,7 +409,7 @@ class AiProtocolClient {
           final function = call.function;
           if (function != null) {
             yield AiToolCall(
-              id: 'ollama-${toolIndex++}',
+              id: '$toolIdPrefix-${toolIndex++}',
               name: function.name,
               arguments: function.arguments ?? const {},
             );
@@ -431,15 +432,14 @@ Stream<AiStreamEvent> _toolCallEvents(
   for (final entry
       in toolCalls.entries.toList()
         ..sort((left, right) => left.key.compareTo(right.key))) {
-    final event = entry.value.toEvent();
-    if (event != null) yield event;
+    yield entry.value.toEvent();
   }
 }
 
 Map<String, dynamic> _googleRequest(
   List<AiChatMessage> messages,
   AiAssistantConfig config,
-  bool enableTerminalTool,
+  AiCapabilityRegistry capabilities,
 ) {
   final generationConfig = <String, dynamic>{
     if (config.maxTokens != null) 'maxOutputTokens': config.maxTokens,
@@ -459,18 +459,8 @@ Map<String, dynamic> _googleRequest(
         ],
       },
     if (generationConfig.isNotEmpty) 'generationConfig': generationConfig,
-    if (enableTerminalTool)
-      'tools': [
-        <String, dynamic>{
-          'functionDeclarations': [
-            <String, dynamic>{
-              'name': 'run_terminal_command',
-              'description': _terminalCommandDescription,
-              'parameters': _terminalCommandParameters,
-            },
-          ],
-        },
-      ],
+    if (!capabilities.isEmpty)
+      'tools': capabilities.definitions(config.protocol),
   };
 }
 
@@ -572,7 +562,7 @@ Map<String, dynamic> _googleMessage(
 Map<String, dynamic> _ollamaRequest(
   List<AiChatMessage> messages,
   AiAssistantConfig config,
-  bool enableTerminalTool,
+  AiCapabilityRegistry capabilities,
 ) {
   final options = <String, dynamic>{
     if (config.maxTokens != null) 'num_predict': config.maxTokens,
@@ -582,17 +572,8 @@ Map<String, dynamic> _ollamaRequest(
     'model': config.model.trim(),
     'messages': [for (final message in messages) _ollamaMessage(message)],
     if (options.isNotEmpty) 'options': options,
-    if (enableTerminalTool)
-      'tools': [
-        <String, dynamic>{
-          'type': 'function',
-          'function': <String, dynamic>{
-            'name': 'run_terminal_command',
-            'description': _terminalCommandDescription,
-            'parameters': _terminalCommandParameters,
-          },
-        },
-      ],
+    if (!capabilities.isEmpty)
+      'tools': capabilities.definitions(config.protocol),
   };
 }
 
@@ -830,53 +811,38 @@ String _textAttachmentContent(AiAttachment attachment) {
   });
 }
 
-const Map<String, Object?> _terminalCommandParameters = <String, Object?>{
-  'type': 'object',
-  'properties': <String, Object?>{
-    'command': <String, Object?>{
-      'type': 'string',
-      'description': 'The exact command to run in the active terminal.',
-    },
-    'explanation': <String, Object?>{
-      'type': 'string',
-      'description': 'A concise plain-language explanation of what the command does, why it is needed, and any important risk or side effect.',
-    },
-  },
-  'required': <String>['command', 'explanation'],
-  'additionalProperties': false,
-};
-
-const String _terminalCommandDescription =
-    'Propose a command with an explanation for the user to review and run in the active terminal.';
-
-const Map<String, Object?> _openAiTerminalCommandTool = <String, Object?>{
-  'type': 'function',
-  'function': <String, Object?>{
-    'name': 'run_terminal_command',
-    'description': _terminalCommandDescription,
-    'parameters': _terminalCommandParameters,
-  },
-};
-
-const Map<String, Object?> _anthropicTerminalCommandTool = <String, Object?>{
-  'name': 'run_terminal_command',
-  'description': _terminalCommandDescription,
-  'input_schema': _terminalCommandParameters,
-};
+_ToolCallAccumulator _toolAccumulator(
+  Map<int, _ToolCallAccumulator> calls,
+  int index,
+) {
+  if (index < 0 ||
+      index > 4096 ||
+      (calls.length >= 16 && !calls.containsKey(index))) {
+    throw const AiProtocolException('ai.error.invalidTool');
+  }
+  return calls.putIfAbsent(index, _ToolCallAccumulator.new);
+}
 
 class _ToolCallAccumulator {
   String id = '';
   String name = '';
   String arguments = '';
 
-  AiToolCall? toEvent() {
-    if (name.isEmpty || arguments.isEmpty) {
-      return null;
+  void checkSize() {
+    if (id.length > 256 || name.length > 128 || arguments.length > 65536) {
+      throw const AiProtocolException('ai.error.invalidTool');
+    }
+  }
+
+  AiToolCall toEvent() {
+    checkSize();
+    if (name.isEmpty || id.trim().isEmpty) {
+      throw const AiProtocolException('ai.error.invalidTool');
     }
     try {
       return AiToolCall(id: id, name: name, arguments: _jsonMap(arguments));
     } on FormatException {
-      return null;
+      throw const AiProtocolException('ai.error.invalidTool');
     }
   }
 }

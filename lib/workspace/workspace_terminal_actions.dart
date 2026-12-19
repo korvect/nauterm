@@ -103,7 +103,6 @@ extension _NautermWorkspaceTerminalActions on _NautermWorkspaceState {
           nextTab.rootLayout.views.firstOrNull?.id;
     });
     widget.controller?._notifyTabsChanged();
-    _disposeAiConversation(closedTab.aiConversation);
     for (final controller in controllers) {
       _disposeTerminalController(controller);
     }
@@ -295,7 +294,7 @@ extension _NautermWorkspaceTerminalActions on _NautermWorkspaceState {
   }
 
   void _closeTerminalView(int terminalSessionId, int terminalViewId) {
-    var removedSession = false;
+    var closedTab = false;
     var controllersToDispose = <TerminalController>[];
     _setWorkspaceState(() {
       final workspace = _workspaces.where((workspace) {
@@ -318,7 +317,7 @@ extension _NautermWorkspaceTerminalActions on _NautermWorkspaceState {
       _clearSshPaneCompletionState(view.id);
 
       if (nextLayout == null) {
-        removedSession = true;
+        closedTab = true;
         tabs.removeAt(tabIndex);
         if (workspace?.selectedTerminalId == terminalSessionId) {
           if (tabs.isEmpty) {
@@ -353,9 +352,7 @@ extension _NautermWorkspaceTerminalActions on _NautermWorkspaceState {
       }
       _editorRequest = null;
     });
-    if (removedSession) {
-      widget.controller?._notifyTabsChanged();
-    }
+    if (closedTab) widget.controller?._notifyTabsChanged();
     for (final controller in controllersToDispose) {
       _disposeTerminalController(controller);
     }

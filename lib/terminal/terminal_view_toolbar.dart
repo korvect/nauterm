@@ -24,12 +24,7 @@ class _TerminalViewTabToolbar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final showTabStrip = onNewTab != null || toolbar.tabs.length > 1;
-    final activeTab = toolbar.tabs.isEmpty
-        ? null
-        : toolbar.tabs.firstWhere(
-            (tab) => tab.selected,
-            orElse: () => toolbar.tabs.first,
-          );
+    final activeTab = toolbar.activeTab;
     return Material(
       key: const ValueKey('terminal-view-toolbar'),
       color: theme.primary.background,
@@ -59,6 +54,7 @@ class _TerminalViewTabToolbar extends StatelessWidget {
                           ),
                         )
                       : _TerminalViewSessionTitle(
+                          aiMenu: activeTab?.aiMenu,
                           fallbackTitle: activeTab?.title ?? '',
                           title: toolbar.sessionTitle,
                           titleListenable: toolbar.sessionTitleListenable,
@@ -138,12 +134,14 @@ class _TerminalViewTabToolbar extends StatelessWidget {
 
 class _TerminalViewSessionTitle extends StatelessWidget {
   const _TerminalViewSessionTitle({
+    required this.aiMenu,
     required this.fallbackTitle,
     required this.title,
     required this.titleListenable,
     required this.theme,
   });
 
+  final AiTerminalMenu? aiMenu;
   final String fallbackTitle;
   final ValueGetter<String>? title;
   final Listenable? titleListenable;
@@ -155,19 +153,34 @@ class _TerminalViewSessionTitle extends StatelessWidget {
     Widget buildTitle() {
       return Padding(
         padding: const EdgeInsets.only(left: 8, right: 10),
-        child: Align(
-          alignment: Alignment.centerLeft,
-          child: Text(
-            title?.call() ?? fallbackTitle,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: foreground,
-              fontSize: 11.5,
-              fontWeight: FontWeight.w600,
-              height: 1.18,
-              letterSpacing: 0,
-            ),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onSecondaryTapUp: (e) => aiMenu?.show(
+            context,
+            e.globalPosition,
+            style: _terminalContextMenuStyle(theme),
+          ),
+          child: Row(
+            children: [
+              if (aiMenu case final menu?) ...[
+                TerminalOrb(menu.target.id),
+                const SizedBox(width: 6),
+              ],
+              Expanded(
+                child: Text(
+                  title?.call() ?? fallbackTitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: foreground,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    height: 1.18,
+                    letterSpacing: 0,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       );
@@ -206,6 +219,11 @@ class _TerminalViewTab extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: tab.onSelected,
+            onSecondaryTapUp: (e) => tab.aiMenu?.show(
+              context,
+              e.globalPosition,
+              style: _terminalContextMenuStyle(theme),
+            ),
             borderRadius: BorderRadius.circular(7),
             hoverColor: foreground.withValues(alpha: 0.055),
             child: Container(
@@ -215,6 +233,10 @@ class _TerminalViewTab extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
+                  if (tab.aiMenu case final menu?) ...[
+                    TerminalOrb(menu.target.id),
+                    const SizedBox(width: 6),
+                  ],
                   Flexible(
                     child: Text(
                       tab.title,

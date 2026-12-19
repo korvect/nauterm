@@ -304,9 +304,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('the right edge fades even without trailing controls', (
-    tester,
-  ) async {
+  testWidgets('the right edge fades in Vaults and Overview', (tester) async {
     await _pumpApp(tester);
     final fade = find.byKey(const ValueKey('topbar-right-fade'));
     final assistant = find.byIcon(LucideIcons.sparkles);
@@ -323,7 +321,7 @@ void main() {
       );
     }
 
-    expect(assistant, findsNothing);
+    expect(assistant, findsOneWidget);
     expectFade();
     await tester.tap(_tab('workspace'));
     await tester.pump();

@@ -949,6 +949,7 @@ enum DatabaseRequest {
     },
     SaveAiConversation {
         conversation: AiConversationEntry,
+        expected: Option<[u8; 32]>,
     },
     GetAiConversation {
         uuid: String,
@@ -960,6 +961,7 @@ enum DatabaseRequest {
     },
     DeleteAiConversation {
         uuid: String,
+        expected: [u8; 32],
     },
     EncryptionStatus,
     InitEncryption,
@@ -2000,12 +2002,19 @@ impl NautermDatabase {
                 &capture_sha256,
                 ended_at,
             )?),
-            DatabaseRequest::SaveAiConversation { conversation } => {
-                json!(self.save_ai_conversation(&conversation)?)
-            }
-            DatabaseRequest::GetAiConversation { uuid } => {
-                json!(self.get_ai_conversation(&uuid)?)
-            }
+            DatabaseRequest::SaveAiConversation {
+                conversation,
+                expected,
+            } => self
+                .save_ai_conversation_checked(&conversation, expected)?
+                .map(|entry| entry.with_fingerprint())
+                .transpose()?
+                .unwrap_or(Value::Null),
+            DatabaseRequest::GetAiConversation { uuid } => self
+                .get_ai_conversation(&uuid)?
+                .map(|entry| entry.with_fingerprint())
+                .transpose()?
+                .unwrap_or(Value::Null),
             DatabaseRequest::ListAiConversations {
                 scope,
                 host_uuid,
@@ -2013,8 +2022,8 @@ impl NautermDatabase {
             } => {
                 json!(self.list_ai_conversations(scope.as_deref(), host_uuid.as_deref(), limit,)?)
             }
-            DatabaseRequest::DeleteAiConversation { uuid } => {
-                json!(self.delete_ai_conversation(&uuid)?)
+            DatabaseRequest::DeleteAiConversation { uuid, expected } => {
+                json!(self.delete_ai_conversation_checked(&uuid, expected)?)
             }
             DatabaseRequest::EncryptionStatus => {
                 let cfg = crate::crypto::load_encryption_config(&self.connection)?;

@@ -382,6 +382,7 @@ class _WorkspaceSessionsPane extends StatelessWidget {
     required this.onNewTerminal,
     required this.onSessionSelected,
     required this.onSessionOpened,
+    required this.menuFor,
     required this.sessionBuilder,
   });
 
@@ -390,6 +391,7 @@ class _WorkspaceSessionsPane extends StatelessWidget {
   final VoidCallback onNewTerminal;
   final ValueChanged<int> onSessionSelected;
   final ValueChanged<int> onSessionOpened;
+  final AiTerminalMenu? Function(_TerminalTab session) menuFor;
   final Widget Function(_TerminalTab session) sessionBuilder;
 
   @override
@@ -412,6 +414,7 @@ class _WorkspaceSessionsPane extends StatelessWidget {
               onNewTerminal: onNewTerminal,
               onSessionSelected: onSessionSelected,
               onSessionOpened: onSessionOpened,
+              menuFor: menuFor,
               sessionBuilder: sessionBuilder,
             ),
     );
@@ -425,6 +428,7 @@ class _WorkspaceTerminalLayout extends StatelessWidget {
     required this.onNewTerminal,
     required this.onSessionSelected,
     required this.onSessionOpened,
+    required this.menuFor,
     required this.sessionBuilder,
   });
 
@@ -433,6 +437,7 @@ class _WorkspaceTerminalLayout extends StatelessWidget {
   final VoidCallback onNewTerminal;
   final ValueChanged<int> onSessionSelected;
   final ValueChanged<int> onSessionOpened;
+  final AiTerminalMenu? Function(_TerminalTab session) menuFor;
   final Widget Function(_TerminalTab session) sessionBuilder;
 
   @override
@@ -500,6 +505,7 @@ class _WorkspaceTerminalLayout extends StatelessWidget {
 
                   final session = sessions[index];
                   return _WorkspaceTerminalPaneFrame(
+                    aiMenu: menuFor(session),
                     session: session,
                     selected: session.id == selectedTerminalId,
                     onSelected: onSessionSelected,
@@ -575,6 +581,7 @@ double _workspaceTerminalLayoutMinHeight(_TerminalViewLayout layout) {
 
 class _WorkspaceTerminalPaneFrame extends StatelessWidget {
   const _WorkspaceTerminalPaneFrame({
+    required this.aiMenu,
     required this.session,
     required this.selected,
     required this.onSelected,
@@ -582,6 +589,7 @@ class _WorkspaceTerminalPaneFrame extends StatelessWidget {
     required this.child,
   });
 
+  final AiTerminalMenu? aiMenu;
   final _TerminalTab session;
   final bool selected;
   final ValueChanged<int> onSelected;
@@ -618,6 +626,7 @@ class _WorkspaceTerminalPaneFrame extends StatelessWidget {
               child: Column(
                 children: [
                   _WorkspaceTerminalPaneHeader(
+                    aiMenu: aiMenu,
                     session: session,
                     selected: selected,
                     onOpen: () => onOpened(session.id),
@@ -731,11 +740,13 @@ class _WorkspaceTerminalNewSessionTileState
 
 class _WorkspaceTerminalPaneHeader extends StatelessWidget {
   const _WorkspaceTerminalPaneHeader({
+    required this.aiMenu,
     required this.session,
     required this.selected,
     required this.onOpen,
   });
 
+  final AiTerminalMenu? aiMenu;
   final _TerminalTab session;
   final bool selected;
   final VoidCallback onOpen;
@@ -764,6 +775,8 @@ class _WorkspaceTerminalPaneHeader extends StatelessWidget {
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onDoubleTap: onOpen,
+                  onSecondaryTapUp: (e) =>
+                      aiMenu?.show(context, e.globalPosition),
                   child: Padding(
                     padding: const EdgeInsets.only(
                       left: horizontalPadding,
@@ -771,11 +784,14 @@ class _WorkspaceTerminalPaneHeader extends StatelessWidget {
                     ),
                     child: Row(
                       children: [
-                        Icon(
-                          LucideIcons.squareTerminal,
-                          size: 16,
-                          color: selected ? _blue : _mutedText,
-                        ),
+                        if (aiMenu case final menu?)
+                          TerminalOrb(menu.target.id)
+                        else
+                          Icon(
+                            LucideIcons.squareTerminal,
+                            size: 16,
+                            color: selected ? _blue : _mutedText,
+                          ),
                         const SizedBox(width: 7),
                         Expanded(
                           child: Text(

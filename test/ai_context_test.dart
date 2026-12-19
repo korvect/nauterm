@@ -84,6 +84,7 @@ void main() {
   test('sanitizer redacts common credentials before AI requests', () {
     const input = '''
 Authorization: Bearer bearer-value
+passphrase="example value"
 API_KEY=sk-1234567890abcdefghijklmnop
 https://user:password@example.com/path
 -----BEGIN PRIVATE KEY-----
@@ -95,6 +96,7 @@ private material
 
     expect(result.redacted, isTrue);
     expect(result.text, isNot(contains('bearer-value')));
+    expect(result.text, isNot(contains('example value')));
     expect(result.text, isNot(contains('1234567890abcdefghijklmnop')));
     expect(result.text, isNot(contains('user:password@')));
     expect(result.text, isNot(contains('private material')));

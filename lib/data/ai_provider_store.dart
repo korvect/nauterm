@@ -200,5 +200,6 @@ AiAssistantConfig _configFromEntry(
     temperature: entry.temperature,
     includeTerminalSelection: preferences.includeTerminalSelection,
     includeRecentTerminalOutput: preferences.includeRecentTerminalOutput,
+    toolPermissions: preferences.toolPermissions,
   );
 }

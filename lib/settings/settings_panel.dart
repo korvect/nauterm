@@ -496,6 +496,15 @@ const _settingsSearchEntries = <_SettingsSearchEntry>[
     keywords: 'ai assistant context',
   ),
   _SettingsSearchEntry(
+    page: _SettingsPage.ai,
+    section: 'ai-permissions',
+    title: 'Tool Permissions',
+    titleKey: 'ai.permissions.title',
+    subtitleKey: 'ai.permissions.default.description',
+    subtitle: 'Choose which tools can run without approval.',
+    keywords: 'ai assistant permissions tools balanced ask',
+  ),
+  _SettingsSearchEntry(
     page: _SettingsPage.shortcuts,
     section: 'shortcuts-keyboard',
     title: 'Use Option as Meta Key',
@@ -1187,6 +1196,7 @@ class _SettingsPanelState extends State<SettingsPanel> {
             includeTerminalSelection: preferences.includeTerminalSelection,
             includeRecentTerminalOutput:
                 preferences.includeRecentTerminalOutput,
+            toolPermissions: preferences.toolPermissions,
           );
     _cachedSettingsAiProviders = LoadedAiProviderCatalog(
       active: LoadedAiProvider(config: activeConfig, entry: activeEntry),
@@ -1712,6 +1722,7 @@ class _SettingsPanelState extends State<SettingsPanel> {
                 defaults.aiAssistant.includeTerminalSelection,
             includeRecentTerminalOutput:
                 defaults.aiAssistant.includeRecentTerminalOutput,
+            toolPermissions: defaults.aiAssistant.toolPermissions,
           ),
         );
       }
@@ -1993,6 +2004,7 @@ class _SettingsPanelState extends State<SettingsPanel> {
         includeTerminalSelection: aiAssistantConfig.includeTerminalSelection,
         includeRecentTerminalOutput:
             aiAssistantConfig.includeRecentTerminalOutput,
+        toolPermissions: aiAssistantConfig.toolPermissions,
       );
 
   void _refreshAiProviderState(AiProviderStore store) {
@@ -2009,6 +2021,7 @@ class _SettingsPanelState extends State<SettingsPanel> {
                   aiAssistantConfig.includeTerminalSelection,
               includeRecentTerminalOutput:
                   aiAssistantConfig.includeRecentTerminalOutput,
+              toolPermissions: aiAssistantConfig.toolPermissions,
             )
           : _configForAiProvider(active),
     );

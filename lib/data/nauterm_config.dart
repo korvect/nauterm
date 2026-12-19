@@ -524,11 +524,13 @@ class NautermAiConfig {
     this.presetsUrl,
     this.includeTerminalSelection = true,
     this.includeRecentTerminalOutput = true,
+    this.toolPermissions = AiToolPermissions.balanced,
   });
 
   final String? presetsUrl;
   final bool includeTerminalSelection;
   final bool includeRecentTerminalOutput;
+  final AiToolPermissions toolPermissions;
 
   factory NautermAiConfig.fromJson(Object? value) {
     final json = _map(value);
@@ -539,18 +541,21 @@ class NautermAiConfig {
           json['includeTerminalSelection'] as bool? ?? true,
       includeRecentTerminalOutput:
           json['includeRecentTerminalOutput'] as bool? ?? true,
+      toolPermissions: AiToolPermissions.fromJson(json['toolPermissions']),
     );
   }
 
   AiAssistantConfig toAssistantConfig() => AiAssistantConfig(
     includeTerminalSelection: includeTerminalSelection,
     includeRecentTerminalOutput: includeRecentTerminalOutput,
+    toolPermissions: toolPermissions,
   );
 
   Map<String, Object?> toJson() => <String, Object?>{
     if (presetsUrl != null) 'presetsUrl': presetsUrl,
     'includeTerminalSelection': includeTerminalSelection,
     'includeRecentTerminalOutput': includeRecentTerminalOutput,
+    'toolPermissions': toolPermissions.name,
   };
 }
 
