@@ -12,7 +12,7 @@ gpui_platform_web = { git = "https://github.com/korvect/gpui", rev = "7dce583308
 gpui_sum_tree = { git = "https://github.com/korvect/gpui", rev = "7dce58330853c8d0912838308110b424e534ee31" }
 
 [workspace.package]
-version = "0.4.8"
+version = "0.4.9"
 
 [workspace.dependencies]
 base64 = "0.23.1"
