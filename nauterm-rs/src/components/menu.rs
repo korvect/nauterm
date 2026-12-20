@@ -1245,7 +1245,7 @@ pub trait ContextMenuExt:
     }
 }
 impl<E: InteractiveElement + ParentElement + Styled + IntoElement + 'static> ContextMenuExt for E {}
-#[derive(IntoElement)]
+#[derive(gpui_kit::IntoElement)]
 pub struct ContextMenu<E: InteractiveElement + ParentElement + Styled + IntoElement + 'static> {
     element: E,
     id: ElementId,
@@ -1340,7 +1340,7 @@ impl<const S: bool> DropdownMenu for Button<S> {
         }
     }
 }
-#[derive(IntoElement)]
+#[derive(gpui_kit::IntoElement)]
 pub struct Dropdown<const S: bool> {
     button: Button<S>,
     builder: Builder,

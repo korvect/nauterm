@@ -4,7 +4,7 @@ use crate::file_conflict::Resolution;
 use gpui_kit::{prelude::*, *};
 use std::rc::Rc;
 type Resolve = Rc<dyn Fn(Resolution, &mut Window, &mut App)>;
-#[derive(IntoElement)]
+#[derive(gpui_kit::IntoElement)]
 pub struct FileConflictDialog {
     id: ElementId,
     host: String,

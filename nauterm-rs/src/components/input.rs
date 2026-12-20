@@ -258,7 +258,7 @@ fn terminal_editing_command(action: &dyn Action) -> Option<crate::shortcuts::Com
     }
 }
 
-#[derive(IntoElement)]
+#[derive(gpui_kit::IntoElement)]
 pub struct Input<const SETTINGS: bool> {
     state: InputType,
     palette: Option<Palette>,

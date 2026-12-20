@@ -15,7 +15,7 @@ struct State {
     background: ColorTransition,
 }
 
-#[derive(IntoElement)]
+#[derive(gpui_kit::IntoElement)]
 pub struct Tab {
     id: ElementId,
     label: SharedString,

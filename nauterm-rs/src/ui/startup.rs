@@ -116,6 +116,9 @@ impl Nauterm {
                         this.storage_error = Some(error.to_string());
                     }
                 }
+                if let Some(request) = this.pending_settings.take() {
+                    this.request_settings(request, window, cx);
+                }
                 cx.notify();
             });
         }));

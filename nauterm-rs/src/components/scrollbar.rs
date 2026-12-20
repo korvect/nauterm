@@ -97,7 +97,7 @@ impl<E: Element + StatefulInteractiveElement> ScrollbarsExt for E {
     }
 }
 
-#[derive(IntoElement)]
+#[derive(gpui_kit::IntoElement)]
 pub struct ScrollArea<E: Element + StatefulInteractiveElement> {
     content: E,
     handle: Option<ScrollHandle>,
@@ -169,7 +169,7 @@ pub fn uniform_scrollbar(
         hover_only: false,
     }
 }
-#[derive(IntoElement)]
+#[derive(gpui_kit::IntoElement)]
 pub struct UniformScrollbar {
     id: ElementId,
     content: AnyElement,

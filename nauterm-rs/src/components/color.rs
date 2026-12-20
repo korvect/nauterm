@@ -314,7 +314,7 @@ impl Render for RgbState {
     }
 }
 
-#[derive(IntoElement)]
+#[derive(gpui_kit::IntoElement)]
 pub struct RgbPicker {
     state: Entity<RgbState>,
     label: SharedString,

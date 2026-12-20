@@ -35,11 +35,23 @@ fn tracked_layout(line: &LineLayout, spacing: Pixels) -> LineLayout {
         .enumerate()
         .map(|(rank, (index, _))| (*index, spacing * rank as f32))
         .collect();
-    let mut runs = line.runs.clone();
-    for glyph in runs.iter_mut().flat_map(|run| &mut run.glyphs) {
-        // Glyphs in the same shaped cluster move together, even across runs.
-        glyph.position.x += offsets[&glyph.index];
-    }
+    let runs = line
+        .runs
+        .iter()
+        .map(|run| gpui_kit::ShapedRun {
+            font_id: run.font_id,
+            glyphs: run
+                .glyphs
+                .iter()
+                .cloned()
+                .map(|mut glyph| {
+                    // Glyphs in the same shaped cluster move together, even across runs.
+                    glyph.position.x += offsets[&glyph.index];
+                    glyph
+                })
+                .collect(),
+        })
+        .collect();
     LineLayout {
         font_size: line.font_size,
         width: line.width + spacing * visual_order.len().saturating_sub(1) as f32,
@@ -138,11 +150,11 @@ mod tests {
             runs: vec![
                 ShapedRun {
                     font_id: FontId(0),
-                    glyphs: vec![glyph(0, 0.), glyph(1, 9.)],
+                    glyphs: [glyph(0, 0.), glyph(1, 9.)].into_iter().collect(),
                 },
                 ShapedRun {
                     font_id: FontId(1),
-                    glyphs: vec![glyph(1, 10.)],
+                    glyphs: [glyph(1, 10.)].into_iter().collect(),
                 },
             ],
             ..Default::default()
@@ -161,7 +173,7 @@ mod tests {
             width: px(10.),
             runs: vec![ShapedRun {
                 font_id: FontId(0),
-                glyphs: vec![glyph(0, 0.), glyph(0, 1.)],
+                glyphs: [glyph(0, 0.), glyph(0, 1.)].into_iter().collect(),
             }],
             ..Default::default()
         };

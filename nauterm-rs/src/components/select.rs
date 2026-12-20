@@ -1803,7 +1803,7 @@ impl<V: Clone + PartialEq + 'static> SelectModel<V> {
         .into_any_element()
     }
 }
-#[derive(IntoElement)]
+#[derive(gpui_kit::IntoElement)]
 struct SelectView<V: Clone + PartialEq + 'static> {
     state: Entity<SelectState<V>>,
     presentation: Presentation,

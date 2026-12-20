@@ -197,7 +197,7 @@ mod tests {
         for name in [
             "libghostty-vt",
             "Lucide icons",
-            "gpui-pre",
+            "gpui",
             "gpui-base",
             "zeroize",
         ] {

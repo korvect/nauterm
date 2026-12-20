@@ -213,7 +213,7 @@ pub fn group() -> Div {
         .justify_center()
         .child(Icon::new(crate::assets::GROUP_ICON).with_size(px(20.)))
 }
-#[derive(IntoElement)]
+#[derive(gpui_kit::IntoElement)]
 pub struct HostAvatar {
     name: String,
     platform: Platform,

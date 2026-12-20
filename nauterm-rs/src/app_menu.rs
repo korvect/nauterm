@@ -5,7 +5,7 @@ mod native_edit;
 mod windows;
 #[cfg(target_os = "macos")]
 pub use windows::close_main_window;
-pub use windows::set_window_factory;
+pub use windows::{OpeningWindow, set_window_factory, start_window};
 
 gpui_kit::actions!(
     native_menu,
@@ -131,7 +131,7 @@ fn menus(text: impl Fn(&'static str, &'static str) -> SharedString) -> Vec<Menu>
             MenuItem::separator(),
             MenuItem::action(text("BOF-NM-1cW.title", "Settings…"), Settings),
             MenuItem::separator(),
-            // The pinned gpui-pre-macos Services helper passes an NSMenuItem
+            // The pinned GPUI Services helper passes an NSMenuItem
             // where AppKit needs NSMenu. window_chrome attaches the native role.
             MenuItem::submenu(Menu::new(text(SERVICES_MENU_KEY, "Services"))),
             MenuItem::separator(),
@@ -247,11 +247,9 @@ fn active_window(cx: &mut App, action: fn(&mut Window, &mut App)) {
 }
 
 #[cfg(target_os = "macos")]
-fn main_window(
-    cx: &mut App,
-    action: fn(&mut crate::ui::Nauterm, &mut Window, &mut Context<crate::ui::Nauterm>),
-) {
-    if !windows::has_main_window(cx) && !windows::open(cx) {
+fn main_window(cx: &mut App, action: windows::WindowAction) {
+    if !windows::has_main_window(cx) {
+        windows::open_for_action(cx, action);
         return;
     }
     if let Some(main) = cx.try_global::<MainWindow>() {

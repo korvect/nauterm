@@ -184,11 +184,8 @@ fn main() -> anyhow::Result<()> {
         }
         components::overlay::init(cx);
         if data_directory_unavailable {
-            if let Err(error) = open_main_window(store, None, None, true, cx) {
-                eprintln!("Cannot show the data directory alert: {error:#}");
-                cx.quit();
-            }
-            cx.activate(true);
+            let opening = open_main_window(store, None, None, true, cx);
+            app_menu::start_window(opening, cx);
             return;
         }
         cx.on_app_quit(move |_| {
@@ -261,7 +258,13 @@ fn main() -> anyhow::Result<()> {
                     .as_ref()
                     .map(|journal| journal.resume_window())
                     .transpose()?;
-                open_main_window(store.clone(), recovery, recovery_error.clone(), false, cx)
+                Ok(open_main_window(
+                    store.clone(),
+                    recovery,
+                    recovery_error.clone(),
+                    false,
+                    cx,
+                ))
             }
         });
         cx.on_window_closed(|cx, _| {
@@ -270,12 +273,8 @@ fn main() -> anyhow::Result<()> {
             }
         })
         .detach();
-        let result = open_main_window(store, recovery, recovery_error, false, cx);
-        if let Err(error) = result {
-            eprintln!("Cannot open Nauterm RS: {error:#}");
-            cx.quit();
-        }
-        cx.activate(true);
+        let opening = open_main_window(store, recovery, recovery_error, false, cx);
+        app_menu::start_window(opening, cx);
         app_menu::open_connection_links(launch_links, cx);
         #[cfg(any(target_os = "linux", target_os = "windows"))]
         if let Some(((pending, wake), send)) = pending {
@@ -308,7 +307,7 @@ fn open_main_window(
     recovery_error: Option<String>,
     data_directory_unavailable: bool,
     cx: &mut gpui_kit::App,
-) -> anyhow::Result<()> {
+) -> app_menu::OpeningWindow {
     let saved_window = if data_directory_unavailable {
         recovery::Checkpoint::read(&store.state_directory)
             .unwrap_or_else(|error| {
@@ -371,5 +370,4 @@ fn open_main_window(
             view
         },
     )
-    .map(|_| ())
 }

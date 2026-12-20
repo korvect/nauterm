@@ -108,7 +108,7 @@ impl LabelNotch {
 }
 /// Workspace floating-label/error presentation, not the settings label layout.
 /// Never clones the input text to decide label position, including passwords.
-#[derive(IntoElement)]
+#[derive(gpui_kit::IntoElement)]
 pub struct Field {
     content: Content,
     label: SharedString,

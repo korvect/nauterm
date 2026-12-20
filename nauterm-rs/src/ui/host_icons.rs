@@ -229,7 +229,7 @@ impl Picker {
     }
 }
 
-#[derive(IntoElement)]
+#[derive(gpui_kit::IntoElement)]
 pub(super) struct Trigger {
     pub state: Entity<Picker>,
     pub avatar: HostAvatar,

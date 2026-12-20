@@ -6,6 +6,24 @@ pub(super) struct SettingsWindow {
     pub(super) _view: Entity<Settings>,
     _events: Subscription,
 }
+pub(super) enum SettingsRequest {
+    Show(Option<crate::settings::Page>),
+    CheckUpdates,
+    #[cfg(feature = "window-diagnostics")]
+    MeasureResize,
+}
+
+impl SettingsRequest {
+    fn page(&self) -> Option<crate::settings::Page> {
+        match self {
+            Self::Show(page) => *page,
+            Self::CheckUpdates => Some(crate::settings::Page::About),
+            #[cfg(feature = "window-diagnostics")]
+            Self::MeasureResize => None,
+        }
+    }
+}
+
 impl Nauterm {
     pub(super) fn apply_window_size(
         &mut self,
@@ -69,16 +87,7 @@ impl Nauterm {
             .detach();
             return;
         }
-        self.open_settings_at(Some(crate::settings::Page::About), window, cx);
-        if let Some(settings) = &self.settings_window {
-            let handle = settings.handle;
-            let view = settings._view.clone();
-            cx.defer(move |cx| {
-                let _ = handle.update(cx, |_, window, cx| {
-                    view.update(cx, |settings, cx| settings.check_for_updates(window, cx));
-                });
-            });
-        }
+        self.request_settings(SettingsRequest::CheckUpdates, window, cx);
     }
     pub(crate) fn open_settings_at(
         &mut self,
@@ -86,7 +95,21 @@ impl Nauterm {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.storage_loading || self.startup_blocked() {
+        self.request_settings(SettingsRequest::Show(page), window, cx);
+    }
+    pub(super) fn request_settings(
+        &mut self,
+        request: SettingsRequest,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.startup_blocked() {
+            return;
+        }
+        // Reopening from the app menu can request settings before the main
+        // window has loaded its data. Keep the latest destination until ready.
+        if self.storage_loading || self.pending_settings.is_some() {
+            self.pending_settings = Some(request);
             return;
         }
         self.refresh_theme_catalog(cx);
@@ -94,7 +117,7 @@ impl Nauterm {
             && settings
                 .handle
                 .update(cx, |_, window, cx| {
-                    if let Some(page) = page {
+                    if let Some(page) = request.page() {
                         settings
                             ._view
                             .update(cx, |view, cx| view.select_page(page, window, cx));
@@ -103,9 +126,12 @@ impl Nauterm {
                 })
                 .is_ok()
         {
+            self.settings_ready(request, window, cx);
             return;
         }
         self.settings_window = None;
+        let page = request.page();
+        self.pending_settings = Some(request);
         let values = Values::from_state(&self.data);
         let recording_directory = self.store.paths.captures();
         let provider_service = self.store.ai_providers().map_err(|error| error.to_string());
@@ -121,7 +147,7 @@ impl Nauterm {
                 true
             }
         };
-        let result = gpui_kit::open_window(
+        let opening = gpui_kit::open_window(
             WindowOptions {
                 app_id: Some(crate::application_id()),
                 window_decorations: Some(if standard_titlebar {
@@ -150,7 +176,7 @@ impl Nauterm {
                 ..Default::default()
             },
             cx,
-            |window, cx| {
+            move |window, cx| {
                 crate::window_chrome::register_window(window);
                 cx.new(|cx| {
                     let mut settings = Settings::new(
@@ -169,97 +195,154 @@ impl Nauterm {
                 })
             },
         );
-        match result {
-            Ok((handle, view)) => {
-                let events = cx.subscribe_in(
-                    &view,
-                    window,
-                    |this, settings, event: &Event, window, cx| match event {
-                        Event::WorkspaceCommand(command) => {
-                            this.workspace_shortcut(*command, window, cx);
-                            window.activate_window();
-                        }
-                        Event::DataChanged(message) => {
-                            if this.exiting.is_some() {
-                                return;
-                            }
-                            crate::ai::invalidate_providers();
-                            this.retire_editor();
-                            this.saved_drawers.clear();
-                            this.editor_drafts.clear();
-                            this.retire_history();
-                            this.history_events = None;
-                            this.card_navigation.reset();
-                            this.selection.clear();
-                            this.selection_kind = None;
-                            this.delete_pending = false;
-                            this.keychain = None;
-                            this.proxies = None;
-                            this.host_import = None;
-                            this.snippet_state.ready = false;
-                            this.group = None;
-                            this.selected_tags.clear();
-                            if let Err(error) = this.store.refresh_resources(&mut this.data) {
-                                this.notice = Some(format!(
-                                    "{message} Refreshing saved data failed: {error}"
-                                ));
+        cx.spawn_in(window, async move |this, cx| {
+            let result = opening.await;
+            let handle = result.as_ref().ok().map(|(handle, _)| *handle);
+            if this
+                .update_in(cx, |this, window, cx| {
+                    let request = this
+                        .pending_settings
+                        .take()
+                        .expect("settings window requested");
+                    match result {
+                        Ok((handle, view)) => {
+                            this.attach_settings(handle, view, window, cx);
+                            if request.page() != page {
+                                this.request_settings(request, window, cx);
                             } else {
-                                this.notice = None;
-                                crate::components::message::show(
-                                    window,
-                                    crate::components::message::Message::info(message.clone()),
-                                    cx,
-                                );
-                                this.sync_tag_catalog(cx);
-                                this.sync_app_theme(window, cx);
+                                this.settings_ready(request, window, cx);
                             }
+                        }
+                        Err(error) => {
+                            this.notice = Some(format!("Could not open settings: {error}"));
                             cx.notify();
                         }
-                        Event::CloseRequested { values, action } => {
-                            if this.settings_window.as_ref().is_none_or(|current| {
-                                current._view.entity_id() != settings.entity_id()
-                            }) {
-                                return;
-                            }
-                            if !this.apply_settings(values, settings, window, cx) {
-                                this.release_settings_exit(cx);
-                                return;
-                            }
-                            if *action == crate::settings::ExitAction::Settings {
-                                if let Some(error) = settings.read(cx).error.clone() {
-                                    this.notice = Some(error);
-                                }
-                                if let Some(settings) = this.settings_window.take() {
-                                    let _ = settings
-                                        .handle
-                                        .update(cx, |_, window, _| window.remove_window());
-                                }
-                                return;
-                            }
-                            this.exit_ready(*action, window, cx);
-                        }
-                        Event::Changed(values) => {
-                            if this.settings_window.as_ref().is_some_and(|current| {
-                                current._view.entity_id() == settings.entity_id()
-                            }) {
-                                this.apply_settings(values, settings, window, cx);
-                            }
-                        }
-                    },
-                );
-                self.settings_window = Some(SettingsWindow {
-                    handle,
-                    _view: view,
-                    _events: events,
-                });
-                if self.automatic_sync.running {
-                    self.mark_settings_sync_running(cx);
+                    }
+                })
+                .is_err()
+                && let Some(handle) = handle
+            {
+                // The main window closed while GPUI was creating its settings window.
+                let _ = handle.update(cx, |_, window, _| window.remove_window());
+            }
+        })
+        .detach();
+    }
+    fn settings_ready(
+        &mut self,
+        request: SettingsRequest,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        match request {
+            SettingsRequest::Show(_) => {}
+            SettingsRequest::CheckUpdates => {
+                if let Some(settings) = &self.settings_window {
+                    let handle = settings.handle;
+                    let view = settings._view.clone();
+                    cx.defer(move |cx| {
+                        let _ = handle.update(cx, |_, window, cx| {
+                            view.update(cx, |settings, cx| settings.check_for_updates(window, cx));
+                        });
+                    });
                 }
             }
-            Err(error) => {
-                self.notice = Some(format!("Could not open settings: {error}"));
-                cx.notify();
-            }
+            #[cfg(feature = "window-diagnostics")]
+            SettingsRequest::MeasureResize => self.measure_resize(_window, cx),
+        }
+    }
+    fn attach_settings(
+        &mut self,
+        handle: AnyWindowHandle,
+        view: Entity<Settings>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let events =
+            cx.subscribe_in(
+                &view,
+                window,
+                |this, settings, event: &Event, window, cx| match event {
+                    Event::WorkspaceCommand(command) => {
+                        this.workspace_shortcut(*command, window, cx);
+                        window.activate_window();
+                    }
+                    Event::DataChanged(message) => {
+                        if this.exiting.is_some() {
+                            return;
+                        }
+                        crate::ai::invalidate_providers();
+                        this.retire_editor();
+                        this.saved_drawers.clear();
+                        this.editor_drafts.clear();
+                        this.retire_history();
+                        this.history_events = None;
+                        this.card_navigation.reset();
+                        this.selection.clear();
+                        this.selection_kind = None;
+                        this.delete_pending = false;
+                        this.keychain = None;
+                        this.proxies = None;
+                        this.host_import = None;
+                        this.snippet_state.ready = false;
+                        this.group = None;
+                        this.selected_tags.clear();
+                        if let Err(error) = this.store.refresh_resources(&mut this.data) {
+                            this.notice =
+                                Some(format!("{message} Refreshing saved data failed: {error}"));
+                        } else {
+                            this.notice = None;
+                            crate::components::message::show(
+                                window,
+                                crate::components::message::Message::info(message.clone()),
+                                cx,
+                            );
+                            this.sync_tag_catalog(cx);
+                            this.sync_app_theme(window, cx);
+                        }
+                        cx.notify();
+                    }
+                    Event::CloseRequested { values, action } => {
+                        if this
+                            .settings_window
+                            .as_ref()
+                            .is_none_or(|current| current._view.entity_id() != settings.entity_id())
+                        {
+                            return;
+                        }
+                        if !this.apply_settings(values, settings, window, cx) {
+                            this.release_settings_exit(cx);
+                            return;
+                        }
+                        if *action == crate::settings::ExitAction::Settings {
+                            if let Some(error) = settings.read(cx).error.clone() {
+                                this.notice = Some(error);
+                            }
+                            if let Some(settings) = this.settings_window.take() {
+                                let _ = settings
+                                    .handle
+                                    .update(cx, |_, window, _| window.remove_window());
+                            }
+                            return;
+                        }
+                        this.exit_ready(*action, window, cx);
+                    }
+                    Event::Changed(values) => {
+                        if this.settings_window.as_ref().is_some_and(|current| {
+                            current._view.entity_id() == settings.entity_id()
+                        }) {
+                            this.apply_settings(values, settings, window, cx);
+                        }
+                    }
+                },
+            );
+        self.settings_window = Some(SettingsWindow {
+            handle,
+            _view: view,
+            _events: events,
+        });
+        if self.automatic_sync.running {
+            self.mark_settings_sync_running(cx);
         }
     }
     fn apply_settings(

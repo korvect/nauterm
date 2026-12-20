@@ -11,7 +11,7 @@ use std::rc::Rc;
 type SelectHandler<V> = Rc<dyn Fn(&V, &mut Window, &mut App)>;
 
 /// Collection paths share the reference's single row and noninteractive leaf.
-#[derive(IntoElement)]
+#[derive(gpui_kit::IntoElement)]
 pub struct Breadcrumb<V: Clone + 'static> {
     id: ElementId,
     entries: Vec<(V, SharedString)>,

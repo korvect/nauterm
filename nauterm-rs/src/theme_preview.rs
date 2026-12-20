@@ -4,7 +4,7 @@ use crate::terminal_appearance::{Palette, blend, platform_family};
 use crate::typography::FontWeights;
 use gpui_kit::{prelude::*, *};
 
-#[derive(IntoElement)]
+#[derive(gpui_kit::IntoElement)]
 pub struct ThemePreview {
     title: SharedString,
     colors: Palette,

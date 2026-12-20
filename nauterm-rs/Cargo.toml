@@ -7,14 +7,12 @@ description = "A cross-platform terminal and SSH client with SFTP file transfer,
 
 [features]
 platform-diagnostics = []
-window-diagnostics = ["platform-diagnostics", "dep:gpui-profiler"]
+window-diagnostics = ["platform-diagnostics", "gpui-kit/profiler"]
 
 [dependencies]
 nauterm_core = { path = "../native/nauterm_core", default-features = false, features = ["terminal-ghostty"] }
 anyhow = "1"
-gpui-kit = { version = "=0.11.0", git = "https://github.com/korvect/gpui-kit", rev = "cfece14c8e4ae49378f19ccf2c20b5457fadc8d5" }
-# Enable the pinned core's profiler without selecting Kit's optional Fast backend.
-gpui-profiler = { package = "gpui-pre", version = "=0.3.14", default-features = false, features = ["profiler"], optional = true }
+gpui-kit = "=1.0.0"
 serde.workspace = true
 serde_json.workspace = true
 semver = "1"

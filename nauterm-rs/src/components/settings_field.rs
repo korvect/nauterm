@@ -5,7 +5,7 @@ use crate::{
 };
 use gpui_kit::{component::ActiveTheme, prelude::*, *};
 
-#[derive(IntoElement)]
+#[derive(gpui_kit::IntoElement)]
 pub struct Field {
     label: SharedString,
     control: AnyElement,

@@ -26,7 +26,10 @@ impl Nauterm {
             );
             return;
         }
-        self.open_settings(window, cx);
+        self.request_settings(settings::SettingsRequest::MeasureResize, window, cx);
+    }
+
+    pub(super) fn measure_resize(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if std::env::var("NAUTERM_RESIZE_BENCH_MODE").as_deref() == Ok("manual") {
             // Keep both comparison windows available for manual interaction.
             // Minimizing only this isolated instance's main window avoids
@@ -67,7 +70,7 @@ impl Nauterm {
                             cx,
                             |_, cx| cx.new(|_| ReferenceWindow),
                         )
-                    }) {
+                    }).await {
                         Ok((handle, _)) => handle,
                         _ => break,
                     }

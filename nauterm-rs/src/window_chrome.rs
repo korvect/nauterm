@@ -219,7 +219,7 @@ pub fn register_app_menus() {
             submenu.setTitle(&title);
         }
     }
-    // AppKit owns this submenu. Avoid the pinned gpui-pre-macos 0.3.10 helper,
+    // AppKit owns this submenu. Avoid the pinned GPUI helper,
     // which passes an NSMenuItem rather than NSMenu to setServicesMenu:.
     if let Some(item) = menu
         .itemWithTitle(&objc2_foundation::NSString::from_str("Nauterm RS"))

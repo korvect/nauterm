@@ -3,9 +3,16 @@
 use super::*;
 use std::rc::Rc;
 
-type Open = Rc<dyn Fn(&mut App) -> anyhow::Result<()>>;
+pub type OpeningWindow = Task<anyhow::Result<(AnyWindowHandle, Entity<crate::ui::Nauterm>)>>;
+type Open = Rc<dyn Fn(&mut App) -> anyhow::Result<OpeningWindow>>;
+#[cfg(target_os = "macos")]
+pub(super) type WindowAction =
+    fn(&mut crate::ui::Nauterm, &mut Window, &mut Context<crate::ui::Nauterm>);
 struct Factory {
     open: Open,
+    opening: bool,
+    #[cfg(target_os = "macos")]
+    actions: Vec<WindowAction>,
     #[cfg(target_os = "macos")]
     closing: bool,
     #[cfg(target_os = "macos")]
@@ -17,9 +24,15 @@ struct Factory {
 }
 impl Global for Factory {}
 
-pub fn set_window_factory(cx: &mut App, open: impl Fn(&mut App) -> anyhow::Result<()> + 'static) {
+pub fn set_window_factory(
+    cx: &mut App,
+    open: impl Fn(&mut App) -> anyhow::Result<OpeningWindow> + 'static,
+) {
     cx.set_global(Factory {
         open: Rc::new(open),
+        opening: false,
+        #[cfg(target_os = "macos")]
+        actions: Vec::new(),
         #[cfg(target_os = "macos")]
         closing: false,
         #[cfg(target_os = "macos")]
@@ -36,25 +49,69 @@ pub(super) fn has_main_window(cx: &App) -> bool {
         .is_some_and(|main| cx.windows().contains(&main.handle))
 }
 
-pub(super) fn open(cx: &mut App) -> bool {
-    #[cfg(target_os = "macos")]
-    if let Some(factory) = cx.try_global::<Factory>()
-        && factory.closing
-    {
-        cx.global_mut::<Factory>().reopen = true;
-        return false;
+pub fn start_window(opening: OpeningWindow, cx: &mut App) {
+    await_window(opening, true, cx);
+}
+
+// A URL or menu action can arrive before GPUI has registered the new window.
+fn await_window(opening: OpeningWindow, startup: bool, cx: &mut App) {
+    if cx.has_global::<Factory>() {
+        cx.global_mut::<Factory>().opening = true;
     }
-    let Some(open) = cx
-        .try_global::<Factory>()
-        .map(|factory| factory.open.clone())
-    else {
-        return false;
+    cx.spawn(async move |cx| {
+        let result = opening.await;
+        cx.update(|cx| {
+            if cx.has_global::<Factory>() {
+                let factory = cx.global_mut::<Factory>();
+                factory.opening = false;
+                #[cfg(target_os = "macos")]
+                for action in std::mem::take(&mut factory.actions) {
+                    if result.is_ok() {
+                        super::main_window(cx, action);
+                    }
+                }
+            }
+            match result {
+                Ok(_) => cx.activate(true),
+                Err(error) => {
+                    eprintln!("Cannot open Nauterm RS: {error:#}");
+                    if startup {
+                        cx.quit();
+                    }
+                }
+            }
+        });
+    })
+    .detach();
+}
+
+#[cfg(target_os = "macos")]
+pub(super) fn open_for_action(cx: &mut App, action: WindowAction) {
+    cx.global_mut::<Factory>().actions.push(action);
+    open(cx);
+}
+
+pub(super) fn open(cx: &mut App) {
+    let Some(factory) = cx.try_global::<Factory>() else {
+        return;
     };
-    if let Err(error) = open(cx) {
-        eprintln!("Cannot reopen Nauterm RS: {error:#}");
-        return false;
+    if factory.opening {
+        return;
     }
-    true
+    #[cfg(target_os = "macos")]
+    if factory.closing {
+        cx.global_mut::<Factory>().reopen = true;
+        return;
+    }
+    let open = factory.open.clone();
+    match open(cx) {
+        Ok(opening) => await_window(opening, false, cx),
+        Err(error) => {
+            #[cfg(target_os = "macos")]
+            cx.global_mut::<Factory>().actions.clear();
+            eprintln!("Cannot reopen Nauterm RS: {error:#}");
+        }
+    }
 }
 
 #[cfg(target_os = "macos")]

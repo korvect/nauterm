@@ -98,7 +98,7 @@ pub fn collection_section(title: &str, cx: &App) -> Div {
         .child(section_title(title, cx))
 }
 
-#[derive(IntoElement)]
+#[derive(gpui_kit::IntoElement)]
 pub struct EmptyState {
     icon: IconName,
     title: SharedString,
@@ -248,7 +248,7 @@ pub fn toolbar_labels_collapsed(
 
 /// Connected segments keep independent button focus, ink and activation.
 /// A dropdown segment anchors its overlay before the group is laid out.
-#[derive(IntoElement)]
+#[derive(gpui_kit::IntoElement)]
 pub struct ButtonGroup {
     segments: Vec<(Button, Option<MenuBuilder>)>,
     toolbar: bool,
@@ -466,7 +466,7 @@ pub(crate) fn drawer_header(
         .children(actions)
 }
 
-#[derive(IntoElement)]
+#[derive(gpui_kit::IntoElement)]
 pub struct DrawerFrame {
     id: ElementId,
     title: SharedString,

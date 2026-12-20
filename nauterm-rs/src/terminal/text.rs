@@ -160,12 +160,25 @@ fn grid_layout(layout: &LineLayout, columns: usize, width: Pixels) -> LineLayout
             *origin = Some(origin.map_or(glyph.position.x, |x| x.min(glyph.position.x)));
         }
     }
-    let mut runs = layout.runs.clone();
-    for glyph in runs.iter_mut().flat_map(|run| &mut run.glyphs) {
-        if let Some(Some(origin)) = origins.get(glyph.index) {
-            glyph.position.x = width * glyph.index as f32 + (glyph.position.x - *origin);
-        }
-    }
+    let runs = layout
+        .runs
+        .iter()
+        .map(|run| gpui_kit::ShapedRun {
+            font_id: run.font_id,
+            glyphs: run
+                .glyphs
+                .iter()
+                .cloned()
+                .map(|mut glyph| {
+                    if let Some(Some(origin)) = origins.get(glyph.index) {
+                        glyph.position.x =
+                            width * glyph.index as f32 + (glyph.position.x - *origin);
+                    }
+                    glyph
+                })
+                .collect(),
+        })
+        .collect();
     LineLayout {
         font_size: layout.font_size,
         width: width * columns as f32,
@@ -431,12 +444,14 @@ mod tests {
                 ShapedRun {
                     font_id: FontId(0),
                     // One glyph consumes source bytes 0 and 1.
-                    glyphs: vec![glyph(0, 0., 0.), glyph(2, 14.4, 0.)],
+                    glyphs: [glyph(0, 0., 0.), glyph(2, 14.4, 0.)].into_iter().collect(),
                 },
                 ShapedRun {
                     font_id: FontId(1),
                     // A second glyph belongs to the same source cluster.
-                    glyphs: vec![glyph(2, 15.2, -2.), glyph(3, 21.6, 0.)],
+                    glyphs: [glyph(2, 15.2, -2.), glyph(3, 21.6, 0.)]
+                        .into_iter()
+                        .collect(),
                 },
             ],
             len: 4,

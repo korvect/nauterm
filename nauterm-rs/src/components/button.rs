@@ -213,7 +213,7 @@ pub(crate) fn button_snapshot(
 }
 /// Our visual button over gpui-base's unstyled interaction/focus primitive.
 /// The workspace and settings skins do not inherit Kit component styles.
-#[derive(IntoElement)]
+#[derive(gpui_kit::IntoElement)]
 pub struct Button<const SETTINGS: bool> {
     base: BaseButton,
     id: ElementId,

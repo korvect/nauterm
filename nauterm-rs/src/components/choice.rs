@@ -36,7 +36,7 @@ pub(super) fn next_radio(key: &str, current: usize, len: usize) -> Option<usize>
     }
 }
 
-#[derive(IntoElement)]
+#[derive(gpui_kit::IntoElement)]
 pub struct Checkbox {
     id: ElementId,
     label: SharedString,
@@ -156,7 +156,7 @@ impl RenderOnce for Checkbox {
             })
     }
 }
-#[derive(IntoElement)]
+#[derive(gpui_kit::IntoElement)]
 pub struct Toggle<const SETTINGS: bool> {
     id: ElementId,
     label: SharedString,

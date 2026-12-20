@@ -43,7 +43,7 @@ impl Lease {
         cx.notify();
     }
 }
-#[derive(IntoElement)]
+#[derive(gpui_kit::IntoElement)]
 pub struct Modal {
     id: ElementId,
     label: SharedString,

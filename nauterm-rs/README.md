@@ -125,14 +125,11 @@ are always written with the current schema.
 - **One Cargo workspace.** Both clients share a lockfile, release version, and
   `target/` directory. Dependency versions used by several crates are declared
   in the root `Cargo.toml`; each member crate enables the features it needs.
-- **Forked UI stack.** `nauterm-rs/Cargo.toml` pins GPUI Kit to the
-  `v0.11.0-nauterm` branch of
-  [korvect/gpui-kit](https://github.com/korvect/gpui-kit/tree/v0.11.0-nauterm),
-  which carries the shared interaction extensions. The workspace `Cargo.toml`
-  pins the GPUI backend forks for
-  [Linux](https://github.com/korvect/gpui-pre-linux),
-  [macOS](https://github.com/korvect/gpui-pre-macos), and
-  [Windows](https://github.com/korvect/gpui-pre-windows).
+- **UI stack.** Nauterm RS uses GPUI Kit 1.0.0. The workspace pins
+  [gpui-base](https://github.com/korvect/gpui-kit/tree/v1.0.0-nauterm)
+  for input, popup positioning, text selection, and Markdown extensions.
+  [GPUI 0.3.0](https://github.com/korvect/gpui/tree/v0.3.0-nauterm) carries
+  the window and font fallback patches for Linux, macOS, and Windows.
 - **Product components.** [Shared components](src/components/README.md) provide
   common behavior with separate skins for the workspace, settings, and terminal.
   Settings pages, including AI and Sync & Backup, keep their own Nauterm RS

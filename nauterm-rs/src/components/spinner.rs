@@ -6,7 +6,7 @@ use gpui_kit::{
     *,
 };
 use std::time::Duration;
-#[derive(IntoElement)]
+#[derive(gpui_kit::IntoElement)]
 pub struct Spinner {
     size: Pixels,
     icon: IconName,

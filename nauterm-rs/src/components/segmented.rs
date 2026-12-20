@@ -17,7 +17,7 @@ struct Segment<V> {
     icon: Option<IconName>,
 }
 
-#[derive(IntoElement)]
+#[derive(gpui_kit::IntoElement)]
 pub struct Segmented<V: Clone + PartialEq + 'static> {
     id: ElementId,
     value: V,

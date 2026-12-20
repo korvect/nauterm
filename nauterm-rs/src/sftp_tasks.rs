@@ -416,7 +416,7 @@ impl Render for TaskQueue {
 
 /// A presentation of the same queue using the owning terminal's palette. The
 /// queue can be shown in two panes without changing its shared theme/model.
-#[derive(IntoElement)]
+#[derive(gpui_kit::IntoElement)]
 pub struct TaskPanel {
     queue: Entity<TaskQueue>,
     palette: Palette,
