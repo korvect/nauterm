@@ -182,12 +182,12 @@ enum _TerminalToolPanelMode {
   snippets(
     'workspace.terminalTools.mode.snippets',
     'Snippets',
-    LucideIcons.braces,
+    LucideIcons.code,
   ),
   shellHistory(
     'workspace.terminalTools.mode.shellHistory',
     'Shell history',
-    LucideIcons.history,
+    LucideIcons.clock,
   ),
   settings(
     'workspace.terminalTools.mode.settings',
@@ -1085,6 +1085,205 @@ class _AiAssistantPanelState extends State<_AiAssistantPanel> {
     }
   }
 
+  static const _headerButtonSize = 26.0;
+  static const _headerButtonGap = 2.0;
+
+  Widget _headerButton(
+    String labelKey,
+    IconData icon,
+    VoidCallback? onPressed, {
+    Key? key,
+    bool selected = false,
+  }) {
+    final colors = widget.colors;
+    return SizedBox.square(
+      key: key ?? ValueKey(labelKey),
+      dimension: _headerButtonSize,
+      child: IconButton(
+        tooltip: context.tr(labelKey),
+        onPressed: onPressed,
+        icon: Icon(icon, size: 16),
+        style: IconButton.styleFrom(
+          padding: EdgeInsets.zero,
+          foregroundColor: selected ? colors.accent : colors.muted,
+          disabledForegroundColor: colors.muted.withValues(alpha: 0.35),
+          backgroundColor: selected ? colors.inputBackground : null,
+          hoverColor: colors.inputBackground,
+          highlightColor: colors.accent.withValues(alpha: 0.12),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(7)),
+        ),
+      ),
+    );
+  }
+
+  void _selectTerminalTool(_TerminalToolPanelMode mode) {
+    if (!mounted || _toolMode == mode) return;
+    _composerFocusNode.unfocus();
+    widget.onTerminalToolModeChanged?.call(mode);
+  }
+
+  Widget _terminalToolStrip() {
+    return LayoutBuilder(
+      key: const ValueKey('terminal-tool-mode-strip'),
+      builder: (context, constraints) {
+        const modes = _TerminalToolPanelMode.values;
+        // Measure only the space left after the conversation and panel actions.
+        final slots =
+            ((constraints.maxWidth + _headerButtonGap) /
+                    (_headerButtonSize + _headerButtonGap))
+                .floor();
+        final visible = slots >= modes.length
+            ? modes.length
+            : math.max(0, slots - 1);
+        return Row(
+          spacing: _headerButtonGap,
+          children: [
+            for (final mode in modes.take(visible))
+              _headerButton(
+                mode == _TerminalToolPanelMode.ai
+                    ? 'common.label.aiAssistant'
+                    : mode.localizationKey,
+                mode.icon,
+                () => _selectTerminalTool(mode),
+                key: ValueKey('terminal-tool-mode:${mode.name}'),
+                selected: mode == _toolMode,
+              ),
+            if (visible < modes.length)
+              _WorkspaceDropdown<_TerminalToolPanelMode>(
+                width: 220,
+                style: widget.colors.menuStyle,
+                triggerBuilder: (open) => _headerButton(
+                  'workspace.terminalTools.more',
+                  LucideIcons.ellipsis,
+                  open,
+                ),
+                entries: [
+                  for (final mode in modes.skip(visible))
+                    NautermContextMenuAction(
+                      value: mode,
+                      label: mode.label,
+                      icon: mode.icon,
+                      selected: mode == _toolMode,
+                    ),
+                ],
+                onSelected: _selectTerminalTool,
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildHeader() {
+    final terminal = widget.terminalTools;
+    final chat = widget.conversation;
+    final busy = chat.sending || chat.hasRunningTerminalCommand;
+    final empty =
+        chat.messages.isEmpty &&
+        chat.terminalCommands.isEmpty &&
+        chat.pendingAttachments.isEmpty;
+    final isAssistant = _toolMode == _TerminalToolPanelMode.ai;
+    Widget back() => _headerButton(
+      'workspace.label.backToConversation',
+      LucideIcons.arrowLeft,
+      () => setState(() => _historyOpen = false),
+    );
+
+    return GestureDetector(
+      key: ValueKey(isAssistant ? 'ai-panel-header' : 'terminal-tool-header'),
+      behavior: HitTestBehavior.translucent,
+      onPanUpdate: widget.floating ? (e) => widget.onDrag(e.delta) : null,
+      onPanEnd: widget.floating ? (_) => widget.onDragEnd() : null,
+      onPanCancel: widget.floating ? widget.onDragEnd : null,
+      child: Container(
+        height: terminal ? 44 : 48,
+        padding: EdgeInsets.only(left: terminal ? 8 : 12, right: 8),
+        child: Row(
+          children: [
+            if (terminal)
+              Expanded(child: _terminalToolStrip())
+            else ...[
+              if (_historyOpen)
+                back()
+              else
+                Icon(
+                  LucideIcons.sparkles,
+                  size: 18,
+                  color: widget.colors.accent,
+                ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  context.tr(
+                    _historyOpen
+                        ? 'workspace.label.conversationHistory'
+                        : 'common.label.aiAssistant',
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: widget.colors.foreground,
+                    fontSize: 13,
+                    fontWeight: NautermFontWeights.medium,
+                  ),
+                ),
+              ),
+            ],
+            if (isAssistant) ...[
+              const SizedBox(width: 8),
+              Row(
+                spacing: _headerButtonGap,
+                mainAxisSize: MainAxisSize.min,
+                children: _historyOpen
+                    ? [
+                        if (terminal) back(),
+                        _headerButton(
+                          'workspace.label.refreshHistory',
+                          LucideIcons.refreshCw,
+                          _historyLoading ? null : _showHistory,
+                        ),
+                      ]
+                    : [
+                        _headerButton(
+                          'common.label.newConversation',
+                          LucideIcons.messageSquarePlus,
+                          busy || empty ? null : widget.onClear,
+                        ),
+                        _headerButton(
+                          'workspace.label.conversationHistory',
+                          LucideIcons.history,
+                          busy ? null : _showHistory,
+                        ),
+                      ],
+              ),
+              Container(
+                margin: const EdgeInsets.symmetric(horizontal: 4),
+                width: 1,
+                height: 16,
+                color: widget.colors.border,
+              ),
+              _headerButton(
+                widget.floating
+                    ? 'ai.action.dockPanel'
+                    : 'ai.action.floatPanel',
+                widget.floating
+                    ? LucideIcons.panelRight
+                    : LucideIcons.externalLink,
+                widget.onToggleFloat,
+              ),
+              const SizedBox(width: _headerButtonGap),
+              _headerButton(
+                'ai.action.minimizePanel',
+                LucideIcons.minus,
+                widget.onMinimize,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     _syncTerminalController();
@@ -1137,252 +1336,7 @@ class _AiAssistantPanelState extends State<_AiAssistantPanel> {
           : null,
       child: Column(
         children: [
-          GestureDetector(
-            key: _toolMode == _TerminalToolPanelMode.ai
-                ? const ValueKey('ai-panel-header')
-                : const ValueKey('terminal-tool-header'),
-            behavior: HitTestBehavior.translucent,
-            onPanUpdate: widget.floating ? (e) => widget.onDrag(e.delta) : null,
-            onPanEnd: widget.floating ? (_) => widget.onDragEnd() : null,
-            onPanCancel: widget.floating ? widget.onDragEnd : null,
-            child: SizedBox(
-              height: widget.terminalTools ? 44 : 48,
-              child: Padding(
-                padding: EdgeInsets.only(
-                  left: widget.terminalTools ? 6 : 16,
-                  right: 8,
-                ),
-                child: Row(
-                  children: [
-                    if (widget.terminalTools) ...[
-                      Expanded(
-                        child: SingleChildScrollView(
-                          key: const ValueKey('terminal-tool-mode-strip'),
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              for (final mode
-                                  in _TerminalToolPanelMode.values) ...[
-                                _TerminalToolModeButton(
-                                  mode: mode,
-                                  selected: _toolMode == mode,
-                                  colors: widget.colors,
-                                  onPressed: () {
-                                    if (_toolMode == mode) {
-                                      return;
-                                    }
-                                    _composerFocusNode.unfocus();
-                                    widget.onTerminalToolModeChanged?.call(
-                                      mode,
-                                    );
-                                  },
-                                ),
-                                const SizedBox(width: 2),
-                              ],
-                            ],
-                          ),
-                        ),
-                      ),
-                    ] else ...[
-                      if (_historyOpen)
-                        IconButton(
-                          tooltip: tr(
-                            'workspace.label.backToConversation',
-                            fallback: 'Back to conversation',
-                          ),
-                          onPressed: () => setState(() => _historyOpen = false),
-                          icon: Icon(LucideIcons.arrowLeft, size: 18),
-                          color: muted,
-                          visualDensity: VisualDensity.compact,
-                          style: IconButton.styleFrom(
-                            hoverColor: border,
-                            highlightColor: border,
-                          ),
-                        )
-                      else
-                        Icon(LucideIcons.sparkles, size: 18, color: accent),
-                      SizedBox(width: 9),
-                      Expanded(
-                        child: Text(
-                          context.tr(
-                            _historyOpen
-                                ? 'workspace.label.conversationHistory'
-                                : 'common.label.aiAssistant',
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: foreground,
-                            fontSize: 14,
-                            fontWeight: NautermFontWeights.semibold,
-                            letterSpacing: 0,
-                          ),
-                        ),
-                      ),
-                    ],
-                    if (widget.terminalTools &&
-                        _toolMode == _TerminalToolPanelMode.ai)
-                      const SizedBox(width: 9),
-                    if (!widget.terminalTools ||
-                        _toolMode == _TerminalToolPanelMode.ai)
-                      if (_historyOpen) ...[
-                        if (widget.terminalTools)
-                          IconButton(
-                            tooltip: tr(
-                              'workspace.label.backToConversation',
-                              fallback: 'Back to conversation',
-                            ),
-                            onPressed: () =>
-                                setState(() => _historyOpen = false),
-                            icon: Icon(LucideIcons.arrowLeft, size: 16),
-                            color: muted,
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints.tightFor(
-                              width: 27,
-                              height: 27,
-                            ),
-                            visualDensity: VisualDensity.compact,
-                            style: IconButton.styleFrom(
-                              hoverColor: border,
-                              highlightColor: border,
-                            ),
-                          ),
-                        if (widget.terminalTools) const SizedBox(width: 5),
-                        IconButton(
-                          tooltip: tr(
-                            'workspace.label.refreshHistory',
-                            fallback: 'Refresh history',
-                          ),
-                          onPressed: _historyLoading ? null : _showHistory,
-                          icon: Icon(
-                            LucideIcons.refreshCw,
-                            size: widget.terminalTools ? 16 : 18,
-                          ),
-                          color: muted,
-                          disabledColor: muted.withValues(alpha: 0.35),
-                          padding: widget.terminalTools
-                              ? EdgeInsets.zero
-                              : null,
-                          constraints: widget.terminalTools
-                              ? const BoxConstraints.tightFor(
-                                  width: 27,
-                                  height: 27,
-                                )
-                              : null,
-                          visualDensity: VisualDensity.compact,
-                          style: IconButton.styleFrom(
-                            hoverColor: border,
-                            highlightColor: border,
-                          ),
-                        ),
-                      ] else ...[
-                        IconButton(
-                          tooltip: tr(
-                            'workspace.label.conversationHistory',
-                            fallback: 'Conversation history',
-                          ),
-                          onPressed:
-                              widget.conversation.sending ||
-                                  widget.conversation.hasRunningTerminalCommand
-                              ? null
-                              : _showHistory,
-                          icon: Icon(
-                            LucideIcons.history,
-                            size: widget.terminalTools ? 16 : 18,
-                          ),
-                          color: muted,
-                          disabledColor: muted.withValues(alpha: 0.35),
-                          padding: widget.terminalTools
-                              ? EdgeInsets.zero
-                              : null,
-                          constraints: widget.terminalTools
-                              ? const BoxConstraints.tightFor(
-                                  width: 27,
-                                  height: 27,
-                                )
-                              : null,
-                          visualDensity: VisualDensity.compact,
-                          style: IconButton.styleFrom(
-                            hoverColor: border,
-                            highlightColor: border,
-                          ),
-                        ),
-                        if (widget.terminalTools) const SizedBox(width: 5),
-                        IconButton(
-                          tooltip: tr(
-                            'common.label.newConversation',
-                            fallback: 'New conversation',
-                          ),
-                          onPressed:
-                              (widget.conversation.messages.isEmpty &&
-                                      widget
-                                          .conversation
-                                          .terminalCommands
-                                          .isEmpty &&
-                                      pendingAttachments.isEmpty) ||
-                                  widget.conversation.sending ||
-                                  widget.conversation.hasRunningTerminalCommand
-                              ? null
-                              : widget.onClear,
-                          icon: Icon(
-                            LucideIcons.messageSquarePlus,
-                            size: widget.terminalTools ? 16 : 18,
-                          ),
-                          color: muted,
-                          disabledColor: muted.withValues(alpha: 0.35),
-                          padding: widget.terminalTools
-                              ? EdgeInsets.zero
-                              : null,
-                          constraints: widget.terminalTools
-                              ? const BoxConstraints.tightFor(
-                                  width: 27,
-                                  height: 27,
-                                )
-                              : null,
-                          visualDensity: VisualDensity.compact,
-                          style: IconButton.styleFrom(
-                            hoverColor: border,
-                            highlightColor: border,
-                          ),
-                        ),
-                      ],
-                    if (!widget.terminalTools ||
-                        _toolMode == _TerminalToolPanelMode.ai)
-                      for (final item in [
-                        (
-                          widget.floating
-                              ? 'ai.action.dockPanel'
-                              : 'ai.action.floatPanel',
-                          widget.floating
-                              ? LucideIcons.panelRight
-                              : LucideIcons.externalLink,
-                          widget.onToggleFloat,
-                        ),
-                        (
-                          'ai.action.minimizePanel',
-                          LucideIcons.minus,
-                          widget.onMinimize,
-                        ),
-                      ])
-                        IconButton(
-                          key: ValueKey(item.$1),
-                          tooltip: context.tr(item.$1),
-                          onPressed: item.$3,
-                          color: muted,
-                          icon: Icon(item.$2, size: 16),
-                          padding: EdgeInsets.zero,
-                          visualDensity: VisualDensity.compact,
-                          constraints: const BoxConstraints.tightFor(
-                            width: 28,
-                            height: 28,
-                          ),
-                        ),
-                  ],
-                ),
-              ),
-            ),
-          ),
+          _buildHeader(),
           if (widget.terminalTools &&
               _toolMode == _TerminalToolPanelMode.ai &&
               _boundTerminalController == null)
@@ -1876,48 +1830,6 @@ class _AiAssistantPanelState extends State<_AiAssistantPanel> {
           else
             _TerminalToolPlaceholder(mode: _toolMode, colors: widget.colors),
         ],
-      ),
-    );
-  }
-}
-
-class _TerminalToolModeButton extends StatelessWidget {
-  const _TerminalToolModeButton({
-    required this.mode,
-    required this.selected,
-    required this.colors,
-    required this.onPressed,
-  });
-
-  final _TerminalToolPanelMode mode;
-  final bool selected;
-  final _AiAssistantColors colors;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: mode.label,
-      waitDuration: const Duration(milliseconds: 250),
-      child: Material(
-        key: ValueKey('terminal-tool-mode:${mode.name}'),
-        color: selected ? colors.inputBackground : Colors.transparent,
-        borderRadius: BorderRadius.circular(7),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(7),
-          hoverColor: colors.inputBackground,
-          highlightColor: colors.accent.withValues(alpha: 0.12),
-          splashColor: colors.accent.withValues(alpha: 0.16),
-          onTap: onPressed,
-          child: SizedBox.square(
-            dimension: 26,
-            child: Icon(
-              mode.icon,
-              size: 15,
-              color: selected ? colors.accent : colors.muted,
-            ),
-          ),
-        ),
       ),
     );
   }

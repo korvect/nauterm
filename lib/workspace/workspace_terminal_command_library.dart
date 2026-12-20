@@ -105,55 +105,67 @@ class _TerminalCommandLibraryState<T>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        widget.title,
-                        style: TextStyle(
-                          color: colors.foreground,
-                          fontSize: 13,
-                          fontWeight: NautermFontWeights.semibold,
-                          letterSpacing: 0,
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final compact = constraints.maxWidth < 240;
+                    return Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            widget.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: colors.foreground,
+                              fontSize: 13,
+                              fontWeight: NautermFontWeights.semibold,
+                              letterSpacing: 0,
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                    if (widget.onCreate != null)
-                      _WorkspaceDialogThemeScope(
-                        colors: colors,
-                        child: _WorkspaceButton(
-                          icon: LucideIcons.plus,
-                          label: 'New snippet',
-                          size: _WorkspaceControlSize.tiny,
-                          variant: _WorkspaceButtonVariant.filled,
-                          height: 28,
-                          horizontalPadding: 8,
-                          iconGap: 5,
-                          onPressed: widget.onCreate,
-                        ),
-                      ),
-                    if (widget.onCreate != null && widget.sortItems != null)
-                      const SizedBox(width: 2),
-                    if (widget.sortItems != null)
-                      IconButton(
-                        key: _sortButtonKey,
-                        tooltip: tr(
-                          'workspace.tooltip.sort',
-                          fallback: 'Sort: {order}',
-                          args: {'order': _sortOrder.localizedLabel},
-                        ),
-                        onPressed: _showSortMenu,
-                        icon: Icon(_sortOrder.icon, size: 16),
-                        color: colors.muted,
-                        hoverColor: colors.inputBackground,
-                        highlightColor: colors.inputBackground,
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints.tightFor(
-                          width: 28,
-                          height: 28,
-                        ),
-                      ),
-                  ],
+                        if (widget.onCreate != null)
+                          _WorkspaceDialogThemeScope(
+                            colors: colors,
+                            child: _WorkspaceButton(
+                              icon: LucideIcons.plus,
+                              label: compact
+                                  ? null
+                                  : 'workspace.label.newSnippet',
+                              tooltip: compact
+                                  ? 'workspace.label.newSnippet'
+                                  : null,
+                              size: _WorkspaceControlSize.tiny,
+                              variant: _WorkspaceButtonVariant.filled,
+                              height: 28,
+                              horizontalPadding: 8,
+                              iconGap: 5,
+                              onPressed: widget.onCreate,
+                            ),
+                          ),
+                        if (widget.onCreate != null && widget.sortItems != null)
+                          const SizedBox(width: 2),
+                        if (widget.sortItems != null)
+                          IconButton(
+                            key: _sortButtonKey,
+                            tooltip: tr(
+                              'workspace.tooltip.sort',
+                              fallback: 'Sort: {order}',
+                              args: {'order': _sortOrder.localizedLabel},
+                            ),
+                            onPressed: _showSortMenu,
+                            icon: Icon(_sortOrder.icon, size: 16),
+                            color: colors.muted,
+                            hoverColor: colors.inputBackground,
+                            highlightColor: colors.inputBackground,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints.tightFor(
+                              width: 28,
+                              height: 28,
+                            ),
+                          ),
+                      ],
+                    );
+                  },
                 ),
                 const SizedBox(height: 10),
                 _TerminalToolSearchField(

@@ -1,5 +1,41 @@
 use super::*;
 
+pub(crate) const BUTTON: f32 = 26.;
+pub(crate) const GAP: f32 = 2.;
+pub(crate) const GROUP_GAP: f32 = 8.;
+pub(crate) const DIVIDER_MARGIN: f32 = 4.;
+pub(crate) const PAIR_WIDTH: f32 = 2. * BUTTON + GAP;
+pub(crate) const PANEL_ACTIONS_WIDTH: f32 = 2. * DIVIDER_MARGIN + 1. + PAIR_WIDTH;
+
+pub(crate) fn button(id: &'static str, p: Palette) -> Button {
+    Button::new(id)
+        .ghost()
+        .custom(ButtonCustomVariant::for_surface(p))
+        .size(px(BUTTON))
+        .flex_shrink_0()
+        .icon_size(px(16.))
+        .text_color(p.muted)
+}
+
+// Disabled buttons don't receive hover events. Keep their labels discoverable
+// without enabling clicks or changing the size of the button.
+pub(crate) fn action(button: Button, title: &'static str, disabled: bool) -> AnyElement {
+    let button = button.tooltip(title).disabled(disabled);
+    if !disabled {
+        return button.into_any_element();
+    }
+    div()
+        .id(title)
+        .size(px(BUTTON))
+        .flex_shrink_0()
+        .tooltip(move |_, cx| {
+            let label = crate::localization::text(cx, title);
+            cx.new(|_| crate::components::Tooltip::new(label)).into()
+        })
+        .child(button)
+        .into_any_element()
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 struct ToolbarState {
     history: bool,
@@ -37,21 +73,34 @@ impl Chat {
             }
         })
     }
-    /// Shared by the terminal mode strip and the workspace assistant header.
-    pub fn toolbar_actions(view: &Entity<Self>, cx: &App) -> AnyElement {
+    pub(crate) fn toolbar_actions(view: &Entity<Self>, cx: &App) -> AnyElement {
         let this = view.read(cx);
-        let p = this.palette();
-        let state = this.toolbar_state();
-        div()
-            .flex_shrink_0()
-            .flex()
-            .items_center()
-            .gap(px(5.))
-            .child(Self::history_button(view, state, p))
-            .child(Self::secondary_button(view, state, p))
-            .into_any_element()
+        Self::conversation_actions(view, this.toolbar_state(), this.palette(), true)
     }
-    pub fn workspace_toolbar(view: &Entity<Self>, cx: &App) -> AnyElement {
+
+    fn conversation_actions(
+        view: &Entity<Self>,
+        state: ToolbarState,
+        p: Palette,
+        terminal: bool,
+    ) -> AnyElement {
+        let group = div().flex_shrink_0().flex().items_center().gap(px(GAP));
+        if state.history {
+            // The workspace and floating headers already have a leading back button.
+            group
+                .when(terminal, |bar| {
+                    bar.child(Self::history_button(view, state, p))
+                })
+                .child(Self::secondary_button(view, state, p))
+        } else {
+            group
+                .child(Self::secondary_button(view, state, p))
+                .child(Self::history_button(view, state, p))
+        }
+        .into_any_element()
+    }
+
+    pub(crate) fn workspace_toolbar(view: &Entity<Self>, cx: &App) -> AnyElement {
         let this = view.read(cx);
         let p = this.palette();
         let state = this.toolbar_state();
@@ -59,11 +108,9 @@ impl Chat {
             .flex_1()
             .min_w_0()
             .h(px(48.))
-            .flex_shrink_0()
-            .px(px(10.))
+            .pl(px(12.))
             .flex()
             .items_center()
-            .gap(px(8.))
             .when(state.history, |bar| {
                 bar.child(Self::history_button(view, state, p))
             })
@@ -78,6 +125,8 @@ impl Chat {
                 div()
                     .flex_1()
                     .min_w_0()
+                    .ml(px(8.))
+                    .mr(px(GROUP_GAP))
                     .text_size(px(13.))
                     .font_weight(crate::typography::FontWeights::MEDIUM)
                     .truncate()
@@ -87,54 +136,36 @@ impl Chat {
                         "common.label.aiAssistant"
                     })),
             )
-            .when(!state.history, |bar| {
-                bar.child(Self::history_button(view, state, p))
-            })
-            .child(Self::secondary_button(view, state, p))
+            .child(Self::conversation_actions(view, state, p, false))
             .into_any_element()
     }
-    fn history_button(view: &Entity<Self>, state: ToolbarState, p: Palette) -> Button {
+    fn history_button(view: &Entity<Self>, state: ToolbarState, p: Palette) -> AnyElement {
         let owner = view.downgrade();
-        Button::new("ai-history-button")
-            .ghost()
-            .custom(ButtonCustomVariant::for_surface(p))
-            .size(px(27.))
-            .icon_size(px(16.))
-            .text_color(p.muted)
-            .icon(if state.history {
-                IconName::ArrowLeft
-            } else {
-                IconName::RotateCcwClock
-            })
-            .tooltip(if state.history {
-                "workspace.label.backToConversation"
-            } else {
-                "workspace.label.conversationHistory"
-            })
-            .disabled(state.blocked)
+        let (icon, title) = if state.history {
+            (IconName::ArrowLeft, "workspace.label.backToConversation")
+        } else {
+            (
+                IconName::RotateCcwClock,
+                "workspace.label.conversationHistory",
+            )
+        };
+        let button = button("ai-history-button", p)
+            .icon(icon)
             .on_click(move |_, window, cx| {
                 let _ = owner.update(cx, |this, cx| this.show_history(window, cx));
-            })
+            });
+        action(button, title, state.blocked)
     }
-    fn secondary_button(view: &Entity<Self>, state: ToolbarState, p: Palette) -> Button {
+
+    fn secondary_button(view: &Entity<Self>, state: ToolbarState, p: Palette) -> AnyElement {
         let owner = view.downgrade();
-        Button::new("ai-secondary-action")
-            .ghost()
-            .custom(ButtonCustomVariant::for_surface(p))
-            .size(px(27.))
-            .icon_size(px(16.))
-            .text_color(p.muted)
-            .icon(if state.history {
-                IconName::RefreshCw
-            } else {
-                IconName::MessageSquarePlus
-            })
-            .tooltip(if state.history {
-                "workspace.label.refreshHistory"
-            } else {
-                "common.label.newConversation"
-            })
-            .disabled(state.blocked || (!state.history && state.empty))
+        let (icon, title) = if state.history {
+            (IconName::RefreshCw, "workspace.label.refreshHistory")
+        } else {
+            (IconName::MessageSquarePlus, "common.label.newConversation")
+        };
+        let button = button("ai-secondary-action", p)
+            .icon(icon)
             .on_click(move |_, window, cx| {
                 let _ = owner.update(cx, |this, cx| {
                     if this.history.is_some() {
@@ -143,6 +174,11 @@ impl Chat {
                         this.new_conversation(window, cx);
                     }
                 });
-            })
+            });
+        action(
+            button,
+            title,
+            state.blocked || (!state.history && state.empty),
+        )
     }
 }

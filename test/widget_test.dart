@@ -1901,6 +1901,135 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  for (final chinese in [false, true]) {
+    testWidgets(
+      'assistant controls stay grouped and usable across widths (${chinese ? "zh" : "en"})',
+      (tester) async {
+        if (chinese) {
+          setAppLanguage(AppLanguage.simplifiedChinese);
+          await tester.runAsync(() async {
+            NautermLocalizations.current = await NautermLocalizations.load(
+              const Locale('zh', 'CN'),
+            );
+          });
+        }
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        await tester.binding.setSurfaceSize(const Size(1280, 800));
+        await tester.pumpWidget(NautermApp(onOpenSettings: () {}));
+
+        Future<void> settle() async {
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 350));
+        }
+
+        Future<void> click(Finder finder) async {
+          await tester.tap(finder);
+          await settle();
+        }
+
+        Finder tip(String en, String zh) => find.byTooltip(chinese ? zh : en);
+        final header = find.byKey(const ValueKey('ai-panel-header'));
+        final newChat = tip('New conversation', '新建对话');
+        final history = tip('Conversation history', '对话历史');
+        final back = tip('Back to conversation', '返回对话');
+        final refresh = tip('Refresh history', '刷新历史');
+        final float = tip('Float assistant', '悬浮显示助手');
+        final dock = tip('Dock assistant', '停靠助手');
+        final minimize = tip('Minimize assistant', '最小化助手');
+        final more = tip('More terminal tools', '更多终端工具');
+        final tools = find.byKey(const ValueKey('terminal-tools-region'));
+        final ai = find.byKey(const ValueKey('terminal-tool-mode:ai'));
+
+        void checkGroups(Finder first, Finder second, Finder placement) {
+          final bounds = tester.getRect(header);
+          final buttons = [
+            for (final f in [first, second, placement, minimize])
+              tester.getRect(f),
+          ];
+          for (final button in buttons) {
+            expect(button.size, const Size.square(26));
+            expect(button.center.dy, bounds.center.dy);
+            expect(bounds.contains(button.center), isTrue);
+          }
+          final gap = buttons[1].left - buttons[0].right;
+          expect(gap, greaterThan(0));
+          expect(buttons[3].left - buttons[2].right, gap);
+          expect(buttons[2].left - buttons[1].right, greaterThan(gap));
+          expect(buttons.last.right, lessThan(bounds.right));
+        }
+
+        await click(tip('Show AI Assistant', '显示 AI 助手'));
+        checkGroups(newChat, history, float);
+        expect(ai, findsNothing);
+        final mainPlacement = tester.getRect(float);
+        await click(history);
+        expect(tester.getRect(float), mainPlacement);
+        expect(
+          tester.getRect(back).right,
+          lessThan(tester.getRect(refresh).left),
+        );
+        await click(back);
+        await click(minimize);
+
+        await click(find.text(chinese ? '终端' : 'Terminal'));
+        await click(tip('Show AI Assistant', '显示 AI 助手'));
+        for (final width in [360.0, 320.0, 280.0, 240.0]) {
+          await tester.binding.setSurfaceSize(Size(480 + width, 800));
+          await settle();
+          expect(tester.getSize(tools).width, width);
+          checkGroups(newChat, history, float);
+          expect(ai, findsOneWidget);
+          expect(more, width >= 320 ? findsNothing : findsOneWidget);
+          final last = width >= 320
+              ? find.byKey(const ValueKey('terminal-tool-mode:settings'))
+              : more;
+          expect(
+            tester.getRect(last).right,
+            lessThan(tester.getRect(newChat).left),
+          );
+          expect(tester.takeException(), isNull);
+        }
+        final placement = tester.getRect(float);
+        await click(history);
+        checkGroups(back, refresh, float);
+        expect(tester.getRect(float), placement);
+        await click(refresh);
+        await click(back);
+        await click(more);
+        await click(find.text(chinese ? '代码片段' : 'Snippets'));
+        expect(
+          find.byKey(const ValueKey('terminal-snippets-panel')),
+          findsOneWidget,
+        );
+        expect(tip('New snippet', '新建代码片段'), findsOneWidget);
+        expect(minimize, findsNothing);
+        expect(more, findsNothing);
+        await click(ai);
+        checkGroups(newChat, history, float);
+        await click(float);
+        checkGroups(newChat, history, dock);
+        // Floating the chat restores the tool selected earlier.
+        expect(tools, findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('terminal-snippets-panel')),
+          findsOneWidget,
+        );
+        await click(history);
+        expect(
+          tester.getRect(back).right,
+          lessThan(tester.getRect(refresh).left),
+        );
+        await click(back);
+        await click(dock);
+        checkGroups(newChat, history, float);
+        await click(minimize);
+        expect(header, findsNothing);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
+
   testWidgets('floating terminal chat stays independent of the tools panel', (
     tester,
   ) async {

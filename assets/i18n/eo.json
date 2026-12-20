@@ -1557,6 +1557,7 @@
   "workspace.tags.action.createNamed": "Krei etikedon {name}",
   "workspace.tags.action.remove": "Forigi {name}",
   "workspace.tags.action.showOptions": "Montri etikedajn opciojn",
+  "workspace.terminalTools.more": "Pliaj terminalaj iloj",
   "workspace.terminalTools.action.copyToPrompt": "Kopii al la terminala komandlinio",
   "workspace.terminalTools.ai.waiting.description": "La AI-asistanto disponeblas post malfermo de terminalo.",
   "workspace.terminalTools.empty.noMatches": "Neniu kongrua rezulto.",

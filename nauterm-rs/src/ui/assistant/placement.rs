@@ -1,4 +1,5 @@
 use super::*;
+use crate::ai::chat::toolbar;
 use serde::{Deserialize, Serialize};
 
 #[derive(Default)]
@@ -173,16 +174,13 @@ impl Nauterm {
                 .into_any_element(),
         )
     }
-    pub(in crate::ui) fn placement_button(&self, p: Palette, cx: &Context<Self>) -> AnyElement {
+    pub(in crate::ui) fn assistant_panel_actions(
+        &self,
+        p: Palette,
+        cx: &Context<Self>,
+    ) -> AnyElement {
         let floating = self.assistant_layout.floating();
-        Button::new("ai-toggle-floating")
-            .xsmall()
-            .ghost()
-            .custom(ButtonCustomVariant::for_surface(p))
-            .text_color(p.muted)
-            .size(px(25.))
-            .p_0()
-            .icon_size(px(15.))
+        let placement = toolbar::button("ai-toggle-floating", p)
             .icon(if floating {
                 IconName::PanelRight
             } else {
@@ -200,7 +198,26 @@ impl Nauterm {
                 this.workspace_assistant_drag = None;
                 this.save_placement(cx);
                 cx.notify();
-            }))
+            }));
+        div()
+            .flex()
+            .items_center()
+            .flex_shrink_0()
+            .child(
+                div()
+                    .mx(px(toolbar::DIVIDER_MARGIN))
+                    .w(px(1.))
+                    .h(px(16.))
+                    .bg(p.border),
+            )
+            .child(placement)
+            .child(
+                toolbar::button("ai-minimize", p)
+                    .ml(px(toolbar::GAP))
+                    .icon(IconName::Minus)
+                    .tooltip("ai.action.minimizePanel")
+                    .on_click(cx.listener(|this, _, window, cx| this.toggle_assistant(window, cx))),
+            )
             .into_any_element()
     }
     pub(super) fn assistant_header(&self, chat: &Entity<Chat>, cx: &Context<Self>) -> AnyElement {
@@ -213,20 +230,7 @@ impl Nauterm {
             .pr(px(8.))
             .text_color(p.text)
             .child(Chat::workspace_toolbar(chat, cx))
-            .child(self.placement_button(p, cx))
-            .child(
-                Button::new("ai-minimize")
-                    .xsmall()
-                    .ghost()
-                    .custom(ButtonCustomVariant::for_surface(p))
-                    .text_color(p.muted)
-                    .size(px(25.))
-                    .p_0()
-                    .icon_size(px(15.))
-                    .icon(IconName::Minus)
-                    .tooltip("ai.action.minimizePanel")
-                    .on_click(cx.listener(|this, _, window, cx| this.toggle_assistant(window, cx))),
-            )
+            .child(self.assistant_panel_actions(p, cx))
             .into_any_element()
     }
     pub(super) fn floating_assistant(

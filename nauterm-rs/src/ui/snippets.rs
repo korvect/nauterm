@@ -1141,13 +1141,20 @@ impl Nauterm {
         }
         cx.notify();
     }
-    pub(super) fn snippet_library(&self, tab: &TerminalTab, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn snippet_library(
+        &self,
+        tab: &TerminalTab,
+        panel_width: f32,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         if !self.snippet_state.ready {
             return self.snippet_loading(cx);
         }
         if let Some(editor) = &tab.tools.snippet_editor {
             return self.inline_snippet_editor(tab, editor, cx);
         }
+        const PADDING: f32 = 12.;
+        let compact = panel_width - 2. * PADDING < 240.;
         let p = Palette::terminal(tab.active().appearance(&self.data).palette());
         let session = tab.active();
         let host = Self::inline_origin(tab).host;
@@ -1178,7 +1185,7 @@ impl Nauterm {
             .child(
                 div()
                     .flex_shrink_0()
-                    .px(px(12.))
+                    .px(px(PADDING))
                     .pt(px(12.))
                     .pb(px(10.))
                     .border_b_1()
@@ -1194,6 +1201,8 @@ impl Nauterm {
                             .child(
                                 div()
                                     .flex_1()
+                                    .min_w_0()
+                                    .truncate()
                                     .text_size(px(13.))
                                     .font_weight(FontWeights::SEMIBOLD)
                                     .child(crate::localization::text(cx, "common.label.snippets")),
@@ -1208,6 +1217,8 @@ impl Nauterm {
                                     )
                                     .label("workspace.label.newSnippet")
                                     .icon(crate::assets::icon(IconName::Plus))
+                                    .label_collapsed(compact)
+                                    .when(compact, |button| button.w(px(28.)).p_0())
                                     .disabled(self.snippet_state.busy)
                                     .on_click(cx.listener(move |this, _, window, cx| {
                                         this.create_inline_snippet(tab_id, session_id, window, cx)

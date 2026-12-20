@@ -1557,6 +1557,7 @@
   "workspace.tags.action.createNamed": "Crear etiqueta {name}",
   "workspace.tags.action.remove": "Eliminar {name}",
   "workspace.tags.action.showOptions": "Mostrar opciones de etiquetas",
+  "workspace.terminalTools.more": "Más herramientas de terminal",
   "workspace.terminalTools.action.copyToPrompt": "Copiar a la línea de comandos del terminal",
   "workspace.terminalTools.ai.waiting.description": "El asistente de IA está disponible después de abrir un terminal.",
   "workspace.terminalTools.empty.noMatches": "No hay resultados coincidentes.",

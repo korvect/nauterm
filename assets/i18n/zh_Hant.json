@@ -1557,6 +1557,7 @@
   "workspace.tags.action.createNamed": "創建標籤 {name}",
   "workspace.tags.action.remove": "移除標籤 {name}",
   "workspace.tags.action.showOptions": "顯示標籤選項",
+  "workspace.terminalTools.more": "更多終端工具",
   "workspace.terminalTools.action.copyToPrompt": "複製到終端提示符",
   "workspace.terminalTools.ai.waiting.description": "開啟終端後即可使用 AI 助手。",
   "workspace.terminalTools.empty.noMatches": "沒有匹配的結果。",

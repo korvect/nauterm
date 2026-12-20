@@ -33,7 +33,7 @@ mod targets;
 mod terminal_strip;
 pub use targets::{TerminalAction, TerminalChoice, terminal_menu};
 pub use terminal_strip::terminal_orb;
-mod toolbar;
+pub(crate) mod toolbar;
 mod windowed;
 pub use source::Source;
 

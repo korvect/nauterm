@@ -1557,6 +1557,7 @@
   "workspace.tags.action.createNamed": "创建标签 {name}",
   "workspace.tags.action.remove": "移除标签 {name}",
   "workspace.tags.action.showOptions": "显示标签选项",
+  "workspace.terminalTools.more": "更多终端工具",
   "workspace.terminalTools.action.copyToPrompt": "复制到终端提示符",
   "workspace.terminalTools.ai.waiting.description": "打开终端后即可使用 AI 助手。",
   "workspace.terminalTools.empty.noMatches": "没有匹配的结果。",

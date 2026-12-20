@@ -605,12 +605,14 @@ class _WorkspaceDropdown<T> extends StatelessWidget {
   const _WorkspaceDropdown({
     required this.width,
     required this.triggerBuilder,
+    this.style,
     this.entries = const [],
     this.onSelected,
     this.onOpen,
   }) : assert(entries.length > 0 || onOpen != null);
 
   final double width;
+  final NautermContextMenuStyle? style;
   final _WorkspaceDropdownTriggerBuilder triggerBuilder;
   final List<NautermContextMenuEntry<T>> entries;
   final ValueChanged<T>? onSelected;
@@ -641,6 +643,7 @@ class _WorkspaceDropdown<T> extends StatelessWidget {
       context: context,
       anchor: anchor,
       width: width,
+      style: style,
       entries: entries,
     );
     if (selected != null) {

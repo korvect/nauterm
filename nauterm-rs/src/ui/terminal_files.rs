@@ -1,4 +1,5 @@
 use super::*;
+use crate::ai::chat::{Chat, toolbar};
 use crate::recovery::{
     DEFAULT_TOOLS_WIDTH, MAX_TOOLS_WIDTH, MIN_TOOLS_WIDTH, TerminalTool as ToolMode,
     TerminalToolsSnapshot,
@@ -495,72 +496,64 @@ impl Nauterm {
         }
         cx.notify();
     }
-    fn terminal_tool_modes(&self, tab: &TerminalTab, cx: &mut Context<Self>) -> impl IntoElement {
+    fn terminal_tool_modes(
+        &self,
+        tab: &TerminalTab,
+        current: ToolMode,
+        width: f32,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let p = Palette::terminal(tab.active().appearance(&self.data).palette());
         let tab_id = tab.id;
-        let current = tab.tools.displayed_mode(self.terminal_assistant_docked());
-        let modes = [
-            (
-                ToolMode::Ai,
-                "terminal-tools-ai",
-                "common.label.aiAssistant",
-                IconName::Sparkles,
-            ),
-            (
-                ToolMode::Sftp,
-                "terminal-tools-sftp-mode",
-                "SFTP",
-                IconName::Folder,
-            ),
-            (
-                ToolMode::SystemInfo,
-                "terminal-tools-system",
-                "workspace.terminalTools.mode.systemInfo",
-                IconName::Activity,
-            ),
-            (
-                ToolMode::Snippets,
-                "terminal-tools-snippets-mode",
-                "workspace.terminalTools.mode.snippets",
-                IconName::Code,
-            ),
-            (
-                ToolMode::History,
-                "terminal-tools-history",
-                "workspace.terminalTools.mode.shellHistory",
-                IconName::Clock,
-            ),
-            (
-                ToolMode::Themes,
-                "terminal-tools-themes",
-                "workspace.terminalTools.mode.settings",
-                IconName::Palette,
-            ),
-        ];
-        div()
+        let no_ssh = tab.active().ssh.is_none();
+        let visible = visible_tool_count(width, current == ToolMode::Ai);
+        let mut strip = div()
             .id("terminal-tool-mode-strip")
             .flex_1()
             .min_w_0()
             .flex()
             .items_center()
-            .gap(px(2.))
-            .overflow_x_scroll()
-            .children(modes.map(|(mode, id, title, icon)| {
-                Button::new(id)
-                    .ghost()
-                    .custom(crate::components::ButtonCustomVariant::for_surface(p))
-                    .size(px(27.))
-                    .flex_shrink_0()
-                    .icon_size(px(16.))
-                    .icon(icon)
-                    .bg(if current == mode { p.control } else { rgba(0) })
-                    .text_color(if current == mode { p.accent } else { p.muted })
-                    .disabled(mode == ToolMode::Sftp && tab.active().ssh.is_none())
-                    .tooltip(title)
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.set_terminal_tool(tab_id, mode, window, cx)
-                    }))
-            }))
+            .gap(px(toolbar::GAP));
+        for (mode, id, title, icon) in TOOL_MODES.into_iter().take(visible) {
+            let button = toolbar::button(id, p)
+                .icon(icon)
+                .bg(if current == mode { p.control } else { rgba(0) })
+                .text_color(if current == mode { p.accent } else { p.muted })
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.set_terminal_tool(tab_id, mode, window, cx)
+                }));
+            strip = strip.child(toolbar::action(
+                button,
+                title,
+                mode == ToolMode::Sftp && no_ssh,
+            ));
+        }
+        if visible == TOOL_MODES.len() {
+            return strip;
+        }
+        let owner = cx.weak_entity();
+        strip.child(
+            toolbar::button("terminal-tools-more", p)
+                .icon(IconName::Ellipsis)
+                .tooltip("workspace.terminalTools.more")
+                .dropdown_menu(move |menu, _, _| {
+                    let mut menu = menu.palette(p).width(220.);
+                    for (mode, _, title, icon) in TOOL_MODES.into_iter().skip(visible) {
+                        let owner = owner.clone();
+                        menu = menu.item(
+                            MenuItem::localized(title)
+                                .icon(icon)
+                                .disabled(mode == ToolMode::Sftp && no_ssh)
+                                .on_click(move |_, window, cx| {
+                                    let _ = owner.update(cx, |this, cx| {
+                                        this.set_terminal_tool(tab_id, mode, window, cx)
+                                    });
+                                }),
+                        );
+                    }
+                    menu
+                }),
+        )
     }
     pub(super) fn terminal_area(
         &self,
@@ -642,7 +635,7 @@ impl Nauterm {
                         .w(px(width))
                         .h_full()
                         .py(px(8.))
-                        .pr(px(8.))
+                        .pr(px(TOOLS_INSET))
                         .flex_shrink_0()
                         .min_h_0()
                         .flex()
@@ -657,7 +650,7 @@ impl Nauterm {
                                 .flex()
                                 .flex_col()
                                 .rounded(px(12.))
-                                .border_1()
+                                .border(px(TOOLS_BORDER))
                                 .border_color(if self.terminal_tools_drag.is_some_and(|(id, _)| id == tab_id) { p.accent } else { rgba(0) })
                                 .overflow_hidden()
                                 .bg(p.sidebar)
@@ -665,21 +658,20 @@ impl Nauterm {
                                     div()
                                         .h(px(44.))
                                         .flex_shrink_0()
-                                        .px(px(8.))
+                                        .px(px(TOOLBAR_PADDING))
                                         .flex()
                                         .items_center()
-                                        .gap(px(6.))
-                                        .child(self.terminal_tool_modes(tab, cx))
+                                        .child(self.terminal_tool_modes(tab, mode, width, cx))
                                         .when(mode == ToolMode::Ai, |bar| {
-                                            bar.child(self.placement_button(p, cx)).children(self.visible_chat().map(|chat| {
-                                                crate::ai::chat::Chat::toolbar_actions(chat, cx)
-                                            }))
+                                            bar.child(div().w(px(toolbar::GROUP_GAP)).flex_shrink_0())
+                                                .children(self.visible_chat().map(|chat| Chat::toolbar_actions(chat, cx)))
+                                                .child(self.assistant_panel_actions(p, cx))
                                         }),
                                 )
                                 .child(
                                     div().flex_1().min_h_0().pb(px(if mode == ToolMode::Ai || (mode == ToolMode::Snippets && tab.tools.snippet_editor.is_some()) { 0. } else { 10. })).child(match mode {
                                         ToolMode::Ai => self.visible_chat().map(|chat| chat.clone().into_any_element()).unwrap_or_else(|| div().p(px(20.)).text_color(p.muted).child(crate::localization::text(cx, "workspace.terminalTools.ai.waiting.description")).into_any_element()),
-                                        ToolMode::Snippets => self.snippet_library(tab, cx),
+                                        ToolMode::Snippets => self.snippet_library(tab, tools_content_width(width), cx),
                                         ToolMode::History => self.history_tool(tab, cx),
                                         ToolMode::Themes => self.themes_tool(tab, width, cx),
                                         ToolMode::SystemInfo => tab.tools.system.as_ref().map(|(_, tool)| tool.clone().into_any_element()).unwrap_or_else(|| {
@@ -756,12 +748,116 @@ impl Nauterm {
         }
     }
 }
+const TOOLS_INSET: f32 = 8.;
+const TOOLS_BORDER: f32 = 1.;
+const TOOLBAR_PADDING: f32 = 8.;
+const TOOL_MODES: [(ToolMode, &str, &str, IconName); 6] = [
+    (
+        ToolMode::Ai,
+        "terminal-tools-ai",
+        "common.label.aiAssistant",
+        IconName::Sparkles,
+    ),
+    (
+        ToolMode::Sftp,
+        "terminal-tools-sftp-mode",
+        "workspace.terminalTools.mode.sftp",
+        IconName::Folder,
+    ),
+    (
+        ToolMode::SystemInfo,
+        "terminal-tools-system",
+        "workspace.terminalTools.mode.systemInfo",
+        IconName::Activity,
+    ),
+    (
+        ToolMode::Snippets,
+        "terminal-tools-snippets-mode",
+        "workspace.terminalTools.mode.snippets",
+        IconName::Code,
+    ),
+    (
+        ToolMode::History,
+        "terminal-tools-history",
+        "workspace.terminalTools.mode.shellHistory",
+        IconName::Clock,
+    ),
+    (
+        ToolMode::Themes,
+        "terminal-tools-themes",
+        "workspace.terminalTools.mode.settings",
+        IconName::Palette,
+    ),
+];
+
+fn tools_content_width(width: f32) -> f32 {
+    width - TOOLS_INSET - 2. * TOOLS_BORDER
+}
+
+// Use the panel's final width throughout the slide animation. Only the tool
+// strip collapses, so the conversation and placement controls stay put.
+fn visible_tool_count(width: f32, assistant: bool) -> usize {
+    let mut available = tools_content_width(width) - 2. * TOOLBAR_PADDING;
+    if assistant {
+        available -= toolbar::GROUP_GAP + toolbar::PAIR_WIDTH + toolbar::PANEL_ACTIONS_WIDTH;
+    }
+    let slots = ((available + toolbar::GAP) / (toolbar::BUTTON + toolbar::GAP)) as usize;
+    if slots >= TOOL_MODES.len() {
+        TOOL_MODES.len()
+    } else {
+        slots.saturating_sub(1) // Reserve the last slot for the menu.
+    }
+}
+
 fn panel_width(requested: f32, viewport: f32) -> f32 {
     let maximum = (viewport - 480.).clamp(MIN_TOOLS_WIDTH, MAX_TOOLS_WIDTH);
     requested.clamp(maximum.min(280.), maximum)
 }
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn assistant_toolbar_reserves_both_action_groups_and_the_overflow_trigger() {
+        use super::*;
+        assert_eq!(TOOL_MODES[0].0, ToolMode::Ai);
+        for (width, direct) in [(240., 2), (280., 3), (300., 4), (320., 6), (360., 6)] {
+            assert_eq!(visible_tool_count(width, true), direct);
+            assert_eq!(visible_tool_count(width, false), TOOL_MODES.len());
+        }
+        for width in MIN_TOOLS_WIDTH as usize..=MAX_TOOLS_WIDTH as usize {
+            let count = visible_tool_count(width as f32, true);
+            let slots = count + usize::from(count < TOOL_MODES.len());
+            let tools = slots as f32 * (toolbar::BUTTON + toolbar::GAP) - toolbar::GAP;
+            let actions = toolbar::PAIR_WIDTH + toolbar::PANEL_ACTIONS_WIDTH;
+            assert!(
+                tools + toolbar::GROUP_GAP + actions
+                    <= tools_content_width(width as f32) - 2. * TOOLBAR_PADDING
+            );
+        }
+    }
+
+    #[test]
+    fn terminal_and_conversation_actions_have_distinct_translated_labels() {
+        use crate::localization::{Language, text_for};
+        for language in [Language::English, Language::Chinese] {
+            let mut labels = std::collections::HashSet::new();
+            let tools = super::TOOL_MODES.into_iter().map(|(_, _, title, _)| title);
+            for key in tools.chain([
+                "workspace.terminalTools.more",
+                "workspace.label.conversationHistory",
+                "workspace.label.backToConversation",
+                "workspace.label.refreshHistory",
+                "common.label.newConversation",
+                "ai.action.floatPanel",
+                "ai.action.dockPanel",
+                "ai.action.minimizePanel",
+            ]) {
+                let label = text_for(language, key);
+                assert_ne!(label, key);
+                assert!(labels.insert(label), "duplicate label for {key}");
+            }
+        }
+    }
+
     #[test]
     fn switching_inner_tabs_and_splits_preserves_each_request_origin() {
         use crate::pane_tree::{PaneTree, SessionId, SplitAxis};

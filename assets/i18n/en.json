@@ -1557,6 +1557,7 @@
   "workspace.tags.action.createNamed": "Create tag {name}",
   "workspace.tags.action.remove": "Remove {name}",
   "workspace.tags.action.showOptions": "Show tag options",
+  "workspace.terminalTools.more": "More terminal tools",
   "workspace.terminalTools.action.copyToPrompt": "Copy to terminal prompt",
   "workspace.terminalTools.ai.waiting.description": "AI Assistant is available after opening a terminal.",
   "workspace.terminalTools.empty.noMatches": "No matching results.",
