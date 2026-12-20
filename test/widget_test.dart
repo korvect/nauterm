@@ -2010,6 +2010,7 @@ void main() {
         checkGroups(newChat, history, dock);
         // Floating the chat restores the tool selected earlier.
         expect(tools, findsOneWidget);
+        expect(ai, findsNothing);
         expect(
           find.byKey(const ValueKey('terminal-snippets-panel')),
           findsOneWidget,
@@ -2021,6 +2022,7 @@ void main() {
         );
         await click(back);
         await click(dock);
+        expect(ai, findsOneWidget);
         checkGroups(newChat, history, float);
         await click(minimize);
         expect(header, findsNothing);
@@ -2029,6 +2031,135 @@ void main() {
       },
     );
   }
+
+  for (final terminal in [false, true]) {
+    testWidgets(
+      'assistant flies to the title bar and back, and animates docking (terminal: $terminal)',
+      (tester) async {
+        await tester.binding.setSurfaceSize(const Size(1280, 840));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+        await tester.pumpWidget(NautermApp(onOpenSettings: () {}));
+        if (terminal) await _openTraditionalLocalTerminal(tester);
+
+        final panel = find.byKey(const ValueKey('ai-assistant-panel'));
+        final composer = find.byKey(const ValueKey('ai-assistant-composer'));
+        Future<void> start(String tooltip) async {
+          await tester.tap(find.byTooltip(tooltip));
+          await tester.pump();
+        }
+
+        Future<void> advance(int ms) => tester.pump(Duration(milliseconds: ms));
+        Rect bounds() {
+          final box = tester.renderObject<RenderBox>(panel);
+          return MatrixUtils.transformRect(
+            box.getTransformTo(null),
+            Offset.zero & box.size,
+          );
+        }
+
+        await start('Show AI Assistant');
+        await advance(300);
+        final docked = bounds();
+        await tester.enterText(composer, 'draft in flight');
+        await start('Float assistant');
+        await advance(90);
+        final undocking = bounds();
+        await advance(100);
+        final initial = bounds();
+        expect(
+          undocking.height,
+          inExclusiveRange(initial.height, docked.height),
+        );
+        await tester.drag(
+          find.byKey(const ValueKey('ai-panel-header')),
+          const Offset(-200, 40),
+        );
+        await tester.pump();
+        await tester.drag(
+          find.byKey(const ValueKey('ai-resize-bottom-left')),
+          const Offset(-50, 35),
+        );
+        await tester.pump();
+        final moved = bounds();
+        expect(moved.width, greaterThan(initial.width));
+        expect(moved.left, lessThan(initial.left));
+
+        await start('Minimize assistant');
+        final icon = tester.getCenter(find.byTooltip('Show AI Assistant'));
+        await advance(130);
+        final middle = bounds();
+        expect(middle.width / moved.width, inExclusiveRange(.35, .75));
+        expect(middle.center.dx, inExclusiveRange(moved.center.dx, icon.dx));
+        expect(middle.center.dy, inExclusiveRange(icon.dy, moved.center.dy));
+        await advance(115);
+        expect((bounds().center - icon).distance, lessThan(5));
+        await advance(20);
+        expect(panel, findsNothing);
+
+        await start('Show AI Assistant');
+        await advance(130);
+        expect(bounds(), rectMoreOrLessEquals(middle, epsilon: .1));
+        await advance(140);
+        expect(bounds(), moved);
+        expect(
+          tester.widget<TextField>(composer).controller!.text,
+          'draft in flight',
+        );
+
+        // Reverse a second flight before the panel reaches the title bar.
+        await start('Minimize assistant');
+        await advance(110);
+        final interrupted = bounds();
+        await start('Show AI Assistant');
+        expect(bounds(), rectMoreOrLessEquals(interrupted, epsilon: .1));
+        await advance(300);
+        expect(bounds(), moved);
+        await start('Conversation history');
+        await advance(250);
+        await start('Dock assistant');
+        await advance(90);
+        expect(bounds().height, inExclusiveRange(moved.height, docked.height));
+        await advance(100);
+        expect(bounds(), docked);
+        expect(find.byTooltip('Back to conversation'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
+
+  testWidgets(
+    'reduced motion settles assistant placement and visibility in one frame',
+    (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await tester.binding.setSurfaceSize(const Size(1280, 840));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(NautermApp(onOpenSettings: () {}));
+      final panel = find.byKey(const ValueKey('ai-assistant-panel'));
+      Future<void> click(String label) async {
+        await tester.tap(find.byTooltip(label));
+        await tester.pump();
+      }
+
+      await click('Show AI Assistant');
+      final docked = tester.getRect(panel);
+      await click('Float assistant');
+      final floating = tester.getRect(panel);
+      expect(floating.height, lessThan(docked.height));
+      await click('Minimize assistant');
+      expect(panel, findsNothing);
+      await click('Show AI Assistant');
+      expect(tester.getRect(panel), floating);
+      await click('Dock assistant');
+      expect(tester.getRect(panel), docked);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 
   testWidgets('floating terminal chat stays independent of the tools panel', (
     tester,
@@ -2064,6 +2195,7 @@ void main() {
     expect(tester.getRect(panel), bounds);
     await click(find.byTooltip('Minimize assistant'));
     expect(composer, findsNothing);
+    expect(find.byKey(const ValueKey('terminal-tool-mode:ai')), findsNothing);
     expect(snippets, findsOneWidget);
     await click(find.byTooltip('Show AI Assistant'));
     expect(snippets, findsOneWidget);

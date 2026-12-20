@@ -1,10 +1,14 @@
 use super::*;
 use crate::ai::chat::toolbar;
 use serde::{Deserialize, Serialize};
+use std::{cell::Cell, rc::Rc};
 
 #[derive(Default)]
 pub(in crate::ui) struct PanelState {
     placement: Placement,
+    pub(in crate::ui) anchor: Rc<Cell<Option<Point<Pixels>>>>,
+    stage: Rc<Cell<Option<Bounds<Pixels>>>>,
+    transition: Option<(Transition, f32)>,
     loaded: bool,
     changed: bool,
     drag: Option<(Drag, Point<Pixels>, Placement)>,
@@ -41,7 +45,7 @@ impl Drag {
     }
 }
 
-#[derive(Clone, Copy, Serialize, Deserialize, Debug)]
+#[derive(Clone, Copy, Serialize, Deserialize, Debug, PartialEq)]
 #[serde(default)]
 struct Placement {
     floating: bool,
@@ -62,12 +66,88 @@ impl Default for Placement {
     }
 }
 impl PanelState {
+    pub(in crate::ui) fn fraction(&self) -> f32 {
+        self.transition
+            .map_or(f32::from(self.floating()), |(_, value)| value)
+    }
+
+    pub(in crate::ui) fn switching(&self) -> bool {
+        self.transition.is_some()
+    }
+
+    fn toggle(&mut self, now: Instant, reduced: bool) {
+        let from = self.fraction();
+        self.drag = None;
+        self.placement.floating = !self.floating();
+        self.transition = Some((Transition::ease_in_out(from), from));
+        self.advance(now, reduced);
+    }
+
+    pub(super) fn advance(&mut self, now: Instant, reduced: bool) {
+        if let Some((mut motion, _)) = self.transition {
+            let (value, moving) = motion.set(
+                f32::from(self.floating()),
+                now,
+                Duration::from_millis(180),
+                reduced,
+            );
+            self.transition = moving.then_some((motion, value));
+        }
+    }
+
     pub(in crate::ui) fn floating(&self) -> bool {
         self.placement.floating
     }
 }
 
 impl Placement {
+    fn dock(workspace: bool, viewport: f32, h: f32, requested: f32) -> Self {
+        if workspace {
+            Placement {
+                top: 0.,
+                right: 0.,
+                height: h,
+                width: geometry(viewport, requested).width,
+                ..Self::default()
+            }
+        } else {
+            let inset = crate::ui::terminal_files::TOOLS_INSET;
+            Placement {
+                top: inset,
+                right: inset,
+                height: h - 2. * inset,
+                width: crate::ui::terminal_files::panel_width(requested, viewport) - inset,
+                ..Self::default()
+            }
+        }
+    }
+
+    // These interpolated frames never replace the saved, draggable placement.
+    fn interpolate_dock(self, dock: Self, fraction: f32) -> Self {
+        let mix = |a, b| a + (b - a) * fraction;
+        Self {
+            right: mix(dock.right, self.right),
+            top: mix(dock.top, self.top),
+            width: mix(dock.width, self.width),
+            height: mix(dock.height, self.height),
+            ..self
+        }
+    }
+
+    fn flight(self, reveal: f32, icon_right: f32, icon_top: f32) -> Self {
+        let scale = 0.04 + 0.96 * reveal;
+        let width = self.width * scale;
+        let height = self.height * scale;
+        let arc = self.height * 0.18 * reveal * (1. - reveal);
+        Self {
+            right: icon_right + (self.right + self.width * 0.5 - icon_right) * reveal - width * 0.5,
+            top: icon_top + (self.top + self.height * 0.5 - icon_top) * reveal + arc - height * 0.5,
+            width,
+            height,
+            ..self
+        }
+    }
+
     fn fit(mut self, w: f32, h: f32) -> Self {
         let max_w = (w - 16.).max(0.);
         let max_h = (h - 16.).max(0.);
@@ -192,9 +272,9 @@ impl Nauterm {
                 "ai.action.floatPanel"
             })
             .on_click(cx.listener(move |this, _, window, cx| {
-                this.assistant_layout.placement.floating = !floating;
+                this.assistant_layout
+                    .toggle(Instant::now(), cx.reduce_motion());
                 this.refresh_terminal_files(window, cx);
-                this.assistant_layout.drag = None;
                 this.workspace_assistant_drag = None;
                 this.save_placement(cx);
                 cx.notify();
@@ -240,14 +320,49 @@ impl Nauterm {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        let Some(chat) = self.visible_chat().filter(|_| self.assistant_open()) else {
+        let Some(state) = self
+            .workspace_assistants
+            .get(&self.data.selected_workspace)
+            .filter(|state| state.open || state.amount > 0.)
+        else {
+            return body;
+        };
+        let Some(chat) = state.chat.as_ref() else {
             return body;
         };
         let p = chat.read(cx).palette();
         let dark =
             p.background.r * 0.2126 + p.background.g * 0.7152 + p.background.b * 0.0722 < 0.5;
+        let viewport = f32::from(window.viewport_size().width);
         let h = f32::from(window.viewport_size().height) - 44.;
-        let bounds = self.assistant_layout.placement.fit(w, h);
+        let layout = &self.assistant_layout;
+        let bounds = layout.placement.fit(w, h);
+        let workspace = self.workspace_assistant_scope();
+        let dock = Placement::dock(workspace, viewport, h, state.width);
+        let full = bounds.interpolate_dock(dock, layout.fraction());
+        let reveal = state.amount;
+        let frame = if reveal < 1. {
+            let icon = layout
+                .anchor
+                .get()
+                .unwrap_or(point(px(viewport - 24.), px(22.)));
+            let (right, top) = layout.stage.get().map_or((px(viewport), px(44.)), |stage| {
+                (stage.right(), stage.top())
+            });
+            full.flight(reveal, f32::from(right - icon.x), f32::from(icon.y - top))
+        } else {
+            full
+        };
+        let stage = layout.stage.clone();
+        let interactive = state.open && !layout.switching() && reveal >= 1.;
+        // Keep the chat at its natural width. Blend into the toolbar glyph
+        // before the animated surface gets too small for the composer.
+        let content = ((reveal - 0.50) * 2.).clamp(0., 1.);
+        let radius = if workspace {
+            12. * layout.fraction()
+        } else {
+            12.
+        };
         let owner = cx.weak_entity();
         div()
             .relative()
@@ -256,21 +371,32 @@ impl Nauterm {
             .h_full()
             .min_w_0()
             .min_h_0()
-            .overflow_hidden()
-            .child(body)
+            .on_prepaint(move |bounds, _, _| stage.set(Some(bounds)))
+            .child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .bottom_0()
+                    .left_0()
+                    .right(px(self.workspace_assistant_inset(window)))
+                    .flex()
+                    .overflow_hidden()
+                    .child(body),
+            )
             .child(
                 div()
                     .id("floating-assistant")
                     .absolute()
-                    .right(px(bounds.right))
-                    .top(px(bounds.top))
-                    .w(px(bounds.width))
-                    .h(px(bounds.height))
+                    .right(px(frame.right))
+                    .top(px(frame.top))
+                    .w(px(frame.width))
+                    .h(px(frame.height))
+                    .opacity((reveal * 5.).min(1.))
                     .flex()
                     .flex_col()
                     .min_h_0()
-                    .occlude()
-                    .rounded(px(12.))
+                    .when(interactive, |panel| panel.occlude())
+                    .rounded(px(radius))
                     .bg(p.background)
                     .border_1()
                     .border_color(p.border)
@@ -292,60 +418,110 @@ impl Nauterm {
                     ])
                     .child(
                         div()
+                            .relative()
                             .flex_1()
                             .min_h_0()
-                            .flex()
-                            .flex_col()
                             .overflow_hidden()
-                            .child(
-                                div()
-                                    .flex_shrink_0()
-                                    .cursor(Drag::Move.cursor())
-                                    .child(self.assistant_header(chat, cx))
-                                    .on_mouse_down(
-                                        MouseButton::Left,
-                                        cx.listener(move |this, e: &MouseDownEvent, _, cx| {
-                                            this.assistant_layout.drag =
-                                                Some((Drag::Move, e.position, bounds));
-                                            cx.stop_propagation();
-                                        }),
-                                    ),
-                            )
-                            .when(self.workspace_assistant_scope(), |element| {
-                                element.children(
-                                    self.ai_draft_banner(self.data.selected_workspace, cx),
+                            .when(content > 0., |surface| {
+                                surface.child(
+                                    div()
+                                        .absolute()
+                                        .left(px((frame.width - full.width) * 0.5))
+                                        .top(px((frame.height - full.height) * 0.5))
+                                        .w(px((full.width - 2.).max(0.)))
+                                        .h(px((full.height - 2.).max(0.)))
+                                        .opacity(content)
+                                        .flex()
+                                        .flex_col()
+                                        .child(
+                                            div()
+                                                .flex_shrink_0()
+                                                .cursor(Drag::Move.cursor())
+                                                .child(self.assistant_header(chat, cx))
+                                                .on_mouse_down(
+                                                    MouseButton::Left,
+                                                    cx.listener(
+                                                        move |this, e: &MouseDownEvent, _, cx| {
+                                                            this.assistant_layout.drag = Some((
+                                                                Drag::Move,
+                                                                e.position,
+                                                                bounds,
+                                                            ));
+                                                            cx.stop_propagation();
+                                                        },
+                                                    ),
+                                                ),
+                                        )
+                                        .when(self.workspace_assistant_scope(), |element| {
+                                            element.children(
+                                                self.ai_draft_banner(
+                                                    self.data.selected_workspace,
+                                                    cx,
+                                                ),
+                                            )
+                                        })
+                                        .child(div().flex_1().min_h_0().child(chat.clone())),
                                 )
                             })
-                            .child(div().flex_1().min_h_0().child(chat.clone())),
+                            .when(content < 1., |surface| {
+                                surface.child(
+                                    div()
+                                        .absolute()
+                                        .inset_0()
+                                        .flex()
+                                        .items_center()
+                                        .justify_center()
+                                        .opacity(1. - content)
+                                        .child(
+                                            crate::assets::icon(IconName::Sparkles)
+                                                .size(px(14. + 24. * reveal))
+                                                .text_color(p.accent),
+                                        ),
+                                )
+                            })
+                            .when(!interactive && content > 0., |surface| {
+                                surface.child(div().absolute().inset_0().occlude())
+                            }),
                     )
-                    .children(Drag::CORNERS.map(|corner| {
-                        div()
-                            .absolute()
-                            .size(px(20.))
-                            .map(|grip| {
-                                if corner.left() {
-                                    grip.left(px(-6.))
-                                } else {
-                                    grip.right(px(-6.))
-                                }
-                            })
-                            .map(|grip| {
-                                if corner.top() {
-                                    grip.top(px(-6.))
-                                } else {
-                                    grip.bottom(px(-6.))
-                                }
-                            })
-                            .occlude()
-                            .cursor(corner.cursor())
-                            .on_mouse_down(
-                                MouseButton::Left,
-                                cx.listener(move |this, e: &MouseDownEvent, _, cx| {
-                                    this.assistant_layout.drag = Some((corner, e.position, bounds));
-                                    cx.stop_propagation();
-                                }),
-                            )
-                    })),
+                    .children(Drag::CORNERS.into_iter().filter(move |_| interactive).map(
+                        |corner| {
+                            div()
+                                .absolute()
+                                .size(px(20.))
+                                .map(|grip| {
+                                    if corner.left() {
+                                        grip.left(px(-6.))
+                                    } else {
+                                        grip.right(px(-6.))
+                                    }
+                                })
+                                .map(|grip| {
+                                    if corner.top() {
+                                        grip.top(px(-6.))
+                                    } else {
+                                        grip.bottom(px(-6.))
+                                    }
+                                })
+                                .occlude()
+                                .cursor(corner.cursor())
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(move |this, e: &MouseDownEvent, _, cx| {
+                                        this.assistant_layout.drag =
+                                            Some((corner, e.position, bounds));
+                                        cx.stop_propagation();
+                                    }),
+                                )
+                        },
+                    ))
+                    // Fly above the editor drawer on the way to the title bar.
+                    .map(|panel| {
+                        if reveal < 1. {
+                            deferred(panel).into_any_element()
+                        } else {
+                            panel.into_any_element()
+                        }
+                    }),
             )
             .child(
                 canvas(
@@ -399,7 +575,65 @@ impl Nauterm {
 
 #[cfg(test)]
 mod tests {
-    use super::{Drag, Placement};
+    use super::{Drag, Duration, Instant, PanelState, Placement, Transition};
+
+    #[test]
+    fn flight_reverses_at_the_same_frame_and_targets_the_title_bar() {
+        let base = Placement::default()
+            .drag(Drag::Move, -240., 36., 1250., 840.)
+            .drag(Drag::BottomLeft, -55., 42., 1250., 840.);
+        let start = Instant::now();
+        let duration = Duration::from_millis(260);
+        for icon_right in [50., 92.] {
+            let frame = |amount| base.flight(amount, icon_right, -22.);
+            let mut motion = Transition::ease_in_out(1.);
+            motion.set(0., start, duration, false);
+            let (half, active) = motion.set(0., start + duration / 2, duration, false);
+            assert!(active);
+            let middle = frame(half);
+            assert!(middle.width < base.width && middle.height < base.height);
+            assert!(middle.right > icon_right && middle.right < base.right);
+            let (reversed, _) = motion.set(1., start + duration / 2, duration, false);
+            assert_eq!(frame(reversed), middle);
+            assert_eq!(frame(motion.value(start + duration * 2)), base);
+            let end = frame(0.);
+            assert!((end.right + end.width * 0.5 - icon_right).abs() < 0.001);
+            assert!((end.top + end.height * 0.5 + 22.).abs() < 0.001);
+        }
+    }
+
+    #[test]
+    fn dock_handoff_interpolates_both_layouts_and_preserves_floating_bounds() {
+        let start = Instant::now();
+        let mut state = PanelState::default();
+        state.placement.right = 182.;
+        state.placement.top = 90.;
+        let saved = state.placement;
+        state.toggle(start, false);
+        assert!(state.floating() && state.switching());
+        let floating = state.placement;
+        state.advance(start + Duration::from_millis(90), false);
+        for (workspace, right, height, width) in [(true, 0., 800., 360.), (false, 8., 784., 352.)] {
+            let dock = Placement::dock(workspace, 1280., 800., 360.);
+            assert_eq!(
+                (dock.right, dock.height, dock.width),
+                (right, height, width)
+            );
+            let middle = floating.interpolate_dock(dock, state.fraction());
+            assert_eq!(middle.height, (floating.height + height) * 0.5);
+            assert_eq!(middle.right, (floating.right + right) * 0.5);
+        }
+        state.toggle(start + Duration::from_millis(90), false);
+        assert_eq!(state.fraction(), 0.5);
+        state.advance(start + Duration::from_millis(300), false);
+        assert!(!state.switching());
+        assert_eq!(state.placement, saved);
+        state.toggle(start + Duration::from_millis(310), true);
+        assert!(!state.switching());
+        assert_eq!(state.fraction(), 1.);
+        assert_eq!(state.placement, floating);
+    }
+
     #[test]
     fn floating_panel_stays_reachable_and_resizes_from_its_corner() {
         let initial = Placement::default().fit(1200., 800.);

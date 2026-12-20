@@ -95,8 +95,17 @@ class _AiPanelPlacement {
   }
 }
 
-class _AiFloatingPanel extends StatefulWidget {
-  const _AiFloatingPanel({
+/// Keep a single chat mounted while it moves between the dock and the floating
+/// frame. Only the painted panel shrinks on minimize, never the chat layout.
+class _AiPanelLayer extends StatefulWidget {
+  const _AiPanelLayer({
+    required super.key,
+    required this.anchor,
+    required this.open,
+    required this.floating,
+    required this.terminal,
+    required this.toolsOpen,
+    required this.dock,
     required this.bounds,
     required this.colors,
     required this.onResize,
@@ -104,20 +113,64 @@ class _AiFloatingPanel extends StatefulWidget {
     required this.child,
   });
 
-  final Rect bounds;
+  final GlobalKey anchor;
+  final bool open, floating, terminal, toolsOpen;
+  final Rect dock, bounds;
   final _AiAssistantColors colors;
   final void Function(Rect start, Alignment corner, Offset delta) onResize;
   final VoidCallback onResizeEnd;
   final Widget child;
 
   @override
-  State<_AiFloatingPanel> createState() => _AiFloatingPanelState();
+  State<_AiPanelLayer> createState() => _AiPanelLayerState();
 }
 
-class _AiFloatingPanelState extends State<_AiFloatingPanel> {
+class _AiPanelLayerState extends State<_AiPanelLayer>
+    with TickerProviderStateMixin {
+  static const _flightDuration = Duration(milliseconds: 260);
   static const _outset = 6.0;
-  static const _radius = BorderRadius.all(Radius.circular(12));
+  late final _visibility = AnimationController(
+    vsync: this,
+    value: widget.open ? 1 : 0,
+  );
+  late final _placement = AnimationController(
+    vsync: this,
+    value: widget.floating ? 1 : 0,
+  );
   ({Rect bounds, Offset pointer})? _start;
+
+  @override
+  void didUpdateWidget(_AiPanelLayer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.floating != oldWidget.floating) {
+      _placement.animateTo(
+        widget.floating ? 1 : 0,
+        duration: widget.open && oldWidget.open
+            ? _workspacePanelTransitionDuration
+            : Duration.zero,
+      );
+    }
+    if (widget.open != oldWidget.open) {
+      // Switching between docked tools replaces the content in place.
+      final replace =
+          !widget.floating && (widget.toolsOpen || oldWidget.toolsOpen);
+      _visibility.animateTo(
+        widget.open ? 1 : 0,
+        duration: replace
+            ? Duration.zero
+            : widget.floating
+            ? _flightDuration
+            : _workspacePanelTransitionDuration,
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _visibility.dispose();
+    _placement.dispose();
+    super.dispose();
+  }
 
   void _endResize() {
     if (_start == null) return;
@@ -125,44 +178,138 @@ class _AiFloatingPanelState extends State<_AiFloatingPanel> {
     widget.onResizeEnd();
   }
 
+  Offset _iconCenter() {
+    final icon = widget.anchor.currentContext?.findRenderObject();
+    final stage = context.findRenderObject();
+    if (icon is RenderBox &&
+        icon.hasSize &&
+        stage is RenderBox &&
+        stage.hasSize) {
+      return stage.globalToLocal(
+        icon.localToGlobal(icon.size.center(Offset.zero)),
+      );
+    }
+    return widget.bounds.topRight;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    return Stack(
+      fit: StackFit.expand,
+      clipBehavior: Clip.none,
+      children: [
+        AnimatedBuilder(
+          animation: Listenable.merge([_visibility, _placement]),
+          child: RepaintBoundary(child: widget.child),
+          builder: (context, child) {
+            final reveal = reduced
+                ? (widget.open ? 1.0 : 0.0)
+                : _workspacePanelTransitionCurve.transform(_visibility.value);
+            if (!widget.open && reveal == 0) return const SizedBox.shrink();
+            final floating = reduced
+                ? (widget.floating ? 1.0 : 0.0)
+                : _workspacePanelTransitionCurve.transform(_placement.value);
+            final frame = Rect.lerp(widget.dock, widget.bounds, floating)!;
+            final fly = widget.floating && reveal < 1;
+            final scale = fly ? .04 + .96 * reveal : 1.0;
+            final center = fly
+                ? Offset.lerp(_iconCenter(), frame.center, reveal)! +
+                      Offset(0, frame.height * .18 * reveal * (1 - reveal))
+                : frame.center + Offset((1 - reveal) * frame.width, 0);
+            return Positioned.fromRect(
+              rect: Rect.fromCenter(
+                center: center,
+                width: frame.width,
+                height: frame.height,
+              ).inflate(_outset),
+              child: IgnorePointer(
+                ignoring:
+                    !widget.open ||
+                    reveal < 1 ||
+                    (!reduced && _placement.isAnimating),
+                child: Opacity(
+                  opacity: fly ? math.min(1.0, reveal * 5) : 1,
+                  child: Transform.scale(
+                    scale: scale,
+                    child: _frame(child!, floating),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _frame(Widget child, double floating) {
     final dark =
         ThemeData.estimateBrightnessForColor(widget.colors.background) ==
         Brightness.dark;
-    return Positioned.fromRect(
-      rect: widget.bounds.inflate(_outset),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(_outset),
-            child: Container(
-              clipBehavior: Clip.antiAlias,
-              decoration: BoxDecoration(
-                borderRadius: _radius,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: dark ? .30 : .12),
-                    blurRadius: 14,
-                    spreadRadius: -3,
-                    offset: const Offset(0, 4),
+    final radius = BorderRadius.circular(12 * (widget.terminal ? 1 : floating));
+    final inset = widget.terminal ? 1 - floating : 0.0;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(_outset),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (!widget.floating)
+                SizedBox.expand(
+                  key: ValueKey(
+                    widget.terminal
+                        ? 'terminal-tools-region'
+                        : 'ai-assistant-region',
                   ),
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: dark ? .16 : .06),
-                    blurRadius: 4,
-                    spreadRadius: -1,
-                    offset: const Offset(0, 1),
+                ),
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  4 * inset,
+                  8 * inset,
+                  8 * inset,
+                  8 * inset,
+                ),
+                child: Container(
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    borderRadius: radius,
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(
+                          alpha: floating * (dark ? .30 : .12),
+                        ),
+                        blurRadius: 14,
+                        spreadRadius: -3,
+                        offset: const Offset(0, 4),
+                      ),
+                      BoxShadow(
+                        color: Colors.black.withValues(
+                          alpha: floating * (dark ? .16 : .06),
+                        ),
+                        blurRadius: 4,
+                        spreadRadius: -1,
+                        offset: const Offset(0, 1),
+                      ),
+                    ],
                   ),
-                ],
+                  foregroundDecoration: BoxDecoration(
+                    borderRadius: radius,
+                    border: Border.all(
+                      color: widget.colors.border.withValues(
+                        alpha: floating * widget.colors.border.a,
+                      ),
+                    ),
+                  ),
+                  child: child,
+                ),
               ),
-              foregroundDecoration: BoxDecoration(
-                borderRadius: _radius,
-                border: Border.all(color: widget.colors.border),
-              ),
-              child: widget.child,
-            ),
+            ],
           ),
+        ),
+        if (widget.floating)
           // Keep the grips outside the rounded clip and away from the controls.
           for (final (name, corner) in const [
             ('top-left', Alignment.topLeft),
@@ -197,14 +344,14 @@ class _AiFloatingPanelState extends State<_AiFloatingPanel> {
                 ),
               ),
             ),
-        ],
-      ),
+      ],
     );
   }
 }
 
 class _AiActivityIndicator extends StatelessWidget {
   const _AiActivityIndicator({
+    super.key,
     required this.chat,
     required this.open,
     required this.child,

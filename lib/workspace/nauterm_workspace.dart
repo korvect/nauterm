@@ -501,6 +501,7 @@ class _NautermWorkspaceState extends ConsumerState<NautermWorkspace>
   bool _quickConnectDialogOpen = false;
   bool _aiAssistantResizing = false;
   final _aiPlacement = _AiPanelPlacement();
+  final _aiToolbarAnchor = GlobalKey(debugLabel: 'ai-toolbar-anchor');
   bool _isClosing = false;
   Future<void>? _flushAndCloseFuture;
   WorkspaceStateStore? _workspaceStateStore;

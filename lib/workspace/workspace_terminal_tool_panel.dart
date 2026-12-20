@@ -227,6 +227,7 @@ class _AiAssistantPanel extends StatefulWidget {
     required this.onMinimize,
     required this.appActions,
     required this.terminalTools,
+    required this.hideAssistantTool,
     this.terminalToolMode = _TerminalToolPanelMode.ai,
     this.onTerminalToolModeChanged,
     required this.terminalControllerResolver,
@@ -267,6 +268,7 @@ class _AiAssistantPanel extends StatefulWidget {
   final VoidCallback onDragEnd, onToggleFloat, onMinimize;
   final Map<String, AiActionHandler> appActions;
   final bool terminalTools;
+  final bool hideAssistantTool;
   final _TerminalToolPanelMode terminalToolMode;
   final ValueChanged<_TerminalToolPanelMode>? onTerminalToolModeChanged;
   final TerminalController? Function() terminalControllerResolver;
@@ -1126,7 +1128,10 @@ class _AiAssistantPanelState extends State<_AiAssistantPanel> {
     return LayoutBuilder(
       key: const ValueKey('terminal-tool-mode-strip'),
       builder: (context, constraints) {
-        const modes = _TerminalToolPanelMode.values;
+        final modes = _TerminalToolPanelMode.values.where(
+          (mode) =>
+              !widget.hideAssistantTool || mode != _TerminalToolPanelMode.ai,
+        );
         // Measure only the space left after the conversation and panel actions.
         final slots =
             ((constraints.maxWidth + _headerButtonGap) /

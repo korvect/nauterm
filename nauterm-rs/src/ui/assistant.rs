@@ -352,13 +352,24 @@ impl Nauterm {
             self.workspace_assistant_drag = None;
         }
         let visible = self.assistant_open();
-        let terminal = if visible && !workspace_page {
+        let floating = self.assistant_layout.floating();
+        let animating_out = floating
+            && !visible
+            && self
+                .workspace_assistants
+                .get(&self.data.selected_workspace)
+                .is_some_and(|state| state.amount > 0.);
+        let terminal = if (visible || animating_out) && !workspace_page {
             self.assistant_terminal_context(window, cx)
         } else {
             None
         };
         let now = Instant::now();
         let reduced = cx.reduce_motion();
+        self.assistant_layout.advance(now, reduced);
+        if self.assistant_layout.switching() {
+            window.request_animation_frame();
+        }
         let choices = visible.then(|| self.ai_terminals(cx));
         let files = self.assistant_files().is_some();
         for (id, state) in &mut self.workspace_assistants {
@@ -366,7 +377,7 @@ impl Nauterm {
             let (amount, moving) = state.motion.set(
                 if state.open { 1. } else { 0. },
                 now,
-                Duration::from_millis(180),
+                Duration::from_millis(if floating { 260 } else { 180 }),
                 reduced,
             );
             state.amount = amount;
@@ -386,7 +397,7 @@ impl Nauterm {
                             None => state.workspace_actions.clone(),
                         };
                     }
-                    let source = if show {
+                    let source = if selected && (visible || animating_out) {
                         terminal.as_ref().map(|(source, _)| source.clone())
                     } else {
                         None
@@ -403,7 +414,7 @@ impl Nauterm {
         }
     }
     pub(super) fn workspace_assistant_inset(&self, window: &Window) -> f32 {
-        if self.assistant_layout.floating() || !self.workspace_assistant_scope() {
+        if !self.workspace_assistant_scope() {
             return 0.;
         }
         let Some(state) = self.workspace_assistants.get(&self.data.selected_workspace) else {
@@ -411,7 +422,7 @@ impl Nauterm {
         };
         let geometry = geometry(f32::from(window.viewport_size().width), state.width);
         if geometry.separate && self.editor.is_none() && !self.child_drawer_open {
-            geometry.width * state.amount
+            geometry.width * state.amount * (1. - self.assistant_layout.fraction())
         } else {
             0.
         }
@@ -423,7 +434,7 @@ impl Nauterm {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        if self.assistant_layout.floating() {
+        if self.assistant_layout.floating() || self.assistant_layout.switching() {
             return self.floating_assistant(body, available, window, cx);
         }
         if !self.workspace_assistant_scope() {

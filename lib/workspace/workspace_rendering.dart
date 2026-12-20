@@ -46,6 +46,7 @@ extension _NautermWorkspaceRendering on _NautermWorkspaceState {
         updateNotice: _updateNotice,
         onUpdateDetails: _showUpdateDetails,
         aiConversation: _selectedWorkspace.aiConversation,
+        aiToolbarAnchor: _aiToolbarAnchor,
         aiAssistantAvailable: aiAssistantAvailable,
         aiAssistantOpen: assistantOpen,
         onAiAssistant: () => _toggleAiAssistant(selectedTerminalTab),
@@ -1163,8 +1164,8 @@ extension _NautermWorkspaceRendering on _NautermWorkspaceState {
         final narrow = availableWidth < 900;
         final floating = _aiPlacement.floating;
         final dockedAi = _assistantDocked;
-        final dockOpen =
-            dockedAi || (terminalPageActive && selectedTerminalTab.toolsOpen);
+        final toolsOpen = terminalPageActive && selectedTerminalTab.toolsOpen;
+        final dockOpen = dockedAi || toolsOpen;
         final area = Size(availableWidth, constraints.maxHeight);
         final bounds = _aiPlacement.bounds(area);
         final maximumPanelWidth = terminalPageActive
@@ -1176,10 +1177,12 @@ extension _NautermWorkspaceRendering on _NautermWorkspaceState {
         final toolTab = !dockedAi && terminalPageActive
             ? selectedTerminalTab
             : null;
-        final panelWidth =
-            (toolTab?.toolPanelWidth ?? _selectedWorkspace.aiAssistantWidth)
-                .clamp(minimumPanelWidth, maximumPanelWidth)
-                .toDouble();
+        final assistantWidth = _selectedWorkspace.aiAssistantWidth
+            .clamp(minimumPanelWidth, maximumPanelWidth)
+            .toDouble();
+        final panelWidth = (toolTab?.toolPanelWidth ?? assistantWidth)
+            .clamp(minimumPanelWidth, maximumPanelWidth)
+            .toDouble();
         void resizePanel(double delta) {
           _setWorkspaceState(() {
             final width = (panelWidth - delta)
@@ -1218,15 +1221,16 @@ extension _NautermWorkspaceRendering on _NautermWorkspaceState {
 
         Widget assistantPanel({
           required bool terminalTools,
-          bool floating = false,
+          bool isChat = false,
         }) {
+          final isFloating = floating && isChat;
           final terminalController = terminalPageActive
               ? _aiTerminalController(selectedTerminalTab)
               : null;
           final sshProfile = terminalController?.sshProfile;
           return _AiAssistantResizablePanel(
             colors: aiAssistantColors,
-            floating: floating,
+            floating: isFloating,
             onResize: resizePanel,
             onResizeStart: () => setPanelResizing(true),
             onResizeEnd: () => setPanelResizing(false),
@@ -1234,7 +1238,8 @@ extension _NautermWorkspaceRendering on _NautermWorkspaceState {
             child: _AiAssistantPanel(
               colors: aiAssistantColors,
               conversation: aiConversation,
-              floating: floating,
+              floating: isFloating,
+              hideAssistantTool: floating,
               onDrag: (delta) {
                 setPanelResizing(true);
                 _setWorkspaceState(() => _aiPlacement.move(area, delta));
@@ -1250,7 +1255,7 @@ extension _NautermWorkspaceRendering on _NautermWorkspaceState {
               workspaceScope: _workspaceAssistantScope,
               appActions: _workspaceAiActions(aiConversation),
               terminalTools: terminalTools,
-              terminalToolMode: terminalTools && !dockedAi
+              terminalToolMode: !isChat
                   ? selectedTerminalTab!.toolPanelMode
                   : _TerminalToolPanelMode.ai,
               onTerminalToolModeChanged:
@@ -1408,17 +1413,21 @@ extension _NautermWorkspaceRendering on _NautermWorkspaceState {
         );
         final separatePanel = terminalPageActive || !narrow;
         final bodyRightInset = dockOpen && separatePanel ? panelWidth : 0.0;
+        final slideDuration =
+            _aiAssistantResizing || MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : _workspacePanelTransitionDuration;
         return ColoredBox(
           color: terminalPageActive
               ? aiAssistantColors.canvasBackground
               : context.nautermPalette.background,
           child: Stack(
             fit: StackFit.expand,
+            // The flight ends above this workspace, inside the title bar.
+            clipBehavior: Clip.none,
             children: [
               AnimatedPositioned(
-                duration: _aiAssistantResizing
-                    ? Duration.zero
-                    : _workspacePanelTransitionDuration,
+                duration: slideDuration,
                 curve: _workspacePanelTransitionCurve,
                 top: 0,
                 left: 0,
@@ -1426,72 +1435,54 @@ extension _NautermWorkspaceRendering on _NautermWorkspaceState {
                 bottom: 0,
                 child: workspaceBody,
               ),
-              AnimatedPositioned(
-                duration: _aiAssistantResizing
-                    ? Duration.zero
-                    : _workspacePanelTransitionDuration,
-                curve: _workspacePanelTransitionCurve,
-                top: 0,
-                right: dockOpen
-                    ? (separatePanel ? 0 : drawerWidth)
-                    : -panelWidth,
-                bottom: 0,
-                width: panelWidth,
-                child: Material(
-                  type: MaterialType.canvas,
-                  color: Colors.transparent,
-                  clipBehavior: Clip.antiAlias,
+              if (terminalPageActive && !dockedAi)
+                AnimatedPositioned(
+                  duration: slideDuration,
+                  curve: _workspacePanelTransitionCurve,
+                  top: 0,
+                  right: toolsOpen ? 0 : -panelWidth,
+                  bottom: 0,
+                  width: panelWidth,
                   child: AnimatedSwitcher(
-                    duration: _workspacePanelTransitionDuration,
-                    reverseDuration: _workspacePanelTransitionDuration,
-                    switchInCurve: Curves.linear,
-                    switchOutCurve: Curves.linear,
-                    layoutBuilder: (currentChild, previousChildren) => Stack(
-                      fit: StackFit.expand,
-                      children: [...previousChildren, ?currentChild],
-                    ),
+                    duration: slideDuration,
                     transitionBuilder: (child, animation) => child,
-                    child: dockOpen
-                        ? KeyedSubtree(
-                            key: terminalPageActive
-                                ? const ValueKey('terminal-tools-region')
-                                : const ValueKey('ai-assistant-region'),
-                            child: terminalPageActive
-                                ? Padding(
-                                    padding: const EdgeInsets.fromLTRB(
-                                      4,
-                                      8,
-                                      8,
-                                      8,
-                                    ),
-                                    child: assistantPanel(terminalTools: true),
-                                  )
-                                : narrow
-                                ? assistantPanel(terminalTools: false)
-                                : ColoredBox(
-                                    color: aiAssistantColors.background,
-                                    child: assistantPanel(terminalTools: false),
-                                  ),
+                    child: toolsOpen
+                        ? Padding(
+                            key: const ValueKey('terminal-tools-region'),
+                            padding: const EdgeInsets.fromLTRB(4, 8, 8, 8),
+                            child: assistantPanel(terminalTools: true),
                           )
-                        : const SizedBox.expand(
-                            key: ValueKey('assistant-panel-closed'),
-                          ),
+                        : const SizedBox.expand(),
                   ),
                 ),
-              ),
-              if (floating && aiAssistantOpen)
-                _AiFloatingPanel(
-                  bounds: bounds,
-                  colors: aiAssistantColors,
-                  onResize: (start, corner, delta) {
-                    setPanelResizing(true);
-                    _setWorkspaceState(
-                      () => _aiPlacement.resize(area, start, corner, delta),
-                    );
-                  },
-                  onResizeEnd: savePlacement,
-                  child: assistantPanel(terminalTools: false, floating: true),
+              _AiPanelLayer(
+                key: ObjectKey(aiConversation),
+                anchor: _aiToolbarAnchor,
+                open: aiAssistantOpen,
+                floating: floating,
+                terminal: terminalPageActive,
+                toolsOpen: toolsOpen,
+                dock: Rect.fromLTWH(
+                  (separatePanel ? constraints.maxWidth : availableWidth) -
+                      assistantWidth,
+                  0,
+                  assistantWidth,
+                  constraints.maxHeight,
                 ),
+                bounds: bounds,
+                colors: aiAssistantColors,
+                onResize: (start, corner, delta) {
+                  setPanelResizing(true);
+                  _setWorkspaceState(
+                    () => _aiPlacement.resize(area, start, corner, delta),
+                  );
+                },
+                onResizeEnd: savePlacement,
+                child: assistantPanel(
+                  terminalTools: terminalPageActive && !floating,
+                  isChat: true,
+                ),
+              ),
             ],
           ),
         );
@@ -1756,7 +1747,7 @@ extension _NautermWorkspaceRendering on _NautermWorkspaceState {
 
   void _selectTerminalTool(_TerminalTab tab, _TerminalToolPanelMode mode) {
     if (mode == _TerminalToolPanelMode.ai) {
-      if (!_assistantDocked) _toggleAiAssistant(tab);
+      if (!_aiPlacement.floating && !_assistantDocked) _toggleAiAssistant(tab);
       return;
     }
     if (!_assistantDocked && tab.toolPanelMode == mode) return;

@@ -16,6 +16,7 @@ use crate::{
     typography::FontWeights,
     workspace::{ScopedSession, Sessions},
 };
+use gpui_kit::base::ElementExt;
 use gpui_kit::base::input::{InputEvent, InputState};
 use gpui_kit::{
     assets::IconName,
@@ -2917,6 +2918,10 @@ impl Nauterm {
                 bar.child(
                     div()
                         .relative()
+                        .on_prepaint({
+                            let anchor = self.assistant_layout.anchor.clone();
+                            move |bounds, _, _| anchor.set(Some(bounds.center()))
+                        })
                         .child(
                             Button::new("toggle-ai-assistant")
                                 .toolbar()

@@ -42,6 +42,7 @@ class _TopBar extends StatelessWidget {
     this.updateNotice,
     required this.onUpdateDetails,
     required this.aiConversation,
+    required this.aiToolbarAnchor,
     required this.aiAssistantAvailable,
     required this.aiAssistantOpen,
     required this.onAiAssistant,
@@ -72,6 +73,7 @@ class _TopBar extends StatelessWidget {
   final StartupUpdateNotice? updateNotice;
   final VoidCallback onUpdateDetails;
   final AiConversationController aiConversation;
+  final GlobalKey aiToolbarAnchor;
   final bool aiAssistantAvailable;
   final bool aiAssistantOpen;
   final VoidCallback onAiAssistant;
@@ -319,6 +321,7 @@ class _TopBar extends StatelessWidget {
                         ),
                       if (aiAssistantAvailable)
                         _AiActivityIndicator(
+                          key: aiToolbarAnchor,
                           chat: aiConversation,
                           open: aiAssistantOpen,
                           child: _TopBarIconButton(

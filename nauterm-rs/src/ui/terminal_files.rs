@@ -121,7 +121,7 @@ impl Nauterm {
         cx: &mut Context<Self>,
     ) {
         if mode == ToolMode::Ai {
-            if !self.terminal_assistant_docked() {
+            if !self.assistant_layout.floating() && !self.terminal_assistant_docked() {
                 self.toggle_assistant(window, cx);
             }
             return;
@@ -506,7 +506,8 @@ impl Nauterm {
         let p = Palette::terminal(tab.active().appearance(&self.data).palette());
         let tab_id = tab.id;
         let no_ssh = tab.active().ssh.is_none();
-        let visible = visible_tool_count(width, current == ToolMode::Ai);
+        let modes = tool_modes(self.assistant_layout.floating());
+        let visible = visible_tool_count(width, current == ToolMode::Ai).min(modes.len());
         let mut strip = div()
             .id("terminal-tool-mode-strip")
             .flex_1()
@@ -514,7 +515,7 @@ impl Nauterm {
             .flex()
             .items_center()
             .gap(px(toolbar::GAP));
-        for (mode, id, title, icon) in TOOL_MODES.into_iter().take(visible) {
+        for (mode, id, title, icon) in modes.iter().take(visible).cloned() {
             let button = toolbar::button(id, p)
                 .icon(icon)
                 .bg(if current == mode { p.control } else { rgba(0) })
@@ -528,7 +529,7 @@ impl Nauterm {
                 mode == ToolMode::Sftp && no_ssh,
             ));
         }
-        if visible == TOOL_MODES.len() {
+        if visible == modes.len() {
             return strip;
         }
         let owner = cx.weak_entity();
@@ -538,7 +539,7 @@ impl Nauterm {
                 .tooltip("workspace.terminalTools.more")
                 .dropdown_menu(move |menu, _, _| {
                     let mut menu = menu.palette(p).width(220.);
-                    for (mode, _, title, icon) in TOOL_MODES.into_iter().skip(visible) {
+                    for (mode, _, title, icon) in modes.iter().skip(visible).cloned() {
                         let owner = owner.clone();
                         menu = menu.item(
                             MenuItem::localized(title)
@@ -581,13 +582,24 @@ impl Nauterm {
             self.terminal_tab_element(tab, cx)
         };
         let docked = self.terminal_assistant_docked() && Some(tab.id) == self.active_terminal();
-        let mode = tab.tools.displayed_mode(docked);
-        let requested = if docked {
-            self.workspace_assistants[&tab.workspace].width
+        // During the handoff the overlay owns the only chat view.
+        let switching = self.assistant_layout.switching()
+            && !self.workspace_assistant_scope()
+            && Some(tab.id) == self.active_terminal()
+            && self.assistant_open();
+        let mode = tab.tools.displayed_mode(docked && !switching);
+        let viewport = f32::from(window.viewport_size().width);
+        let tool_width = panel_width(tab.tools.width, viewport);
+        let width = if docked || switching {
+            let dock = panel_width(self.workspace_assistants[&tab.workspace].width, viewport);
+            if switching && tab.tools.open {
+                dock + (tool_width - dock) * self.assistant_layout.fraction()
+            } else {
+                dock
+            }
         } else {
-            tab.tools.width
+            tool_width
         };
-        let width = panel_width(requested, f32::from(window.viewport_size().width));
         let open = tools_visible(docked || tab.tools.open, tab.show_sftp);
         let amount = crate::components::panel::width_transition(
             ("terminal-tools-motion", tab.id),
@@ -608,7 +620,11 @@ impl Nauterm {
             .bg(p.background)
             .flex()
             .child(div().flex_1().min_w_0().min_h_0().child(main))
-            .when(open || amount > 0., |view| {
+            .when(switching || open || amount > 0., |view| {
+                if switching && !tab.tools.open {
+                    let inset = (width + 8.) * (1. - self.assistant_layout.fraction());
+                    return view.child(div().w(px(inset)).flex_shrink_0());
+                }
                 let tab_id = tab.id;
                 let panel = div().size_full().flex().child(
                     div()
@@ -748,7 +764,7 @@ impl Nauterm {
         }
     }
 }
-const TOOLS_INSET: f32 = 8.;
+pub(super) const TOOLS_INSET: f32 = 8.;
 const TOOLS_BORDER: f32 = 1.;
 const TOOLBAR_PADDING: f32 = 8.;
 const TOOL_MODES: [(ToolMode, &str, &str, IconName); 6] = [
@@ -790,6 +806,10 @@ const TOOL_MODES: [(ToolMode, &str, &str, IconName); 6] = [
     ),
 ];
 
+fn tool_modes(floating: bool) -> &'static [(ToolMode, &'static str, &'static str, IconName)] {
+    &TOOL_MODES[usize::from(floating)..]
+}
+
 fn tools_content_width(width: f32) -> f32 {
     width - TOOLS_INSET - 2. * TOOLS_BORDER
 }
@@ -809,12 +829,23 @@ fn visible_tool_count(width: f32, assistant: bool) -> usize {
     }
 }
 
-fn panel_width(requested: f32, viewport: f32) -> f32 {
+pub(super) fn panel_width(requested: f32, viewport: f32) -> f32 {
     let maximum = (viewport - 480.).clamp(MIN_TOOLS_WIDTH, MAX_TOOLS_WIDTH);
     requested.clamp(maximum.min(280.), maximum)
 }
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn floating_assistant_is_absent_from_terminal_strip_and_overflow() {
+        use super::*;
+        let docked = tool_modes(false);
+        let floating = tool_modes(true);
+        assert_eq!(docked[0].0, ToolMode::Ai);
+        assert_eq!(floating.len() + 1, docked.len());
+        assert!(floating.iter().all(|item| item.0 != ToolMode::Ai));
+        assert!(floating.iter().zip(&docked[1..]).all(|(a, b)| a.0 == b.0));
+    }
+
     #[test]
     fn assistant_toolbar_reserves_both_action_groups_and_the_overflow_trigger() {
         use super::*;
