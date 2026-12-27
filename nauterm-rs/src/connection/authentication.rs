@@ -12,6 +12,7 @@ use crate::{
     },
 };
 use gpui_kit::component::Icon;
+use nauterm_core::ssh::AuthenticationCredentials;
 
 #[derive(Default)]
 pub(super) struct State {
@@ -40,22 +41,6 @@ impl State {
         self.busy = false;
     }
 }
-fn challenge_step(challenge: &nauterm_core::ssh::KeyboardInteractiveChallenge) -> Intervention {
-    if challenge
-        .prompts
-        .iter()
-        .any(|prompt| prompt.asks_for_password())
-        && !challenge
-            .prompts
-            .iter()
-            .any(|prompt| prompt.asks_for_verification_code())
-    {
-        Intervention::Password
-    } else {
-        Intervention::VerificationCode
-    }
-}
-
 impl Connection {
     pub(crate) fn uses_ssh_authentication(&self) -> bool {
         self.target.ssh().is_some()
@@ -148,8 +133,8 @@ impl Connection {
     }
 
     pub(super) fn auth_step(&self) -> Intervention {
-        if let Some(challenge) = &self.state.challenge {
-            return challenge_step(challenge);
+        if self.state.challenge.is_some() {
+            return Intervention::KeyboardInteractive;
         }
         if self
             .target
@@ -166,6 +151,7 @@ impl Connection {
         }
         match self.mode {
             AuthMode::Password => Intervention::Password,
+            AuthMode::Interactive => Intervention::KeyboardInteractive,
             AuthMode::PublicKey => Intervention::PublicKey,
         }
     }
@@ -174,21 +160,11 @@ impl Connection {
         self.state.challenge.is_none()
             && matches!(
                 self.auth_step(),
-                Intervention::Password | Intervention::PublicKey
+                Intervention::Password
+                    | Intervention::KeyboardInteractive
+                    | Intervention::PublicKey
             )
-            && self.allowed_mode(AuthMode::Password)
-            && self.allowed_mode(AuthMode::PublicKey)
-    }
-    pub(super) fn allowed_mode(&self, mode: AuthMode) -> bool {
-        self.state.credentials.as_ref().is_none_or(|(_, methods)| {
-            methods.iter().any(|method| {
-                method
-                    == match mode {
-                        AuthMode::Password => "password",
-                        AuthMode::PublicKey => "publickey",
-                    }
-            })
-        })
+            && AuthMode::choices(&self.state).count() > 1
     }
 
     pub(super) fn sync_challenge_inputs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -197,18 +173,28 @@ impl Connection {
             return;
         }
         self.challenge_id = challenge.map(|challenge| challenge.id);
-        self.challenge_inputs.clear();
         self.challenge_subscriptions.clear();
+        self.challenge_scroll = ScrollHandle::new();
+        for input in self.challenge_inputs.drain(..) {
+            input.update(cx, |input, cx| input.set_value("", window, cx));
+        }
         if let Some(challenge) = challenge {
             self.error = None;
             self.needs_auth_focus = true;
+            let id = challenge.id;
             for (index, prompt) in challenge.prompts.iter().enumerate() {
                 let input = cx.new(|cx| InputState::new(window, cx).masked(!prompt.echo));
                 self.challenge_subscriptions.push(cx.subscribe_in(
                     &input,
                     window,
                     move |this, _, event: &InputEvent, window, cx| {
-                        if matches!(event, InputEvent::PressEnter { .. }) {
+                        if this.state.challenge.as_ref().map(|item| item.id) != Some(id) {
+                            return;
+                        }
+                        if matches!(event, InputEvent::Focus) {
+                            this.challenge_scroll.scroll_to_item(index + 1);
+                            cx.notify();
+                        } else if matches!(event, InputEvent::PressEnter { .. }) {
                             if let Some(next) = this.challenge_inputs.get(index + 1) {
                                 next.update(cx, |input, cx| input.focus(window, cx));
                             } else {
@@ -220,6 +206,21 @@ impl Connection {
                 self.challenge_inputs.push(input);
             }
         }
+    }
+
+    pub(super) fn cancel_challenge(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(challenge) = self.state.challenge.take() else {
+            return;
+        };
+        let owner = self.attached.as_ref().and_then(WeakEntity::upgrade);
+        if let Some(session) = self
+            .session
+            .as_ref()
+            .or_else(|| owner.as_ref().map(|terminal| &terminal.read(cx).session))
+        {
+            let _ = session.respond_to_authentication(challenge.id, None);
+        }
+        self.sync_challenge_inputs(window, cx);
     }
 
     pub(super) fn can_save_connection(&self) -> bool {
@@ -255,6 +256,7 @@ impl Connection {
         }
         match self.mode {
             AuthMode::Password => !self.password.read(cx).value().is_empty(),
+            AuthMode::Interactive => self.state.keyboard_interactive_request().is_some(),
             AuthMode::PublicKey => self
                 .auth
                 .catalog
@@ -285,16 +287,15 @@ impl Connection {
                 .as_ref()
                 .or_else(|| owner.as_ref().map(|terminal| &terminal.read(cx).session))
                 .ok_or_else(|| anyhow::anyhow!("The connection is no longer active."))
-                .and_then(|session| session.respond_to_authentication(challenge.id, responses));
+                .and_then(|session| {
+                    session.respond_to_authentication(challenge.id, Some(responses))
+                });
             match result {
                 Ok(()) => {
-                    for input in &self.challenge_inputs {
-                        input.update(cx, |input, cx| input.set_value("", window, cx));
-                    }
                     self.state.challenge = None;
+                    self.state.notices.clear();
                     self.state.phase = Phase::Connecting;
-                    self.challenge_inputs.clear();
-                    self.challenge_subscriptions.clear();
+                    self.sync_challenge_inputs(window, cx);
                     self.error = None;
                 }
                 Err(error) => self.error = Some(error.to_string()),
@@ -334,9 +335,19 @@ impl Connection {
             return;
         }
         options.username = self.username.read(cx).value().trim().to_owned();
-        let save = save && self.auth.binding.is_some();
-        self.auth.save = Some(save);
         let credential = match self.mode {
+            AuthMode::Interactive => {
+                if let Some(id) = self.state.keyboard_interactive_request() {
+                    self.password
+                        .update(cx, |input, cx| input.set_value("", window, cx));
+                    self.send_credentials(
+                        id,
+                        AuthenticationCredentials::keyboard_interactive(),
+                        cx,
+                    );
+                }
+                return;
+            }
             AuthMode::Password => {
                 Credential::Password(Zeroizing::new(self.password.read(cx).value().to_string()))
             }
@@ -360,6 +371,8 @@ impl Connection {
                 }
             }
         };
+        let save = save && self.auth.binding.is_some();
+        self.auth.save = Some(save);
         self.resolve_authentication(options, credential, save, window, cx);
     }
 
@@ -433,6 +446,30 @@ impl Connection {
         }));
         cx.notify();
     }
+    fn send_credentials(
+        &mut self,
+        id: u64,
+        credentials: AuthenticationCredentials,
+        cx: &mut Context<Self>,
+    ) {
+        let owner = self.attached.as_ref().and_then(WeakEntity::upgrade);
+        let result = self
+            .session
+            .as_ref()
+            .or_else(|| owner.as_ref().map(|terminal| &terminal.read(cx).session))
+            .ok_or_else(|| anyhow::anyhow!("The connection is no longer active."))
+            .and_then(|session| session.respond_to_credentials(id, credentials));
+        match result {
+            Ok(()) => {
+                self.state.credentials = None;
+                self.state.phase = Phase::Connecting;
+                self.error = None;
+            }
+            Err(error) => self.error = Some(error.to_string()),
+        }
+        cx.notify();
+    }
+
     fn finish_authentication(
         &mut self,
         options: SshOptions,
@@ -447,42 +484,29 @@ impl Connection {
             input.update(cx, |input, cx| input.set_value("", window, cx));
         }
         if let Some((id, _)) = self.state.credentials.as_ref() {
-            let owner = self.attached.as_ref().and_then(WeakEntity::upgrade);
-            let result = (|| -> anyhow::Result<()> {
-                let session = self
-                    .session
-                    .as_ref()
-                    .or_else(|| owner.as_ref().map(|terminal| &terminal.read(cx).session))
-                    .ok_or_else(|| anyhow::anyhow!("The connection is no longer active."))?;
-                let optional = |secret: &str| (!secret.is_empty()).then(|| secret.to_owned());
-                session.respond_to_credentials(
-                    *id,
-                    nauterm_core::ssh::AuthenticationCredentials {
-                        method: if options.private_key.is_empty() {
-                            "password"
-                        } else {
-                            "publickey"
-                        }
-                        .into(),
-                        password: optional(&options.password),
-                        private_key: optional(&options.private_key),
-                        certificate: optional(&options.certificate),
-                        passphrase: optional(&crate::fido2::authentication(
-                            &options.passphrase,
-                            &options.fido2_pin,
-                        )?),
-                    },
-                )
-            })();
-            match result {
-                Ok(()) => {
-                    self.state.credentials = None;
-                    self.state.phase = Phase::Connecting;
-                    self.error = None;
+            let optional = |secret: &str| (!secret.is_empty()).then(|| secret.to_owned());
+            let passphrase =
+                match crate::fido2::authentication(&options.passphrase, &options.fido2_pin) {
+                    Ok(passphrase) => passphrase,
+                    Err(error) => {
+                        self.error = Some(error.to_string());
+                        cx.notify();
+                        return;
+                    }
+                };
+            let credentials = AuthenticationCredentials {
+                method: if options.private_key.is_empty() {
+                    "password"
+                } else {
+                    "publickey"
                 }
-                Err(error) => self.error = Some(error.to_string()),
-            }
-            cx.notify();
+                .into(),
+                password: optional(&options.password),
+                private_key: optional(&options.private_key),
+                certificate: optional(&options.certificate),
+                passphrase: optional(&passphrase),
+            };
+            self.send_credentials(*id, credentials, cx);
         } else {
             self.start(window, cx);
         }
@@ -655,11 +679,12 @@ impl Connection {
     }
     pub(super) fn authentication_footer(&self, cx: &mut Context<Self>) -> AnyElement {
         let can_continue = self.can_authenticate(cx);
-        let unlock = self.state.challenge.is_some()
-            || matches!(
-                self.auth_step(),
-                Intervention::SecurityKeyPin | Intervention::Passphrase
-            );
+        let unlock = matches!(
+            self.auth_step(),
+            Intervention::SecurityKeyPin
+                | Intervention::Passphrase
+                | Intervention::KeyboardInteractive
+        );
         if unlock || self.auth.binding.is_none() || self.auth.save.is_some() {
             let label = if !unlock && self.auth.save == Some(true) && self.can_save_connection() {
                 "workspace.label.continueSave"
@@ -706,5 +731,44 @@ impl Connection {
                 },
             )
             .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod method_tests {
+    use super::super::{AuthMode, ConnectionState, Phase};
+
+    #[test]
+    fn connection_choices_follow_live_request_in_display_order() {
+        use AuthMode::*;
+        let mut state = ConnectionState {
+            phase: Phase::Authentication,
+            ..Default::default()
+        };
+        let choices = |state: &ConnectionState| {
+            AuthMode::choices(state)
+                .map(|(mode, _)| mode)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(choices(&state), [Password, PublicKey]);
+        for (offered, expected) in [
+            (
+                vec!["publickey", "keyboard-interactive", "password"],
+                vec![Password, Interactive, PublicKey],
+            ),
+            (
+                vec!["keyboard-interactive", "password"],
+                vec![Password, Interactive],
+            ),
+            (
+                vec!["publickey", "keyboard-interactive"],
+                vec![Interactive, PublicKey],
+            ),
+            (vec!["password"], vec![Password]),
+            (vec!["publickey"], vec![PublicKey]),
+        ] {
+            state.credentials = Some((3, offered.into_iter().map(String::from).collect()));
+            assert_eq!(choices(&state), expected);
+        }
     }
 }

@@ -987,9 +987,13 @@ impl Session {
         Ok(())
     }
 
-    pub(crate) fn respond_to_authentication(&self, id: u64, responses: Vec<String>) -> Result<()> {
+    pub(crate) fn respond_to_authentication(
+        &self,
+        id: u64,
+        responses: Option<Vec<String>>,
+    ) -> Result<()> {
         ensure!(
-            sessions(|manager| manager.respond_to_authentication(self.id, id, Some(responses)))?,
+            sessions(|manager| manager.respond_to_authentication(self.id, id, responses))?,
             "The authentication challenge is no longer active."
         );
         Ok(())

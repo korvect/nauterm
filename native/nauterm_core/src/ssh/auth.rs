@@ -100,6 +100,7 @@ pub(crate) struct HostKeyVerification {
     pending: Arc<Mutex<Option<SessionEvent>>>,
     host_key_seen: Arc<AtomicBool>,
     interaction: Option<AuthenticationInteraction>,
+    auth_socket: Arc<Mutex<Option<tokio::net::TcpStream>>>,
 }
 
 impl HostKeyVerification {
@@ -107,6 +108,18 @@ impl HostKeyVerification {
         Self {
             interaction: Some(interaction),
             ..Self::default()
+        }
+    }
+
+    // russh waits exclusively for AuthInfoResponse while a prompt is open.
+    // Observe EOF without consuming any of its SSH bytes. If we cannot duplicate
+    // the socket, the existing session-close and timeout paths still apply.
+    pub(super) fn watch_auth_socket(&self, stream: &tokio::net::TcpStream) {
+        if self.interaction.is_some() {
+            *self.auth_socket.lock().unwrap() = socket2::SockRef::from(stream)
+                .try_clone()
+                .and_then(|socket| tokio::net::TcpStream::from_std(socket.into()))
+                .ok();
         }
     }
 
@@ -617,6 +630,8 @@ pub(crate) async fn authenticate<H: client::Handler>(
     wakeup: &Arc<Mutex<Option<WakeupCallback>>>,
     host_key_verification: &HostKeyVerification,
 ) -> Result<(), String> {
+    // Drop the observer as soon as authentication ends, even on cancellation.
+    let auth_socket = host_key_verification.auth_socket.lock().unwrap().take();
     // The C ABI maps empty credential strings to None. Keep the direct Rust
     // callers equivalent: an unconfigured key/certificate must not select that
     // authentication method, and an absent passphrase must still prompt.
@@ -685,7 +700,10 @@ pub(crate) async fn authenticate<H: client::Handler>(
         password: password.map(str::to_owned),
     };
     let mut agent_attempted = false;
-    let mut partially_authenticated = false;
+    // A saved password can also answer a single PAM sign-in prompt, even if
+    // the server rejected the SSH password method (e.g. FreeBSD).
+    let mut interactive_password = password;
+    let mut try_interactive = host_key_verification.interaction.is_none() || password.is_some();
     loop {
         if remaining_methods.contains(&russh::MethodKind::PublicKey) {
             if let Some(encoded) = credentials
@@ -709,10 +727,9 @@ pub(crate) async fn authenticate<H: client::Handler>(
                     Ok(AuthResult::Success) => return Ok(()),
                     Ok(AuthResult::Failure {
                         remaining_methods: methods,
-                        partial_success,
+                        ..
                     }) => {
                         remaining_methods = methods;
-                        partially_authenticated |= partial_success;
                     }
                     Err(error) => {
                         let intervention = events
@@ -786,7 +803,11 @@ pub(crate) async fn authenticate<H: client::Handler>(
                             &methods,
                         );
                         remaining_methods = methods;
-                        partially_authenticated |= partial_success;
+                        if partial_success {
+                            // Never replay an accepted password for a later factor.
+                            interactive_password = None;
+                            try_interactive = host_key_verification.interaction.is_none();
+                        }
                     }
                     Err(error) => {
                         push_auth_event(
@@ -808,10 +829,9 @@ pub(crate) async fn authenticate<H: client::Handler>(
                 Ok(Some(AuthResult::Success)) => return Ok(()),
                 Ok(Some(AuthResult::Failure {
                     remaining_methods: methods,
-                    partial_success,
+                    ..
                 })) => {
                     remaining_methods = methods;
-                    partially_authenticated |= partial_success;
                 }
                 Ok(None) => {}
                 Err(error)
@@ -824,31 +844,33 @@ pub(crate) async fn authenticate<H: client::Handler>(
             }
             continue;
         }
-        let needs_credentials = remaining_methods.contains(&russh::MethodKind::Password)
-            || remaining_methods.contains(&russh::MethodKind::PublicKey);
+        let needs_credentials = offers_password_or_key(&remaining_methods);
+        // Start a challenge automatically when it is the only usable method.
+        // Otherwise wait for a choice unless trying configured credentials.
         if remaining_methods.contains(&russh::MethodKind::KeyboardInteractive)
-            && !(partially_authenticated && needs_credentials)
+            && (!needs_credentials
+                || try_interactive
+                || credentials.method == "keyboard-interactive")
         {
+            credentials.method.clear();
+            try_interactive = false;
             match authenticate_keyboard_interactive(
                 handle,
                 username,
                 events,
                 wakeup,
                 host_key_verification,
-                // Keep a copy even if the SSH `password` method already consumed
-                // credentials.password — FreeBSD often rejects password then
-                // challenges via keyboard-interactive.
-                password,
+                interactive_password.take(),
+                auth_socket.as_ref(),
             )
             .await?
             {
                 AuthResult::Success => return Ok(()),
                 AuthResult::Failure {
                     remaining_methods: methods,
-                    partial_success,
+                    ..
                 } => {
                     remaining_methods = methods;
-                    partially_authenticated |= partial_success;
                     continue;
                 }
             }
@@ -1144,16 +1166,35 @@ async fn authenticate_with_agent<H: client::Handler>(
     Ok(last_result)
 }
 
+fn offers_password_or_key(methods: &russh::MethodSet) -> bool {
+    methods.contains(&russh::MethodKind::Password)
+        || methods.contains(&russh::MethodKind::PublicKey)
+}
+
 fn is_saved_password_keyboard_prompt(prompt: &client::Prompt) -> bool {
     if prompt.echo {
         return false;
     }
     let lower = prompt.prompt.to_ascii_lowercase();
     // Only answer a sign-in password prompt, including FreeBSD's "Password for …".
-    (lower.trim_start().starts_with("password:")
-        || lower.trim_start().starts_with("password for ")
-        || lower.trim() == "password")
-        && !super::auth_interactive::asks_for_verification_code(&prompt.prompt)
+    let text = lower.trim().trim_end_matches(':').trim_end();
+    text == "password"
+        || text.strip_prefix("password for ").is_some_and(|account| {
+            !account.is_empty()
+                && !account.contains(char::is_whitespace)
+                && !super::auth_interactive::asks_for_verification_code(account)
+        })
+}
+
+// Each exchange gets its own deadline, including the initial server reply
+// and time spent waiting for a person. Other SSH methods are unaffected.
+async fn interactive_wait<T, E: std::fmt::Display>(
+    future: impl std::future::Future<Output = Result<T, E>>,
+) -> Result<T, String> {
+    tokio::time::timeout(Duration::from_secs(120), future)
+        .await
+        .map_err(|_| "SSH keyboard-interactive authentication timed out.".to_owned())?
+        .map_err(|error| error.to_string())
 }
 
 async fn authenticate_keyboard_interactive<H: client::Handler>(
@@ -1163,6 +1204,7 @@ async fn authenticate_keyboard_interactive<H: client::Handler>(
     wakeup: &Arc<Mutex<Option<WakeupCallback>>>,
     verification: &HostKeyVerification,
     saved_password: Option<&str>,
+    auth_socket: Option<&tokio::net::TcpStream>,
 ) -> Result<AuthResult, String> {
     verification.require_trusted(events, wakeup)?;
     let result = async {
@@ -1170,11 +1212,10 @@ async fn authenticate_keyboard_interactive<H: client::Handler>(
             events, wakeup, "auth_interactive_start", "keyboard-interactive",
             "Trying SSH keyboard-interactive authentication.",
         );
-        let mut response = handle
-            .authenticate_keyboard_interactive_start(username, None)
-            .await
-            .map_err(|error| error.to_string())?;
-        let mut tried_saved_password = false;
+        let mut response = interactive_wait(
+            handle.authenticate_keyboard_interactive_start(username, None)
+        ).await?;
+        let mut saved_password = saved_password;
         let mut submitted = false;
         let mut retry = false;
         loop {
@@ -1201,6 +1242,16 @@ async fn authenticate_keyboard_interactive<H: client::Handler>(
                     remaining_methods,
                     partial_success: false,
                 } => {
+                    if offers_password_or_key(&remaining_methods) {
+                        // End this method, not the SSH session. Even when another
+                        // interactive attempt is allowed, let the user choose it.
+                        push_auth_method_event(
+                            events, wakeup, "auth_interactive_rejected", "keyboard-interactive",
+                            "SSH keyboard-interactive authentication was rejected.",
+                            &remaining_methods,
+                        );
+                        return Ok(AuthResult::Failure { remaining_methods, partial_success: false });
+                    }
                     if !submitted
                         || verification.interaction.is_none()
                         || !remaining_methods.contains(&russh::MethodKind::KeyboardInteractive)
@@ -1211,31 +1262,39 @@ async fn authenticate_keyboard_interactive<H: client::Handler>(
                     // attempt used a saved password. An immediate rejection
                     // without any submitted answers ends the attempt.
                     submitted = false;
-                    tried_saved_password = true;
+                    saved_password = None;
                     retry = true;
-                    response = handle
-                        .authenticate_keyboard_interactive_start(username, None)
-                        .await
-                        .map_err(|error| error.to_string())?;
+                    response = interactive_wait(
+                        handle.authenticate_keyboard_interactive_start(username, None)
+                    ).await?;
                 }
                 client::KeyboardInteractiveAuthResponse::InfoRequest { name, instructions, prompts } => {
-                    submitted |= !prompts.is_empty();
-                    // Empty information requests still require an empty response.
-                    let auto_password = saved_password.filter(|value| {
-                        !tried_saved_password
-                            && !value.is_empty()
-                            && prompts.len() == 1
-                            && is_saved_password_keyboard_prompt(&prompts[0])
-                            && !super::auth_interactive::asks_for_verification_code(&name)
-                            && !super::auth_interactive::asks_for_verification_code(&instructions)
+                    // RFC 4256 §3.4: even a notice with no questions must
+                    // immediately receive a response containing zero strings.
+                    if prompts.is_empty() {
+                        if !name.is_empty() || !instructions.is_empty() {
+                            // The notice may qualify the next question.
+                            saved_password = None;
+                            let mut event = SessionEvent::new(
+                                "auth_interactive_info", "SSH server sent authentication information.",
+                            ).with_method("keyboard-interactive");
+                            event.challenge = Some(KeyboardInteractiveChallenge::new(
+                                name, instructions, prompts, false,
+                            ));
+                            push_event(events, wakeup, event);
+                        }
+                        response = interactive_wait(
+                            handle.authenticate_keyboard_interactive_respond(Vec::new())
+                        ).await?;
+                        continue;
+                    }
+                    submitted = true;
+                    // Never fill a later factor or hide server instructions.
+                    let auto_password = saved_password.take().filter(|value| {
+                        !value.is_empty() && name.is_empty() && instructions.is_empty()
+                            && prompts.len() == 1 && is_saved_password_keyboard_prompt(&prompts[0])
                     });
-                    let responses = if prompts.is_empty() && name.is_empty() && instructions.is_empty()
-                    {
-                        Vec::new()
-                    } else if let Some(password) = auto_password {
-                        // Single PAM-style password prompt: reuse the host's saved
-                        // password without opening UI. OTP/2FA prompts stay interactive.
-                        tried_saved_password = true;
+                    let responses = if let Some(password) = auto_password {
                         vec![password.to_owned()]
                     } else {
                         let interaction = verification.interaction.as_ref().ok_or_else(|| {
@@ -1244,16 +1303,15 @@ async fn authenticate_keyboard_interactive<H: client::Handler>(
                         let challenge = KeyboardInteractiveChallenge::new(
                             name, instructions, prompts, std::mem::take(&mut retry),
                         );
-                        interaction.request(handle, challenge, events, wakeup).await?
+                        interactive_wait(interaction.request(handle, challenge, events, wakeup, auth_socket)).await?
                     };
                     push_auth_event(
                         events, wakeup, "auth_interactive_submitted", "keyboard-interactive",
                         "SSH keyboard-interactive response submitted.",
                     );
-                    response = handle
-                        .authenticate_keyboard_interactive_respond(responses)
-                        .await
-                        .map_err(|error| error.to_string())?;
+                    response = interactive_wait(
+                        handle.authenticate_keyboard_interactive_respond(responses)
+                    ).await?;
                 }
             }
         }
@@ -1296,6 +1354,7 @@ mod tests {
             ("Password for testuser@freebsd:", false, true),
             ("Password: ", true, false),
             ("Password: enter a passcode", false, false),
+            ("Password: enter new value", false, false),
             ("One-time password (OTP):", false, false),
             ("New password:", false, false),
             ("Enter verification code:", false, false),

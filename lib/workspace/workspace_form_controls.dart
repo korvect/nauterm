@@ -552,6 +552,7 @@ class _WorkspaceInput extends StatelessWidget {
   const _WorkspaceInput({
     required this.controller,
     required this.label,
+    this.verbatimLabel = false,
     this.hintText,
     this.size,
     this.isRequired = false,
@@ -572,6 +573,7 @@ class _WorkspaceInput extends StatelessWidget {
 
   final TextEditingController controller;
   final String label;
+  final bool verbatimLabel;
   final String? hintText;
   final _WorkspaceControlSize? size;
   final bool isRequired;
@@ -599,7 +601,7 @@ class _WorkspaceInput extends StatelessWidget {
         _WorkspaceControlSize.medium;
     return _WorkspaceInputField(
       controller: controller,
-      label: tr(label),
+      label: verbatimLabel ? label : tr(label),
       hintText: hintText == null ? null : tr(hintText!),
       size: effectiveSize,
       isRequired: isRequired,
@@ -727,6 +729,7 @@ class _WorkspaceInputFieldState extends State<_WorkspaceInputField> {
         widget.controller.text.isNotEmpty;
     return _WorkspaceFieldFrame(
       label: widget.label,
+      verbatimLabel: true,
       isRequired: widget.isRequired,
       size: widget.size,
       focused: _focusNode.hasFocus,
@@ -795,7 +798,7 @@ class _WorkspaceInputFieldState extends State<_WorkspaceInputField> {
                         child: _WorkspaceClearButton(
                           tooltip: context.tr(
                             'common.action.clearField',
-                            args: {'field': context.tr(widget.label)},
+                            args: {'field': widget.label},
                           ),
                           onPressed: () {
                             _focusNode.requestFocus();
@@ -823,7 +826,7 @@ class _WorkspaceInputFieldState extends State<_WorkspaceInputField> {
                     child: _WorkspaceClearButton(
                       tooltip: context.tr(
                         'common.action.clearField',
-                        args: {'field': context.tr(widget.label)},
+                        args: {'field': widget.label},
                       ),
                       onPressed: () {
                         _focusNode.requestFocus();
@@ -2021,6 +2024,7 @@ class _WorkspaceFieldFrame extends StatelessWidget {
   const _WorkspaceFieldFrame({
     super.key,
     required this.label,
+    this.verbatimLabel = false,
     this.isRequired = false,
     required this.size,
     required this.focused,
@@ -2037,6 +2041,7 @@ class _WorkspaceFieldFrame extends StatelessWidget {
   });
 
   final String label;
+  final bool verbatimLabel;
   final bool isRequired;
   final _WorkspaceControlSize size;
   final bool focused;
@@ -2060,7 +2065,7 @@ class _WorkspaceFieldFrame extends StatelessWidget {
     final focusColor = terminalColors?.accent ?? _blue;
     final error = errorText?.trim();
     final hasError = error?.isNotEmpty == true;
-    final translatedLabel = tr(label);
+    final translatedLabel = verbatimLabel ? label : tr(label);
     final displayLabel = isRequired ? '$translatedLabel *' : translatedLabel;
     const errorColor = Color(0xffe5453d);
     final fieldHeight = height ?? size.inputHeight;

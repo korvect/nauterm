@@ -78,6 +78,7 @@ windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }
 nauterm_cmd_integration = { path = "../nauterm_cmd_integration" }
 
 [dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
 opendal = { workspace = true, features = [
     "executors-tokio",
     "services-memory",

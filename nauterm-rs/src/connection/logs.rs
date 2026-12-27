@@ -1,5 +1,6 @@
 //! Read-only diagnostics use one Base text-selection participant. Timestamp
 //! and message have independent layouts, but copy remains one logical document.
+use super::presentation::{Body, PageState};
 use crate::{
     components::{
         ScrollbarsExt,
@@ -10,7 +11,9 @@ use crate::{
 };
 use gpui_kit::{
     assets::IconName,
-    base::{TextSelection, TextSelectionHandle, TextSelectionRegistration, TextSelectionRun},
+    base::{
+        ElementExt, TextSelection, TextSelectionHandle, TextSelectionRegistration, TextSelectionRun,
+    },
     prelude::*,
     *,
 };
@@ -21,6 +24,7 @@ pub(super) struct View {
     revision: Option<(u64, u64, usize)>,
     dark: bool,
     visible: bool,
+    failed: bool,
     focus: FocusHandle,
     document: Rc<DocumentState>,
     scroll: ScrollHandle,
@@ -73,6 +77,7 @@ impl View {
             revision: None,
             dark: false,
             visible: false,
+            failed: false,
             focus,
             document,
             scroll: ScrollHandle::new(),
@@ -83,10 +88,12 @@ impl View {
         &mut self,
         entries: &[LogEntry],
         dark: bool,
-        visible: bool,
+        page: PageState,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let visible = page.shows_diagnostics();
+        let failed = page.body == Body::Failure;
         let revision = entries
             .first()
             .zip(entries.last())
@@ -101,7 +108,14 @@ impl View {
             }
             self.document.geometry.borrow_mut().clear();
         }
-        let changed = self.dark != dark || self.visible != visible || self.revision != revision;
+        let changed = self.dark != dark
+            || self.visible != visible
+            || self.revision != revision
+            || self.failed != failed;
+        if failed && (!self.failed || self.revision != revision) {
+            self.scroll.scroll_to_bottom();
+        }
+        self.failed = failed;
         if self.revision != revision {
             self.entries = entries.to_vec();
             self.revision = revision;
@@ -264,7 +278,7 @@ impl Render for View {
         };
         let owner = cx.weak_entity();
         let empty = self.entries.is_empty();
-        div()
+        let panel = div()
             .id("connection-log-scroll")
             .size_full()
             .min_h_0()
@@ -312,7 +326,21 @@ impl Render for View {
                             let _ = owner.update(cx, |view, cx| view.select_all(window, cx));
                         }),
                 )
+            });
+        let scroll = self.scroll.clone();
+        div()
+            .size_full()
+            .when(self.failed, |container| {
+                // Follow the final error on resize unless the user scrolled up.
+                container.on_prepaint(move |bounds, _, _| {
+                    if bounds.size != scroll.bounds().size
+                        && (scroll.offset().y + scroll.max_offset().y).abs() < px(1.)
+                    {
+                        scroll.scroll_to_bottom();
+                    }
+                })
             })
+            .child(panel)
     }
 }
 

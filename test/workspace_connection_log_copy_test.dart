@@ -17,6 +17,43 @@ void main() {
     );
   });
 
+  for (final hostId in <int?>[null, 7]) {
+    testWidgets(
+      'failed connection offers editing only for saved hosts (id=$hostId)',
+      (tester) async {
+        final controller = TerminalController.ssh(
+          host: 'example.test',
+          hostId: hostId,
+          port: 22,
+          username: 'tester',
+          knownHostsPath: '/tmp/known-hosts',
+          driver: _FailedConnectionDriver(),
+        );
+        addTearDown(controller.dispose);
+        var edits = 0;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: buildTerminalConnectionPageForTesting(
+                controller,
+                onEditHostRequested: () => edits++,
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(find.text('Start over'), findsOneWidget);
+        if (hostId == null) {
+          expect(find.text('Edit Host'), findsNothing);
+        } else {
+          await tester.tap(find.text('Edit Host'));
+          expect(edits, 1);
+        }
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
+
   testWidgets('failed connection logs expose both copy actions', (
     WidgetTester tester,
   ) async {
@@ -135,7 +172,12 @@ void main() {
     );
     expect(scrollableState.position.maxScrollExtent, greaterThan(0));
 
-    await tester.drag(scrollable, const Offset(0, -80));
+    final latest = find.textContaining('Connection diagnostic 12.');
+    expect(
+      tester.getRect(scrollable).contains(tester.getCenter(latest)),
+      isTrue,
+    );
+    await tester.drag(scrollable, const Offset(0, 80));
     await tester.pump();
 
     expect(tester.getTopLeft(header), headerBefore);

@@ -71,6 +71,7 @@ impl LogEntry {
             | "host_key_save_failed"
             | "connection_lost"
             | "error"
+            | "auth_interactive_failed"
             | "auth_failed" => Severity::Error,
             "host_key_unknown"
             | "known_host_store_missing"
@@ -94,7 +95,7 @@ pub enum Intervention {
     SecurityKeyPin,
     Password,
     PublicKey,
-    VerificationCode,
+    KeyboardInteractive,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -120,7 +121,7 @@ impl ProgressHistory {
                 self.page = Some(page);
                 return;
             }
-            // Password and Public Key are two choices on one credential form.
+            // Changing the selected method stays on the same credential form.
             // A different request (or any interactive challenge) is another page.
             if segmented
                 && page.challenge_id.is_none()
@@ -128,7 +129,9 @@ impl ProgressHistory {
                 && previous.request_id == page.request_id
                 && matches!(
                     previous.step,
-                    Intervention::Password | Intervention::PublicKey
+                    Intervention::Password
+                        | Intervention::PublicKey
+                        | Intervention::KeyboardInteractive
                 )
                 && let Some(last) = self.steps.last_mut()
             {
@@ -151,11 +154,23 @@ pub struct ConnectionState {
     pub changed_key: bool,
     pub progress: ProgressHistory,
     pub latency_ms: Option<u32>,
+    pub notices: Vec<nauterm_core::ssh::KeyboardInteractiveChallenge>,
     pub challenge: Option<nauterm_core::ssh::KeyboardInteractiveChallenge>,
     pub credentials: Option<(u64, Vec<String>)>,
 }
 
 impl ConnectionState {
+    pub fn keyboard_interactive_request(&self) -> Option<u64> {
+        let (id, methods) = self.credentials.as_ref()?;
+        (self.phase == Phase::Authentication
+            && self.challenge.is_none()
+            && self.key_unlock_request().is_none()
+            && methods
+                .iter()
+                .any(|method| method == "keyboard-interactive"))
+        .then_some(*id)
+    }
+
     pub fn observe_intervention(&mut self, step: Intervention, segmented: bool) {
         self.progress.observe(
             InterventionPage {
@@ -215,6 +230,7 @@ impl ConnectionState {
         self.fingerprint = None;
         self.latency_ms = None;
         self.challenge = None;
+        self.notices.clear();
         self.credentials = None;
     }
 
@@ -238,13 +254,30 @@ impl ConnectionState {
             self.challenge = None;
         }
         match event.kind.as_str() {
+            "auth_interactive_start" => self.notices.clear(),
+            "auth_interactive_info" => {
+                if let Some(notice) = &event.challenge {
+                    self.notices.push(notice.clone());
+                }
+            }
+            "auth_interactive_failed" => {
+                self.challenge = None;
+                self.credentials = None;
+                self.phase = Phase::Failed;
+                self.message = event.message.clone();
+            }
             "auth_interactive_request" if event.challenge.is_some() => {
                 self.credentials = None;
                 self.challenge = event.challenge.clone();
                 self.phase = Phase::Authentication;
                 self.message = event.message.clone();
             }
-            "auth_interactive_submitted" | "auth_credentials_submitted" => {
+            "auth_interactive_submitted"
+            | "auth_interactive_rejected"
+            | "auth_credentials_submitted" => {
+                if event.kind != "auth_interactive_rejected" {
+                    self.notices.clear();
+                }
                 self.challenge = None;
                 self.credentials = None;
                 self.phase = Phase::Connecting;
@@ -280,6 +313,11 @@ impl ConnectionState {
             "connected" => {
                 self.phase = Phase::Completing;
                 self.message = "Connected".into();
+            }
+            "session_closed" | "exit_status" | "connection_lost" if self.challenge.is_some() => {
+                self.challenge = None;
+                self.phase = Phase::Failed;
+                self.message = event.message.clone();
             }
             "session_closed" | "exit_status" => {
                 if !matches!(
@@ -507,6 +545,71 @@ mod tests {
     }
 
     #[test]
+    fn notices_do_not_wait_for_input_and_survive_a_prompt_or_direct_failure() {
+        let mut state = ConnectionState::default();
+        let mut info = event("auth_interactive_info");
+        info.challenge = Some(
+            serde_json::from_value(serde_json::json!({
+                "id": 3, "name": "多字段", "instructions":"First\nSecond", "prompts":[]
+            }))
+            .unwrap(),
+        );
+        state.apply(info.clone());
+        assert!(state.challenge.is_none());
+        assert_eq!(state.phase, Phase::Connecting);
+        state.apply(event("auth_interactive_failed"));
+        assert_eq!(state.phase, Phase::Failed);
+        assert_eq!(state.notices[0].instructions, "First\nSecond");
+        state.begin_attempt();
+        assert!(state.notices.is_empty());
+        state.apply(info.clone());
+        state.apply(event("auth_interactive_rejected"));
+        state.apply(credentials(2, &["password"]));
+        assert_eq!(state.notices[0].name, "多字段");
+        state.apply(event("auth_credentials_submitted"));
+        assert!(state.notices.is_empty());
+        state.apply(info);
+        state.apply(challenge(4, ""));
+        assert_eq!(state.notices[0].name, "多字段");
+        assert_eq!(state.challenge.as_ref().unwrap().prompts[0].prompt, "");
+        state.apply(event("auth_interactive_submitted"));
+        assert!(state.notices.is_empty());
+        for kind in [
+            "auth_interactive_failed",
+            "session_closed",
+            "connection_lost",
+            "exit_status",
+        ] {
+            state.apply(challenge(5, "名称:"));
+            state.apply(event(kind));
+            assert!(state.challenge.is_none());
+            assert_eq!(state.phase, Phase::Failed);
+        }
+    }
+
+    #[test]
+    fn interactive_choice_is_scoped_to_the_current_credentials_request() {
+        let mut state = ConnectionState::default();
+        state.apply(credentials(1, &["publickey"]));
+        assert_eq!(state.keyboard_interactive_request(), None);
+        state.apply(event("auth_partial_success"));
+        state.apply(credentials(2, &["password", "keyboard-interactive"]));
+        assert_eq!(state.keyboard_interactive_request(), Some(2));
+        let prompt = "Enter a passcode or choose an option:\n1. Push\n2. SMS";
+        state.apply(challenge(3, prompt));
+        assert_eq!(state.keyboard_interactive_request(), None);
+        assert_eq!(state.challenge.as_ref().unwrap().prompts[0].prompt, prompt);
+        state.apply(event("auth_interactive_rejected"));
+        assert!(state.challenge.is_none());
+        assert_eq!(state.phase, Phase::Connecting);
+        assert_eq!(state.logs.last().unwrap().severity(), Severity::Warning);
+        state.apply(credentials(4, &["publickey", "keyboard-interactive"]));
+        assert_eq!(state.keyboard_interactive_request(), Some(4));
+        state.apply(credentials(5, &["password"]));
+        assert_eq!(state.keyboard_interactive_request(), None);
+    }
+
+    #[test]
     fn progress_follows_visible_forms_and_keeps_every_challenge_round() {
         let mut state = ConnectionState::default();
         state.observe_intervention(Intervention::Username, false);
@@ -528,10 +631,10 @@ mod tests {
             state.apply(challenge(id, "Verification code:"));
             assert_eq!(state.challenge.as_ref().unwrap().id, id);
             assert!(state.credentials.is_none());
-            state.observe_intervention(Intervention::VerificationCode, false);
+            state.observe_intervention(Intervention::KeyboardInteractive, false);
             // Renders, logs toggles and duplicate delivery keep the same node.
             state.apply(challenge(id, "Verification code:"));
-            state.observe_intervention(Intervention::VerificationCode, false);
+            state.observe_intervention(Intervention::KeyboardInteractive, false);
             state.apply(event("auth_interactive_submitted"));
         }
         assert_eq!(
@@ -541,8 +644,8 @@ mod tests {
                 Intervention::HostKey,
                 Intervention::Password,
                 Intervention::PublicKey,
-                Intervention::VerificationCode,
-                Intervention::VerificationCode,
+                Intervention::KeyboardInteractive,
+                Intervention::KeyboardInteractive,
             ]
         );
         state.apply(event("auth_success"));
@@ -552,8 +655,13 @@ mod tests {
     #[test]
     fn switching_auth_segments_and_retrying_credentials_keep_the_current_node() {
         let mut state = ConnectionState::default();
-        state.apply(credentials(1, &["password", "publickey"]));
+        state.apply(credentials(
+            1,
+            &["password", "keyboard-interactive", "publickey"],
+        ));
         state.observe_intervention(Intervention::Password, true);
+        state.observe_intervention(Intervention::KeyboardInteractive, true);
+        assert_eq!(state.progress.steps, [Intervention::KeyboardInteractive]);
         state.observe_intervention(Intervention::PublicKey, true);
         assert_eq!(state.progress.steps, [Intervention::PublicKey]);
         state.apply(credentials(2, &["publickey"]));
@@ -587,23 +695,23 @@ mod tests {
     fn retrying_a_visible_interactive_step_reuses_its_node() {
         let mut state = ConnectionState::default();
         state.apply(challenge(1, "OTP:"));
-        state.observe_intervention(Intervention::VerificationCode, false);
+        state.observe_intervention(Intervention::KeyboardInteractive, false);
         state.apply(event("auth_interactive_submitted"));
 
         let mut retry = challenge(2, "OTP:");
         retry.challenge.as_mut().unwrap().retry = true;
         state.apply(retry);
-        state.observe_intervention(Intervention::VerificationCode, false);
-        assert_eq!(state.progress.steps, [Intervention::VerificationCode]);
+        state.observe_intervention(Intervention::KeyboardInteractive, false);
+        assert_eq!(state.progress.steps, [Intervention::KeyboardInteractive]);
         assert_eq!(state.logs.last().unwrap().severity(), Severity::Warning);
 
         state.apply(challenge(3, "OTP:"));
-        state.observe_intervention(Intervention::VerificationCode, false);
+        state.observe_intervention(Intervention::KeyboardInteractive, false);
         assert_eq!(
             state.progress.steps,
             [
-                Intervention::VerificationCode,
-                Intervention::VerificationCode
+                Intervention::KeyboardInteractive,
+                Intervention::KeyboardInteractive
             ]
         );
     }

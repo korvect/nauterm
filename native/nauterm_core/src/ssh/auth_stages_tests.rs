@@ -16,15 +16,35 @@ impl client::Handler for TestClient {
 fn key() -> PrivateKey {
     Ed25519Keypair::from_seed(&[19; 32]).into()
 }
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Interactive {
+    Only,
+    Choice(MethodKind),
+    RejectStart,
+    RejectAnswer,
+    RejectKeepChoice,
+}
+
 struct StageServer {
+    interactive: Interactive,
     methods: Vec<MethodKind>,
     stage: usize,
     authenticated_factors: Arc<AtomicUsize>,
 }
 impl StageServer {
     fn reject(&self, partial_success: bool) -> server::Auth {
+        let mut methods = MethodSet::from(&self.methods[self.stage..self.stage + 1]);
+        if let Interactive::Choice(alternative) = self.interactive {
+            if self.methods[self.stage] == MethodKind::KeyboardInteractive {
+                methods.push(alternative);
+            }
+        }
+        if self.interactive == Interactive::RejectKeepChoice {
+            methods.push(MethodKind::KeyboardInteractive);
+            methods.push(MethodKind::Password);
+        }
         server::Auth::Reject {
-            proceed_with_methods: Some(MethodSet::from(&self.methods[self.stage..self.stage + 1])),
+            proceed_with_methods: Some(methods),
             partial_success,
         }
     }
@@ -60,12 +80,16 @@ impl server::Handler for StageServer {
         _: &str,
         offered: server::PublicKeyOffer<'_>,
     ) -> Result<server::Auth, Self::Error> {
-        assert_eq!(self.methods[self.stage], MethodKind::PublicKey);
-        Ok(if offered.public_key == key().public_key() {
-            server::Auth::Accept
-        } else {
-            self.reject(false)
-        })
+        // An agent can offer unrelated identities before the user chooses a method.
+        Ok(
+            if self.methods[self.stage] == MethodKind::PublicKey
+                && offered.public_key == key().public_key()
+            {
+                server::Auth::Accept
+            } else {
+                self.reject(false)
+            },
+        )
     }
     async fn auth_publickey(
         &mut self,
@@ -83,8 +107,20 @@ impl server::Handler for StageServer {
         response: Option<server::Response<'_>>,
     ) -> Result<server::Auth, Self::Error> {
         assert_eq!(self.methods[self.stage], MethodKind::KeyboardInteractive);
+        if self.interactive == Interactive::RejectStart {
+            assert!(response.is_none());
+            self.stage += 1;
+            return Ok(self.reject(false));
+        }
         if let Some(mut response) = response {
             assert_eq!(response.next().unwrap().as_ref(), b"123456");
+            if matches!(
+                self.interactive,
+                Interactive::RejectAnswer | Interactive::RejectKeepChoice
+            ) {
+                self.stage += 1;
+                return Ok(self.reject(false));
+            }
             Ok(self.accept_factor())
         } else {
             Ok(server::Auth::Partial {
@@ -104,48 +140,29 @@ fn credentials_follow_server_stages_without_reconnecting() {
         .build()
         .unwrap()
         .block_on(async {
-            for (methods, encrypted) in [
-                (
-                    vec![
-                        MethodKind::Password,
-                        MethodKind::PublicKey,
-                        MethodKind::KeyboardInteractive,
-                    ],
-                    false,
-                ),
-                (
-                    vec![
-                        MethodKind::PublicKey,
-                        MethodKind::Password,
-                        MethodKind::KeyboardInteractive,
-                    ],
-                    false,
-                ),
-                (
-                    vec![
-                        MethodKind::Password,
-                        MethodKind::PublicKey,
-                        MethodKind::KeyboardInteractive,
-                    ],
-                    true,
-                ),
-
-                (
-                    vec![
-                        MethodKind::KeyboardInteractive,
-                        MethodKind::Password,
-                        MethodKind::PublicKey,
-                    ],
-                    false,
-                ),
-                (vec![MethodKind::Password], false),
-                (vec![MethodKind::PublicKey], false),
+            use MethodKind::{KeyboardInteractive, Password, PublicKey};
+            use Interactive::{Only, Choice, RejectStart, RejectAnswer, RejectKeepChoice};
+            for (methods, encrypted, interactive) in [
+                (vec![Password, PublicKey, KeyboardInteractive], false, Only),
+                (vec![PublicKey, Password, KeyboardInteractive], false, Only),
+                (vec![Password, PublicKey, KeyboardInteractive], true, Only),
+                (vec![KeyboardInteractive, Password, PublicKey], false, Only),
+                (vec![Password], false, Only),
+                (vec![PublicKey], false, Only),
+                (vec![PublicKey, KeyboardInteractive], false, Choice(Password)),
+                (vec![Password, KeyboardInteractive], false, Choice(PublicKey)),
+                (vec![KeyboardInteractive], false, Choice(Password)),
+                (vec![KeyboardInteractive, Password], false, RejectStart),
+                (vec![KeyboardInteractive, PublicKey], false, RejectAnswer),
+                (vec![PublicKey, KeyboardInteractive, Password], false, RejectAnswer),
+                (vec![KeyboardInteractive, Password], false, RejectKeepChoice),
             ] {
                 let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
                 let address = listener.local_addr().unwrap();
                 let factors = Arc::new(AtomicUsize::new(0));
-                let expected_factors = methods.len();
-            let method_order = methods.clone();
+                let rejected = matches!(interactive, RejectStart | RejectAnswer | RejectKeepChoice);
+                let expected_factors = methods.len() - usize::from(rejected);
+                let method_order = methods.clone();
                 let observed = factors.clone();
                 let server = tokio::spawn(async move {
                     let (stream, _) = listener.accept().await.unwrap();
@@ -159,6 +176,7 @@ fn credentials_follow_server_stages_without_reconnecting() {
                         config,
                         stream,
                         StageServer {
+                            interactive,
                             methods,
                             stage: 0,
                             authenticated_factors: observed,
@@ -208,6 +226,7 @@ fn credentials_follow_server_stages_without_reconnecting() {
                 let respond = async {
                     let mut last_id = 0;
                     let mut unlock_attempts = 0;
+                    let mut chose_interactive = false;
                     loop {
                         let event = events
                             .lock()
@@ -226,9 +245,16 @@ fn credentials_follow_server_stages_without_reconnecting() {
                         if let Some(event) = event {
                             if let Some(request_id) = event.authentication_request_id {
                                 let methods = event.authentication_methods.unwrap();
-                                assert_eq!(methods.len(), 1);
-                                let method = methods[0].clone();
-                                let credentials = if method == "password" {
+                                let offers_interactive = methods.iter().any(|m| m == "keyboard-interactive");
+                                let method = methods.iter().find(|method| *method != "keyboard-interactive").unwrap().clone();
+                                let credentials = if offers_interactive && !chose_interactive {
+                                    assert_eq!(methods.len(), 2);
+                                    let mut invalid = AuthenticationCredentials::keyboard_interactive();
+                                    invalid.password = Some("unrelated".to_owned());
+                                    assert!(!interaction.respond_credentials(request_id, invalid));
+                                    chose_interactive = true;
+                                    AuthenticationCredentials::keyboard_interactive()
+                                } else if method == "password" {
                                     AuthenticationCredentials {
                                         method,
                                         password: Some("phase-password".into()),
@@ -249,6 +275,9 @@ fn credentials_follow_server_stages_without_reconnecting() {
                                         certificate: None,
                                     }
                                 };
+                                if !offers_interactive {
+                                    assert!(!interaction.respond_credentials(request_id, AuthenticationCredentials::keyboard_interactive()));
+                                }
                                 assert!(interaction.respond_credentials(request_id, credentials));
                                 assert!(!interaction.respond(request_id, None));
                                 last_id = request_id;
@@ -265,6 +294,7 @@ fn credentials_follow_server_stages_without_reconnecting() {
                             .iter()
                             .any(|event| event.kind == "auth_success")
                         {
+                            assert_eq!(chose_interactive, matches!(interactive, Choice(_) | RejectKeepChoice));
                             return;
                         }
                         tokio::time::sleep(Duration::from_millis(1)).await;
@@ -277,7 +307,10 @@ fn credentials_follow_server_stages_without_reconnecting() {
                 .unwrap_or_else(|_| panic!("all factors must complete: {method_order:?}, encrypted={encrypted}, events={:?}", events.lock().unwrap().iter().map(|event| (&event.kind, &event.authentication_request_id)).collect::<Vec<_>>()));
                 result.unwrap();
                 assert_eq!(factors.load(Ordering::SeqCst), expected_factors);
-                let serialized = serde_json::to_string(&*events.lock().unwrap()).unwrap();
+                let events = events.lock().unwrap();
+                assert_eq!(events.iter().filter(|event| event.kind == "auth_interactive_rejected").count(), usize::from(rejected));
+                assert_eq!(events.iter().filter(|event| event.kind == "auth_none_start").count(), 1);
+                let serialized = serde_json::to_string(&*events).unwrap();
                 for secret in ["phase-password", "unlock-me", "123456"] {
                     assert!(!serialized.contains(secret));
                 }

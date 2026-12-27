@@ -102,6 +102,7 @@ Widget buildTerminalConnectionPageForTesting(
   TerminalController controller, {
   bool inDrawer = false,
   List<TerminalConnectionKeyOption> keys = const [],
+  VoidCallback? onEditHostRequested,
   SshConnectionProfile? Function()? reloadProfile,
 }) {
   return _TerminalConnectionPage(
@@ -109,6 +110,7 @@ Widget buildTerminalConnectionPageForTesting(
     inDrawer: inDrawer,
     keys: keys,
     identities: const [],
+    onEditHostRequested: onEditHostRequested,
     onReloadConnection: reloadProfile == null
         ? null
         : () {
@@ -391,10 +393,23 @@ enum _ConnectionIntervention {
   securityKeyPin,
   password,
   publicKey,
-  verificationCode,
+  keyboardInteractive,
 }
 
-enum _ConnectionAuthTab { password, publicKey }
+enum _ConnectionAuthTab {
+  password('password', 'common.label.password', Icons.lock_rounded),
+  interactive(
+    'keyboard-interactive',
+    'connection.auth.interactive.label',
+    Icons.keyboard_outlined,
+  ),
+  publicKey('publickey', 'workspace.label.publicKey', Icons.key_rounded);
+
+  const _ConnectionAuthTab(this.method, this.label, this.icon);
+  final String method;
+  final String label;
+  final IconData icon;
+}
 
 bool _shouldShowConnectionPage(
   TerminalController controller,
@@ -447,11 +462,13 @@ class _TerminalConnectionPageState extends State<_TerminalConnectionPage> {
   bool _revealConnected = false;
   bool _syncingControllers = false;
 
+  int? get _hostId =>
+      widget.controller.sshProfile?.hostId ??
+      widget.controller.telnetProfile?.hostId ??
+      widget.controller.serialProfile?.hostId;
+
   HostEntry? get _resolvedHost {
-    final hostId =
-        widget.controller.sshProfile?.hostId ??
-        widget.controller.telnetProfile?.hostId ??
-        widget.controller.serialProfile?.hostId;
+    final hostId = _hostId;
     if (hostId == null || widget.dataStore == null) return null;
     return widget.dataStore!.getHost(hostId);
   }
@@ -481,22 +498,28 @@ class _TerminalConnectionPageState extends State<_TerminalConnectionPage> {
     super.dispose();
   }
 
-  _ConnectionAuthTab get _effectiveAuthTab {
+  List<_ConnectionAuthTab> get _authTabs {
     final methods = widget.controller.authenticationMethods;
-    if (methods != null) {
-      final password = methods.contains('password');
-      final publicKey = methods.contains('publickey');
-      if (password && !publicKey) return _ConnectionAuthTab.password;
-      if (publicKey && !password) return _ConnectionAuthTab.publicKey;
-    }
-    return _authTab;
+    return [
+      for (final tab in _ConnectionAuthTab.values)
+        if (tab == _ConnectionAuthTab.interactive
+            ? widget.controller.authenticationRequestId != null &&
+                  methods?.contains(tab.method) == true
+            : methods == null || methods.contains(tab.method))
+          tab,
+    ];
   }
 
-  bool get _showAuthTabs {
-    final methods = widget.controller.authenticationMethods;
-    return methods == null ||
-        (methods.contains('password') && methods.contains('publickey'));
+  _ConnectionAuthTab get _effectiveAuthTab {
+    final tabs = _authTabs;
+    if (tabs.contains(_authTab)) return _authTab;
+    if (tabs.contains(_ConnectionAuthTab.publicKey)) {
+      return _ConnectionAuthTab.publicKey;
+    }
+    return tabs.firstOrNull ?? _ConnectionAuthTab.password;
   }
+
+  bool get _showAuthTabs => _authTabs.length > 1;
 
   void _handlePasswordChanged() {
     if (_syncingControllers) return;
@@ -558,6 +581,7 @@ class _TerminalConnectionPageState extends State<_TerminalConnectionPage> {
   ) {
     final events = widget.controller.connectionEvents;
     final challenge = _challenge;
+    final notices = _interactiveNotices(events);
     final telnetProfile = widget.controller.telnetProfile;
     final actualMode = _requiresUsername
         ? _ConnectionPageMode.username
@@ -573,6 +597,7 @@ class _TerminalConnectionPageState extends State<_TerminalConnectionPage> {
       logs,
     );
 
+    final host = _resolvedHost;
     return _ConnectionPagePanel(
       title: profile == null
           ? serialProfile?.label ??
@@ -600,9 +625,9 @@ class _TerminalConnectionPageState extends State<_TerminalConnectionPage> {
       onAction: mode == _ConnectionPageMode.failed
           ? () => _copyDiagnostics(diagnostics)
           : () => setState(() => _showLogs = !_showLogs),
-      hostOs: _resolvedHost?.os,
-      hostDistro: _resolvedHost?.distro,
-      hostCustomIcon: _resolvedHost?.icon,
+      hostOs: host?.os,
+      hostDistro: host?.distro,
+      hostCustomIcon: host?.icon,
       progress: _ConnectionProgress.forConnection(
         mode: mode,
         interventions: _interventions,
@@ -611,6 +636,7 @@ class _TerminalConnectionPageState extends State<_TerminalConnectionPage> {
       body: mode == _ConnectionPageMode.failed
           ? _ConnectionFailureDetails(
               key: const ValueKey('failure-details'),
+              notices: notices,
               logs: logs,
               diagnostics: diagnostics,
               onCopyDiagnostics: _copyDiagnostics,
@@ -619,6 +645,7 @@ class _TerminalConnectionPageState extends State<_TerminalConnectionPage> {
           ? _KeyboardInteractiveForm(
               key: _challengeFormKey,
               challenge: challenge,
+              notices: notices,
               onSubmit: (responses) => widget.controller
                   .respondToAuthentication(challenge.id, responses),
               logs: _showLogs
@@ -636,26 +663,20 @@ class _TerminalConnectionPageState extends State<_TerminalConnectionPage> {
               diagnostics: diagnostics,
               onCopyDiagnostics: _copyDiagnostics,
             )
-          : _buildModeBody(mode, status, profile, serialProfile, events),
+          : notices.isNotEmpty &&
+                (mode == _ConnectionPageMode.connecting ||
+                    mode == _ConnectionPageMode.completing)
+          ? SingleChildScrollView(child: _ChallengeNotices(notices))
+          : _buildModeBody(
+              mode,
+              status,
+              profile,
+              serialProfile,
+              events,
+              notices,
+            ),
       footer: _buildFooter(mode, status),
     );
-  }
-
-  _ConnectionIntervention _challengeProgressStage(
-    SshAuthenticationChallenge challenge,
-  ) {
-    final prompts = challenge.prompts.map((prompt) => prompt.prompt).join('\n');
-    final asksForPassword = RegExp(
-      r'\bpassword\b|密码|口令',
-      caseSensitive: false,
-    ).hasMatch(prompts);
-    final asksForCode = RegExp(
-      r'\b(code|otp|token)\b|verification|one[ -]?time|验证码|认证码|动态|一次性',
-      caseSensitive: false,
-    ).hasMatch(prompts);
-    return asksForPassword && !asksForCode
-        ? _ConnectionIntervention.password
-        : _ConnectionIntervention.verificationCode;
   }
 
   void _syncConnectionProgress(_ConnectionPageMode mode) {
@@ -666,9 +687,11 @@ class _TerminalConnectionPageState extends State<_TerminalConnectionPage> {
       _ConnectionPageMode.passphrase => _ConnectionIntervention.passphrase,
       _ConnectionPageMode.authentication =>
         challenge != null
-            ? _challengeProgressStage(challenge)
+            ? _ConnectionIntervention.keyboardInteractive
             : _requiresFido2Pin
             ? _ConnectionIntervention.securityKeyPin
+            : _effectiveAuthTab == _ConnectionAuthTab.interactive
+            ? _ConnectionIntervention.keyboardInteractive
             : _effectiveAuthTab == _ConnectionAuthTab.publicKey
             ? _ConnectionIntervention.publicKey
             : _ConnectionIntervention.password,
@@ -770,6 +793,7 @@ class _TerminalConnectionPageState extends State<_TerminalConnectionPage> {
     SshConnectionProfile? profile,
     SerialConnectionProfile? serialProfile,
     List<TerminalConnectionEvent> events,
+    List<SshAuthenticationChallenge> notices,
   ) {
     final body = switch (mode) {
       _ConnectionPageMode.username => _buildUsernameBody(),
@@ -778,7 +802,7 @@ class _TerminalConnectionPageState extends State<_TerminalConnectionPage> {
         profile: profile,
         fingerprint: _latestFingerprint(events),
       ),
-      _ConnectionPageMode.authentication => _buildAuthenticationBody(),
+      _ConnectionPageMode.authentication => _buildAuthenticationBody(notices),
       _ConnectionPageMode.passphrase => _buildPassphraseBody(),
       _ConnectionPageMode.failed => _ConnectionFailureBody(
         key: const ValueKey('failed'),
@@ -818,7 +842,7 @@ class _TerminalConnectionPageState extends State<_TerminalConnectionPage> {
 
   void _syncAuthenticationChallenge() {
     final challenge = widget.controller.authenticationChallenge;
-    if (identical(challenge, _challenge)) return;
+    if (challenge?.id == _challenge?.id) return;
     _challenge = challenge;
     _challengeFormKey = GlobalKey();
   }
@@ -827,7 +851,7 @@ class _TerminalConnectionPageState extends State<_TerminalConnectionPage> {
     _challengeFormKey.currentState?.submit();
   }
 
-  Widget _buildAuthenticationBody() {
+  Widget _buildAuthenticationBody(List<SshAuthenticationChallenge> notices) {
     if (_requiresFido2Pin) {
       return Column(
         key: const ValueKey('fido2-pin'),
@@ -903,6 +927,7 @@ class _TerminalConnectionPageState extends State<_TerminalConnectionPage> {
       children: [
         if (_showAuthTabs) ...[
           _AuthTabs(
+            tabs: _authTabs,
             selected: _effectiveAuthTab,
             onChanged: (tab) => setState(() => _authTab = tab),
           ),
@@ -920,8 +945,36 @@ class _TerminalConnectionPageState extends State<_TerminalConnectionPage> {
         Flexible(
           child: SingleChildScrollView(
             key: const ValueKey('connection-auth-scrollable'),
-            child: _effectiveAuthTab == _ConnectionAuthTab.password
-                ? _WorkspaceInput(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (notices.isNotEmpty) _ChallengeNotices(notices),
+                if (_effectiveAuthTab == _ConnectionAuthTab.interactive)
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: _card,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.info_outline_rounded,
+                          size: 16,
+                          color: _mutedText,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            tr('connection.auth.interactive.description'),
+                            style: _connectionBodyStyle,
+                          ),
+                        ),
+                      ],
+                    ),
+                  )
+                else if (_effectiveAuthTab == _ConnectionAuthTab.password)
+                  _WorkspaceInput(
                     controller: _passwordController,
                     label: tr('common.label.password', fallback: 'Password'),
                     size: _WorkspaceControlSize.large,
@@ -954,9 +1007,10 @@ class _TerminalConnectionPageState extends State<_TerminalConnectionPage> {
                       },
                     ),
                   )
-                : availableKeys.isEmpty
-                ? const _EmptyKeyState()
-                : Column(
+                else if (availableKeys.isEmpty)
+                  const _EmptyKeyState()
+                else
+                  Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       for (
@@ -975,6 +1029,8 @@ class _TerminalConnectionPageState extends State<_TerminalConnectionPage> {
                       ],
                     ],
                   ),
+              ],
+            ),
           ),
         ),
       ],
@@ -1107,6 +1163,7 @@ class _TerminalConnectionPageState extends State<_TerminalConnectionPage> {
         ),
       ],
       if (mode == _ConnectionPageMode.failed &&
+          _hostId != null &&
           widget.onEditHostRequested != null) ...[
         SizedBox(width: 10),
         _ConnectionButton(
@@ -1194,6 +1251,13 @@ class _TerminalConnectionPageState extends State<_TerminalConnectionPage> {
           primary: true,
           onPressed: canContinue ? _continueFido2Authentication : null,
         ),
+      ] else if (mode == _ConnectionPageMode.authentication &&
+          _effectiveAuthTab == _ConnectionAuthTab.interactive) ...[
+        _ConnectionButton(
+          label: tr('common.action.continue', fallback: 'Continue'),
+          primary: true,
+          onPressed: _startInteractiveAuthentication,
+        ),
       ] else if (mode == _ConnectionPageMode.authentication) ...[
         _ConnectionButton(
           label: _saveAuthenticationChoice
@@ -1276,6 +1340,7 @@ class _TerminalConnectionPageState extends State<_TerminalConnectionPage> {
   }
 
   void _closePage() {
+    _challengeFormKey.currentState?.clearInputs();
     widget.controller.cancelAuthenticationRequest();
     final challenge = widget.controller.authenticationChallenge;
     if (challenge != null) {
@@ -1287,6 +1352,18 @@ class _TerminalConnectionPageState extends State<_TerminalConnectionPage> {
       return;
     }
     widget.controller.dismissConnectionStatus();
+  }
+
+  void _startInteractiveAuthentication() {
+    final id = widget.controller.authenticationRequestId;
+    if (id != null &&
+        widget.controller.respondToAuthenticationCredentials(
+          id,
+          const SshAuthenticationCredentials.keyboardInteractive(),
+        )) {
+      _authTab = _ConnectionAuthTab.password;
+      _passwordController.clear();
+    }
   }
 
   Future<void> _continueAuthentication({required bool save}) async {
@@ -1632,15 +1709,91 @@ class _ConnectionPageHeader extends StatelessWidget {
   }
 }
 
+// Notices have already been acknowledged on the wire. Keep them readable
+// when a server sends the next question or a failure in the same frame.
+List<SshAuthenticationChallenge> _interactiveNotices(
+  List<TerminalConnectionEvent> events,
+) {
+  final notices = <SshAuthenticationChallenge>[];
+  for (final event in events.reversed) {
+    switch (event.kind) {
+      case TerminalConnectionEventKind.authInteractiveInfo:
+        if (event.challenge case final notice?) notices.add(notice);
+      case TerminalConnectionEventKind.authInteractiveSubmitted:
+      case TerminalConnectionEventKind.authInteractiveStart:
+      case TerminalConnectionEventKind.connectStart:
+      case TerminalConnectionEventKind.retry:
+      case TerminalConnectionEventKind.authCredentialsSubmitted:
+        return notices.reversed.toList();
+      default:
+        break;
+    }
+  }
+  return notices.reversed.toList();
+}
+
+class _ChallengeNotices extends StatelessWidget {
+  const _ChallengeNotices(this.notices, {this.trailingGap = true});
+  final List<SshAuthenticationChallenge> notices;
+  final bool trailingGap;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      for (final (index, notice) in notices.indexed) ...[
+        if (notice.name.isNotEmpty)
+          Text(
+            notice.name,
+            style: TextStyle(
+              color: _text,
+              fontSize: 16,
+              height: 1.25,
+              fontWeight: NautermFontWeights.bold,
+            ),
+          ),
+        if (notice.name.isNotEmpty && notice.instructions.isNotEmpty)
+          const SizedBox(height: 10),
+        if (notice.instructions.isNotEmpty)
+          _ChallengeMessage(notice.instructions),
+        if (index < notices.length - 1 || trailingGap)
+          if (notice.instructions.isNotEmpty)
+            const SizedBox(height: 12)
+          else if (notice.name.isNotEmpty)
+            const SizedBox(height: 10),
+      ],
+    ],
+  );
+}
+
+class _ChallengeMessage extends StatelessWidget {
+  const _ChallengeMessage(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(10),
+    decoration: BoxDecoration(
+      border: Border.all(color: _sidebarDivider),
+      borderRadius: BorderRadius.circular(6),
+    ),
+    child: Text(text, style: _connectionBodyStyle),
+  );
+}
+
 class _KeyboardInteractiveForm extends StatefulWidget {
   const _KeyboardInteractiveForm({
     super.key,
     required this.challenge,
+    required this.notices,
     required this.onSubmit,
     this.logs,
   });
 
   final SshAuthenticationChallenge challenge;
+  final List<SshAuthenticationChallenge> notices;
   final ValueChanged<List<String>> onSubmit;
   final Widget? logs;
 
@@ -1650,6 +1803,7 @@ class _KeyboardInteractiveForm extends StatefulWidget {
 }
 
 class _KeyboardInteractiveFormState extends State<_KeyboardInteractiveForm> {
+  final _revealed = <int>{};
   late final List<TextEditingController> _controllers = [
     for (final _ in widget.challenge.prompts) TextEditingController(),
   ];
@@ -1664,73 +1818,112 @@ class _KeyboardInteractiveFormState extends State<_KeyboardInteractiveForm> {
 
   void submit() {
     final responses = [for (final controller in _controllers) controller.text];
+    clearInputs();
+    widget.onSubmit(responses);
+  }
+
+  void clearInputs() {
+    _revealed.clear();
     for (final controller in _controllers) {
       controller.clear();
     }
-    widget.onSubmit(responses);
   }
 
   @override
   Widget build(BuildContext context) {
     final challenge = widget.challenge;
     if (widget.logs != null) return widget.logs!;
-    return SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (challenge.name.isNotEmpty)
-            Text(
-              challenge.name,
-              style: TextStyle(
-                color: _text,
-                fontSize: 16,
-                fontWeight: NautermFontWeights.bold,
-              ),
-            ),
-          if (challenge.instructions.isNotEmpty) ...[
-            if (challenge.name.isNotEmpty) const SizedBox(height: 10),
-            Text(challenge.instructions, style: _connectionBodyStyle),
-          ],
-          if (challenge.isRetry) ...[
-            if (challenge.name.isNotEmpty || challenge.instructions.isNotEmpty)
-              const SizedBox(height: 10),
-            Text(
-              context.tr(
-                'connection.auth.interactiveRetry',
-                fallback: 'Authentication failed. Try again.',
-              ),
-              style: _connectionBodyStyle.copyWith(
-                color: const Color(0xffd24135),
-              ),
-            ),
-          ],
-          for (var index = 0; index < challenge.prompts.length; index++) ...[
-            if (index > 0 ||
-                challenge.name.isNotEmpty ||
-                challenge.instructions.isNotEmpty ||
-                challenge.isRetry)
-              const SizedBox(height: 16),
-            _WorkspaceInput(
-              controller: _controllers[index],
-              label: challenge.prompts[index].prompt,
-              size: _WorkspaceControlSize.large,
-              autofocus: index == 0,
-              obscureText: !challenge.prompts[index].echo,
-              textInputAction: index == challenge.prompts.length - 1
-                  ? TextInputAction.go
-                  : TextInputAction.next,
-              onSubmitted: (_) {
-                if (index == challenge.prompts.length - 1) {
-                  submit();
-                } else {
-                  FocusScope.of(context).nextFocus();
-                }
-              },
-            ),
-          ],
-        ],
+    // Keep Enter/Next on the answers. The reveal buttons remain reachable by Tab.
+    return FocusTraversalGroup(
+      policy: OrderedTraversalPolicy(
+        requestFocusCallback:
+            (node, {alignmentPolicy, alignment, duration, curve}) {
+              node.requestFocus();
+              // Reveal the complete field, including its floating label and border.
+              final context = node.context!;
+              Scrollable.ensureVisible(
+                context
+                        .findAncestorStateOfType<_WorkspaceInputFieldState>()
+                        ?.context ??
+                    context,
+                alignmentPolicy:
+                    alignmentPolicy ?? ScrollPositionAlignmentPolicy.explicit,
+                alignment: alignment ?? 1,
+              );
+            },
       ),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.only(top: 6),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _ChallengeNotices([...widget.notices, challenge]),
+            for (var index = 0; index < challenge.prompts.length; index++) ...[
+              if (index > 0) const SizedBox(height: 16),
+              FocusTraversalOrder(
+                order: NumericFocusOrder(index.toDouble()),
+                child: _buildPrompt(index, challenge),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPrompt(int index, SshAuthenticationChallenge challenge) {
+    final prompt = challenge.prompts[index];
+    final text = prompt.prompt;
+    // Keep menus and longer instructions out of the single-line floating label.
+    final separate =
+        text.contains('\n') ||
+        text.contains('\r') ||
+        utf8.encode(text).length > 28;
+    final field = _WorkspaceInput(
+      controller: _controllers[index],
+      label: separate ? '' : text,
+      floatingLabel: !separate && text.isNotEmpty,
+      verbatimLabel: true,
+      size: _WorkspaceControlSize.large,
+      autofocus: index == 0,
+      obscureText: !prompt.echo && !_revealed.contains(index),
+      clearable: false,
+      trailing: prompt.echo
+          ? null
+          : FocusTraversalOrder(
+              order: NumericFocusOrder(
+                (challenge.prompts.length + index).toDouble(),
+              ),
+              child: _WorkspaceButton(
+                icon: _revealed.contains(index)
+                    ? Icons.visibility_rounded
+                    : Icons.visibility_off_rounded,
+                variant: _WorkspaceButtonVariant.text,
+                size: _WorkspaceControlSize.tiny,
+                height: 26,
+                minWidth: 26,
+                tooltip: context.tr(
+                  _revealed.contains(index)
+                      ? 'common.action.hidePassword'
+                      : 'common.action.showPassword',
+                ),
+                onPressed: () => setState(() {
+                  if (!_revealed.remove(index)) _revealed.add(index);
+                }),
+              ),
+            ),
+      textInputAction: index == challenge.prompts.length - 1
+          ? TextInputAction.go
+          : TextInputAction.next,
+      onSubmitted: index == challenge.prompts.length - 1
+          ? (_) => submit()
+          : null,
+    );
+    if (!separate) return field;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [_ChallengeMessage(text), const SizedBox(height: 8), field],
     );
   }
 }
@@ -1906,7 +2099,8 @@ class _ConnectionProgress extends StatelessWidget {
           _ConnectionIntervention.securityKeyPin => Icons.pin_rounded,
           _ConnectionIntervention.password => Icons.lock_outline_rounded,
           _ConnectionIntervention.publicKey => Icons.key_rounded,
-          _ConnectionIntervention.verificationCode => Icons.password_rounded,
+          _ConnectionIntervention.keyboardInteractive =>
+            Icons.keyboard_outlined,
         },
       destinationIcon,
     ];
@@ -1934,9 +2128,9 @@ class _ConnectionProgress extends StatelessWidget {
             'workspace.label.publicKey',
             fallback: 'Public Key',
           ),
-          _ConnectionIntervention.verificationCode => tr(
-            'common.label.verificationCode',
-            fallback: 'Verification code',
+          _ConnectionIntervention.keyboardInteractive => tr(
+            'connection.auth.keyboardInteractive',
+            fallback: 'Keyboard-interactive',
           ),
         },
     ];
@@ -2251,44 +2445,67 @@ class _ConnectionFailureDetails extends StatelessWidget {
   const _ConnectionFailureDetails({
     super.key,
     required this.logs,
+    required this.notices,
     required this.diagnostics,
     required this.onCopyDiagnostics,
   });
 
+  final List<SshAuthenticationChallenge> notices;
   final List<_ConnectionLogEntry> logs;
   final String diagnostics;
   final ValueChanged<String> onCopyDiagnostics;
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          tr(
-            'workspace.label.connectionFailedWithConnectionLog',
-            fallback: 'Connection failed with connection log:',
-          ),
-          maxLines: _ConnectionPageLayoutScope.isShort(context) ? 1 : null,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: const Color(0xffef4444),
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0,
-          ),
-        ),
-        SizedBox(height: 16),
-        Flexible(
-          fit: FlexFit.loose,
-          child: _ConnectionLogsCard(
-            logs: logs,
-            diagnostics: diagnostics,
-            onCopyDiagnostics: onCopyDiagnostics,
-          ),
-        ),
-      ],
+    final short = _ConnectionPageLayoutScope.isShort(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final condensed = notices.isNotEmpty && constraints.maxHeight < 240;
+        final gap = short || condensed ? 8.0 : 16.0;
+        final available = math.max(0.0, constraints.maxHeight - 18 - 2 * gap);
+        // Fit a title and two lines while keeping the last error readable.
+        final noticeLimit = math.max(
+          available / 2,
+          math.min(96.0, available - 48),
+        );
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: gap,
+          children: [
+            Text(
+              tr(
+                'workspace.label.connectionFailedWithConnectionLog',
+                fallback: 'Connection failed with connection log:',
+              ),
+              maxLines: short ? 1 : null,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: const Color(0xffef4444),
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0,
+              ),
+            ),
+            if (notices.isNotEmpty)
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: noticeLimit),
+                child: SingleChildScrollView(
+                  child: _ChallengeNotices(notices, trailingGap: false),
+                ),
+              ),
+            Flexible(
+              child: _ConnectionLogsCard(
+                logs: logs,
+                diagnostics: diagnostics,
+                onCopyDiagnostics: onCopyDiagnostics,
+                showLatest: true,
+                condensed: condensed,
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -2334,10 +2551,14 @@ class _ConnectionLogsCard extends StatelessWidget {
   const _ConnectionLogsCard({
     super.key,
     required this.logs,
+    this.showLatest = false,
+    this.condensed = false,
     required this.diagnostics,
     required this.onCopyDiagnostics,
   });
 
+  final bool showLatest;
+  final bool condensed;
   final List<_ConnectionLogEntry> logs;
   final String diagnostics;
   final ValueChanged<String> onCopyDiagnostics;
@@ -2350,7 +2571,9 @@ class _ConnectionLogsCard extends StatelessWidget {
     return Container(
       key: const ValueKey('connection-logs-card'),
       constraints: const BoxConstraints(maxHeight: 280),
-      padding: compact
+      padding: condensed
+          ? const EdgeInsets.symmetric(horizontal: 12, vertical: 6)
+          : compact
           ? const EdgeInsets.all(12)
           : const EdgeInsets.fromLTRB(18, 16, 18, 16),
       decoration: BoxDecoration(
@@ -2359,30 +2582,32 @@ class _ConnectionLogsCard extends StatelessWidget {
       ),
       child: Column(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  tr(
-                    'workspace.label.connectionDiagnostics',
-                    fallback: 'Connection diagnostics',
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: _text,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0,
+          if (!condensed) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    tr(
+                      'workspace.label.connectionDiagnostics',
+                      fallback: 'Connection diagnostics',
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: _text,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0,
+                    ),
                   ),
                 ),
-              ),
-              _ConnectionLogsCopyButton(
-                onPressed: () => onCopyDiagnostics(diagnostics),
-              ),
-            ],
-          ),
-          SizedBox(height: 8),
+                _ConnectionLogsCopyButton(
+                  onPressed: () => onCopyDiagnostics(diagnostics),
+                ),
+              ],
+            ),
+            SizedBox(height: 8),
+          ],
           Expanded(
             child: logs.isEmpty
                 ? Align(
@@ -2403,6 +2628,7 @@ class _ConnectionLogsCard extends StatelessWidget {
                 : SelectionArea(
                     child: SingleChildScrollView(
                       key: const ValueKey('connection-logs-scrollable'),
+                      reverse: showLatest,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -2585,7 +2811,13 @@ class _ConnectionFailureBody extends StatelessWidget {
 }
 
 class _AuthTabs extends StatelessWidget {
-  const _AuthTabs({required this.selected, required this.onChanged});
+  const _AuthTabs({
+    required this.tabs,
+    required this.selected,
+    required this.onChanged,
+  });
+
+  final List<_ConnectionAuthTab> tabs;
 
   final _ConnectionAuthTab selected;
   final ValueChanged<_ConnectionAuthTab> onChanged;
@@ -2608,11 +2840,12 @@ class _AuthTabs extends StatelessWidget {
           AnimatedAlign(
             duration: const Duration(milliseconds: 180),
             curve: Curves.easeOutCubic,
-            alignment: selected == _ConnectionAuthTab.password
-                ? Alignment.centerLeft
-                : Alignment.centerRight,
+            alignment: Alignment(
+              2 * tabs.indexOf(selected) / (tabs.length - 1) - 1,
+              0,
+            ),
             child: FractionallySizedBox(
-              widthFactor: 0.5,
+              widthFactor: 1 / tabs.length,
               heightFactor: 1,
               child: DecoratedBox(
                 decoration: BoxDecoration(
@@ -2638,18 +2871,13 @@ class _AuthTabs extends StatelessWidget {
           ),
           Row(
             children: [
-              _AuthTabButton(
-                selected: selected == _ConnectionAuthTab.password,
-                icon: Icons.lock_rounded,
-                label: 'Password',
-                onTap: () => onChanged(_ConnectionAuthTab.password),
-              ),
-              _AuthTabButton(
-                selected: selected == _ConnectionAuthTab.publicKey,
-                icon: Icons.key_rounded,
-                label: 'Public Key',
-                onTap: () => onChanged(_ConnectionAuthTab.publicKey),
-              ),
+              for (final tab in tabs)
+                _AuthTabButton(
+                  selected: selected == tab,
+                  icon: tab.icon,
+                  label: tab.label,
+                  onTap: () => onChanged(tab),
+                ),
             ],
           ),
         ],
@@ -2688,21 +2916,24 @@ class _AuthTabButton extends StatelessWidget {
           highlightColor: Colors.transparent,
           onTap: onTap,
           child: Center(
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 14, color: foreground),
-                SizedBox(width: 6),
-                Text(
-                  tr(label),
-                  style: TextStyle(
-                    color: foreground,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 14, color: foreground),
+                  SizedBox(width: 6),
+                  Text(
+                    tr(label),
+                    style: TextStyle(
+                      color: foreground,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -3139,8 +3370,10 @@ String _connectionEventCategory(TerminalConnectionEventKind kind) {
     TerminalConnectionEventKind.authCredentialsSubmitted ||
     TerminalConnectionEventKind.authPartialSuccess ||
     TerminalConnectionEventKind.authInteractiveStart ||
+    TerminalConnectionEventKind.authInteractiveInfo ||
     TerminalConnectionEventKind.authInteractiveRequest ||
     TerminalConnectionEventKind.authInteractiveSubmitted ||
+    TerminalConnectionEventKind.authInteractiveRejected ||
     TerminalConnectionEventKind.authInteractiveFailed ||
     TerminalConnectionEventKind.authNoneStart ||
     TerminalConnectionEventKind.authNoneRejected ||
@@ -3199,6 +3432,7 @@ _ConnectionLogSeverity _connectionEventSeverity(
     TerminalConnectionEventKind.hostKeyUnknown ||
     TerminalConnectionEventKind.knownHostStoreMissing ||
     TerminalConnectionEventKind.authNoneRejected ||
+    TerminalConnectionEventKind.authInteractiveRejected ||
     TerminalConnectionEventKind.authPasswordRejected ||
     TerminalConnectionEventKind.authKeyRejected ||
     TerminalConnectionEventKind.authPassphraseRequired ||
@@ -3223,6 +3457,7 @@ _ConnectionLogSeverity _connectionEventSeverity(
     TerminalConnectionEventKind.authCredentialsSubmitted ||
     TerminalConnectionEventKind.authPartialSuccess ||
     TerminalConnectionEventKind.authInteractiveStart ||
+    TerminalConnectionEventKind.authInteractiveInfo ||
     TerminalConnectionEventKind.authInteractiveRequest ||
     TerminalConnectionEventKind.authInteractiveSubmitted ||
     TerminalConnectionEventKind.connectStart ||
@@ -3297,6 +3532,7 @@ bool _hasLatestActionableAuth(List<TerminalConnectionEvent> events) {
       case TerminalConnectionEventKind.authPartialSuccess:
       case TerminalConnectionEventKind.authInteractiveStart:
       case TerminalConnectionEventKind.authInteractiveSubmitted:
+      case TerminalConnectionEventKind.authInteractiveRejected:
       case TerminalConnectionEventKind.authInteractiveFailed:
       case TerminalConnectionEventKind.authSuccess:
       case TerminalConnectionEventKind.connected:

@@ -37,8 +37,8 @@ impl Marker {
             Intervention::SecurityKeyPin => (IconName::Hash, "PIN"),
             Intervention::Password => (IconName::Lock, "common.label.password"),
             Intervention::PublicKey => (IconName::KeyRound, "workspace.label.publicKey"),
-            Intervention::VerificationCode => {
-                (IconName::SquareAsterisk, "common.label.verificationCode")
+            Intervention::KeyboardInteractive => {
+                (IconName::Keyboard, "connection.auth.keyboardInteractive")
             }
         };
         Self {

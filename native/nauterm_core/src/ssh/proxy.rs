@@ -13,6 +13,7 @@ pub(super) async fn connect_ssh_with_timeout(
 ) -> Result<client::Handle<SshClientHandler>, String> {
     tokio::time::timeout(SSH_CONNECT_TIMEOUT, async {
         let stream = connect_ssh_tcp_stream(host, port, proxy).await?;
+        handler.host_key_verification.watch_auth_socket(&stream);
         client::connect_stream(config, stream, handler)
             .await
             .map_err(|error| format!("connect failed: {error}"))

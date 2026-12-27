@@ -239,7 +239,7 @@ void main() {
           expect(scrollState.position.maxScrollExtent, greaterThan(0));
           final originalHeader = header;
           final originalFooter = footer;
-          await tester.drag(rows, const Offset(0, -100));
+          await tester.drag(rows, const Offset(0, 100));
           await tester.pump();
           expect(scrollState.position.pixels, greaterThan(0));
           expect(tester.getRect(find.byKey(_headerKey)), originalHeader);

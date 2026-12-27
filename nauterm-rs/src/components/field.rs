@@ -257,7 +257,7 @@ impl RenderOnce for Field {
                 Content::Multiline(state, _) => state.read(cx).has_selection_focus(window, cx),
                 _ => focus.as_ref().is_some_and(|focus| focus.is_focused(window)),
             };
-        let floating = nonempty || focused;
+        let floating = !self.label.is_empty() && (nonempty || focused);
         let key: ElementId = match &self.content {
             Content::Input(state) => ("field-label", state.entity_id()).into(),
             Content::Multiline(state, _) => ("field-label", state.entity_id()).into(),

@@ -7,19 +7,6 @@ pub struct KeyboardInteractivePrompt {
     pub echo: bool,
 }
 
-impl KeyboardInteractivePrompt {
-    pub fn asks_for_verification_code(&self) -> bool {
-        asks_for_verification_code(&self.prompt)
-    }
-
-    pub fn asks_for_password(&self) -> bool {
-        words(&self.prompt).any(|word| word.eq_ignore_ascii_case("password"))
-            || ["密码", "口令"]
-                .iter()
-                .any(|part| self.prompt.contains(part))
-    }
-}
-
 fn words(prompt: &str) -> impl Iterator<Item = &str> {
     prompt.split(|ch: char| !ch.is_alphanumeric())
 }
@@ -49,6 +36,20 @@ pub struct KeyboardInteractiveChallenge {
     pub retry: bool,
 }
 
+// Keep server wording, line breaks and spacing, but never pass terminal
+// control characters through to either UI.
+pub(super) fn display_text(text: &str) -> String {
+    text.chars()
+        .map(|c| {
+            if c.is_control() && !matches!(c, '\n' | '\r' | '\t') {
+                '\u{fffd}'
+            } else {
+                c
+            }
+        })
+        .collect()
+}
+
 impl KeyboardInteractiveChallenge {
     pub(super) fn new(
         name: String,
@@ -58,12 +59,12 @@ impl KeyboardInteractiveChallenge {
     ) -> Self {
         Self {
             id: NEXT_CHALLENGE_ID.fetch_add(1, Ordering::Relaxed),
-            name,
-            instructions,
+            name: display_text(&name),
+            instructions: display_text(&instructions),
             prompts: prompts
                 .into_iter()
                 .map(|prompt| KeyboardInteractivePrompt {
-                    prompt: prompt.prompt,
+                    prompt: display_text(&prompt.prompt),
                     echo: prompt.echo,
                 })
                 .collect(),
@@ -80,6 +81,18 @@ pub struct AuthenticationCredentials {
     pub private_key: Option<String>,
     pub certificate: Option<String>,
     pub passphrase: Option<String>,
+}
+
+impl AuthenticationCredentials {
+    pub fn keyboard_interactive() -> Self {
+        Self {
+            method: "keyboard-interactive".into(),
+            password: None,
+            private_key: None,
+            certificate: None,
+            passphrase: None,
+        }
+    }
 }
 
 impl Drop for AuthenticationCredentials {
@@ -152,6 +165,12 @@ impl AuthenticationInteraction {
                 && match credentials.method.as_str() {
                     "password" => credentials.password.is_some(),
                     "publickey" => credentials.private_key.is_some(),
+                    "keyboard-interactive" => {
+                        credentials.password.is_none()
+                            && credentials.private_key.is_none()
+                            && credentials.certificate.is_none()
+                            && credentials.passphrase.is_none()
+                    }
                     _ => false,
                 }
         }) {
@@ -169,10 +188,15 @@ impl AuthenticationInteraction {
     ) -> oneshot::Receiver<AuthenticationCredentials> {
         let id = NEXT_CHALLENGE_ID.fetch_add(1, Ordering::Relaxed);
         let (sender, receiver) = oneshot::channel();
-        let methods: Vec<String> = methods
-            .iter()
-            .map(|method| <&str>::from(method).to_owned())
-            .collect();
+        let methods: Vec<String> = if intervention.is_some() {
+            // Unlocking a key is a local step within the publickey method.
+            vec!["publickey".into()]
+        } else {
+            methods
+                .iter()
+                .map(|method| <&str>::from(method).to_owned())
+                .collect()
+        };
         *self.credentials.lock().unwrap() = Some(PendingCredentials {
             id,
             methods: methods.clone(),
@@ -226,6 +250,7 @@ impl AuthenticationInteraction {
         challenge: KeyboardInteractiveChallenge,
         events: &Arc<Mutex<Vec<SessionEvent>>>,
         wakeup: &Arc<Mutex<Option<WakeupCallback>>>,
+        auth_socket: Option<&tokio::net::TcpStream>,
     ) -> Result<Vec<String>, String> {
         let (sender, receiver) = oneshot::channel();
         *self.pending.lock().unwrap() = Some(PendingResponse {
@@ -246,9 +271,30 @@ impl AuthenticationInteraction {
         .with_method("keyboard-interactive");
         event.challenge = Some(challenge);
         push_event(events, wakeup, event);
+        let closed = async {
+            if let Some(stream) = auth_socket {
+                match stream.peek(&mut [0]).await {
+                    Ok(0) => return,
+                    Err(err)
+                        if matches!(
+                            err.kind(),
+                            std::io::ErrorKind::ConnectionReset
+                                | std::io::ErrorKind::ConnectionAborted
+                        ) =>
+                    {
+                        return
+                    }
+                    // Data belongs to russh. Never spin on a readable socket.
+                    _ => {}
+                }
+            }
+            std::future::pending::<()>().await
+        };
+        let disconnected = "SSH connection closed during keyboard-interactive authentication.";
         tokio::select! {
             response = receiver => response.map_err(|_| "SSH authentication cancelled.".to_owned()),
-            _ = handle => Err("SSH connection closed during keyboard-interactive authentication.".to_owned()),
+            _ = handle => Err(disconnected.to_owned()),
+            _ = closed => Err(disconnected.to_owned()),
         }
     }
 }

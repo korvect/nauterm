@@ -21,6 +21,178 @@ void main() {
       const Locale('en'),
     );
   });
+  testWidgets('localized actions keep SSH prompts verbatim', (tester) async {
+    setAppLanguage(AppLanguage.simplifiedChinese);
+    await tester.runAsync(() async {
+      NautermLocalizations.current = await NautermLocalizations.load(
+        const Locale('zh', 'CN'),
+      );
+    });
+    final driver = _MethodsDriver()
+      ..request(41, ['password', 'publickey', 'keyboard-interactive']);
+    final controller = _controller(driver);
+    addTearDown(controller.dispose);
+    await _pump(tester, controller, height: 280);
+    await tester.tap(find.text('交互认证'));
+    await tester.pump();
+    expect(driver.credentials, isEmpty);
+    expect(find.textContaining('根据服务器的提示'), findsOneWidget);
+    await tester.tap(find.text('继续'));
+    await tester.pump();
+    driver.events.add(
+      const TerminalConnectionEvent(
+        kind: TerminalConnectionEventKind.authInteractiveRequest,
+        message: 'Challenge',
+        challenge: SshAuthenticationChallenge(
+          id: 42,
+          name: '',
+          instructions: '',
+          prompts: [
+            SshAuthenticationPrompt(prompt: 'Password', echo: false),
+            SshAuthenticationPrompt(prompt: 'Verification code', echo: false),
+          ],
+        ),
+      ),
+    );
+    controller.poll();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Password'), findsOneWidget);
+    expect(find.text('Verification code'), findsOneWidget);
+    expect(find.text('交互认证'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  for (final inDrawer in [false, true]) {
+    for (final alternatives in [
+      ['password'],
+      ['publickey'],
+      ['password', 'publickey'],
+    ]) {
+      testWidgets(
+        'interactive choice alongside $alternatives and fallback, drawer=$inDrawer',
+        (tester) async {
+          final driver = _MethodsDriver()
+            ..request(51, ['keyboard-interactive', ...alternatives.reversed]);
+          final controller = _controller(driver, privateKey: 'accepted-key');
+          addTearDown(controller.dispose);
+          await _pump(tester, controller, inDrawer: inDrawer);
+          const action = 'Interactive';
+          expect(find.text(action), findsOneWidget);
+          if (alternatives.contains('password')) {
+            await tester.enterText(find.byType(TextField), 'draft-password');
+            await tester.pump();
+          }
+          final interactiveX = tester.getCenter(find.text(action)).dx;
+          if (alternatives.contains('password')) {
+            expect(
+              tester.getCenter(find.text('Password').first).dx,
+              lessThan(interactiveX),
+            );
+          }
+          if (alternatives.contains('publickey')) {
+            expect(
+              tester.getCenter(find.text('Public Key')).dx,
+              greaterThan(interactiveX),
+            );
+          }
+          await tester.tap(find.text(action));
+          await tester.pump();
+          expect(driver.credentials, isEmpty);
+          expect(controller.authenticationRequestId, 51);
+          expect(find.textContaining('Continue to answer'), findsOneWidget);
+          expect(find.byType(TextField), findsNothing);
+          expect(find.text('Add key'), findsNothing);
+          _expectProgressLabel(tester, 'Keyboard-interactive');
+          await tester.tap(
+            find.text(
+              alternatives.contains('password') ? 'Password' : 'Public Key',
+            ),
+          );
+          await tester.pump();
+          expect(driver.credentials, isEmpty);
+          _expectProgressLabel(
+            tester,
+            alternatives.contains('password') ? 'Password' : 'Public Key',
+          );
+          await tester.tap(find.text(action));
+          await tester.pump();
+          await tester.tap(find.text('Continue'));
+          await tester.pump();
+          expect(driver.credentials.single.toJson(), {
+            'method': 'keyboard-interactive',
+          });
+          expect(controller.authenticationRequestId, isNull);
+          expect(controller.sshProfile!.privateKey, 'accepted-key');
+          expect(controller.sshProfile!.password, isNull);
+          await tester.pump(const Duration(milliseconds: 200));
+          expect(find.text(action), findsNothing);
+
+          const prompt =
+              'Enter a passcode or choose an option:\n1. Push\n2. SMS';
+          driver.events.add(
+            const TerminalConnectionEvent(
+              kind: TerminalConnectionEventKind.authInteractiveRequest,
+              message: 'Challenge',
+              challenge: SshAuthenticationChallenge(
+                id: 52,
+                name: '',
+                instructions: '',
+                prompts: [SshAuthenticationPrompt(prompt: prompt, echo: false)],
+              ),
+            ),
+          );
+          controller.poll();
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 400));
+          expect(find.text(prompt), findsOneWidget);
+          expect(find.text(action), findsNothing);
+          await tester.enterText(find.byType(TextField), '2');
+          await tester.tap(find.text('Continue'));
+          await tester.pump();
+          expect(driver.answers.single, ['2']);
+
+          driver.events.add(
+            TerminalConnectionEvent.fromJson({
+              'kind': 'auth_interactive_rejected',
+              'message': 'Rejected.',
+              'authentication_methods': alternatives,
+            }),
+          );
+          driver.request(53, alternatives);
+          controller.poll();
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 400));
+          expect(find.text(action), findsNothing);
+          expect(find.text(prompt), findsNothing);
+          expect(controller.authenticationRequestId, 53);
+          expect(
+            controller.respondToAuthenticationCredentials(
+              53,
+              const SshAuthenticationCredentials.keyboardInteractive(),
+            ),
+            isFalse,
+          );
+          if (alternatives.contains('password')) {
+            expect(
+              tester.widget<TextField>(find.byType(TextField)).controller!.text,
+              isEmpty,
+            );
+            await tester.enterText(find.byType(TextField), 'new-password');
+          } else {
+            await tester.tap(find.text('Test key'));
+          }
+          await tester.pump();
+          await tester.tap(find.text('Continue'));
+          await tester.pump();
+          expect(driver.credentials.last.method, alternatives.first);
+          expect(tester.takeException(), isNull);
+          await tester.pumpWidget(const SizedBox.shrink());
+        },
+      );
+    }
+  }
   for (final methods in [
     ['password'],
     ['publickey'],
@@ -151,7 +323,7 @@ void main() {
       expect(find.text('Verification code:'), findsOneWidget);
       _expectProgressLabel(
         tester,
-        'Public Key → Passphrase → Password → Verification code',
+        'Public Key → Passphrase → Password → Keyboard-interactive',
       );
       await tester.enterText(find.byType(TextField), '123456');
       await tester.tap(find.text('Continue'));
@@ -228,7 +400,7 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
       }
-      labels.add('Verification code');
+      labels.add('Keyboard-interactive');
       _expectProgressLabel(tester, labels.join(' → '));
       driver.events.add(
         const TerminalConnectionEvent(
@@ -247,7 +419,7 @@ void main() {
       controller.poll();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      labels.add('Verification code');
+      labels.add('Keyboard-interactive');
       _expectProgressLabel(tester, labels.join(' → '));
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
@@ -299,7 +471,7 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
         await tester.pump(const Duration(milliseconds: 200));
-        _expectProgressLabel(tester, 'Public Key → Password');
+        _expectProgressLabel(tester, 'Public Key → Keyboard-interactive');
         expect(find.text('Password:'), findsOneWidget);
         await tester.enterText(find.byType(TextField), 'round-password');
         await tester.tap(find.text('Continue'));
@@ -333,7 +505,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 200));
         _expectProgressLabel(
           tester,
-          'Public Key → Password → Verification code',
+          'Public Key → Keyboard-interactive → Keyboard-interactive',
         );
         expect(find.text('Verification code:'), findsOneWidget);
         expect(find.text('Password:'), findsNothing);
@@ -360,7 +532,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 400));
         _expectProgressLabel(
           tester,
-          'Public Key → Password → Verification code',
+          'Public Key → Keyboard-interactive → Keyboard-interactive',
         );
 
         await tester.enterText(find.byType(TextField), 'incorrect-code');
@@ -383,14 +555,14 @@ void main() {
         controller.poll();
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
-        expect(find.text('Authentication failed. Try again.'), findsOneWidget);
+        expect(find.text('Authentication failed. Try again.'), findsNothing);
         expect(
           tester.widget<TextField>(find.byType(TextField)).controller!.text,
           isEmpty,
         );
         _expectProgressLabel(
           tester,
-          'Public Key → Password → Verification code',
+          'Public Key → Keyboard-interactive → Keyboard-interactive',
         );
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox.shrink());
@@ -477,7 +649,7 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 400));
         await tester.pump(const Duration(milliseconds: 200));
-        _expectProgressLabel(tester, '$prefix → Verification code');
+        _expectProgressLabel(tester, '$prefix → Keyboard-interactive');
         expect(find.text('Verification code:'), findsOneWidget);
         expect(find.text('Password'), findsNothing);
         expect(tester.takeException(), isNull);
@@ -662,6 +834,7 @@ Future<void> _pump(
   WidgetTester tester,
   TerminalController controller, {
   bool inDrawer = true,
+  double height = 320,
 }) async {
   controller.poll();
   await tester.pumpWidget(
@@ -670,7 +843,7 @@ Future<void> _pump(
         body: Center(
           child: SizedBox(
             width: 360,
-            height: 320,
+            height: height,
             child: buildTerminalConnectionPageForTesting(
               controller,
               inDrawer: inDrawer,

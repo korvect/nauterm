@@ -99,8 +99,9 @@ impl Connection {
         let mut secondary = vec![
             self.action("cancel-connection", "common.action.close", false)
                 .disabled(self.auth.busy)
-                .on_click(cx.listener(|this, _, _, cx| {
+                .on_click(cx.listener(|this, _, window, cx| {
                     if !this.auth.busy {
+                        this.cancel_challenge(window, cx);
                         cx.emit(ConnectionEvent::Close);
                     }
                 }))
@@ -249,15 +250,17 @@ impl Connection {
             })
             .on_prepaint({
                 let owner = cx.weak_entity();
-                move |bounds, _, cx| {
-                    let _ = owner.update(cx, |this, cx| {
-                        if bounds.size.height > px(0.)
-                            && (this.footer_height - bounds.size.height).abs() > px(0.5)
-                        {
-                            this.footer_height = bounds.size.height;
-                            cx.notify();
-                        }
-                    });
+                let height = self.footer_height;
+                move |bounds, window, _| {
+                    if bounds.size.height > px(0.) && (height - bounds.size.height).abs() > px(0.5)
+                    {
+                        window.on_next_frame(move |_, cx| {
+                            let _ = owner.update(cx, |this, cx| {
+                                this.footer_height = bounds.size.height;
+                                cx.notify();
+                            });
+                        });
+                    }
                 }
             })
             .into_any_element()

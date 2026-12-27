@@ -2009,7 +2009,7 @@ impl client::Handler for SshClientHandler {
     ) -> impl std::future::Future<Output = Result<(), Self::Error>> + Send {
         let output = self.output.clone();
         let wakeup = self.wakeup.clone();
-        let banner = banner.as_bytes().to_vec();
+        let banner = auth_interactive::display_text(banner).into_bytes();
         async move {
             push_output(&output, &wakeup, &banner);
             Ok(())

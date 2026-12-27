@@ -711,10 +711,13 @@ String _terminalConnectionEventKindToWire(TerminalConnectionEventKind kind) {
     TerminalConnectionEventKind.authPartialSuccess => 'auth_partial_success',
     TerminalConnectionEventKind.authInteractiveStart =>
       'auth_interactive_start',
+    TerminalConnectionEventKind.authInteractiveInfo => 'auth_interactive_info',
     TerminalConnectionEventKind.authInteractiveRequest =>
       'auth_interactive_request',
     TerminalConnectionEventKind.authInteractiveSubmitted =>
       'auth_interactive_submitted',
+    TerminalConnectionEventKind.authInteractiveRejected =>
+      'auth_interactive_rejected',
     TerminalConnectionEventKind.authInteractiveFailed =>
       'auth_interactive_failed',
     TerminalConnectionEventKind.authSuccess => 'auth_success',

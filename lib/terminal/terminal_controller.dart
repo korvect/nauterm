@@ -844,16 +844,18 @@ class TerminalController extends ChangeNotifier {
         .respondToAuthenticationCredentials(requestId, credentials)) {
       return false;
     }
-    _sshProfile = credentials.method == 'password'
-        ? _sshProfile?.copyWith(password: credentials.password)
-        : _sshProfile?.copyWith(
-            privateKey: credentials.privateKey,
-            certificate: credentials.certificate,
-            passphrase: fido2Pin != null
-                ? _sshProfile?.passphrase
-                : credentials.passphrase,
-            fido2Pin: fido2Pin,
-          );
+    if (credentials.method == 'password') {
+      _sshProfile = _sshProfile?.copyWith(password: credentials.password);
+    } else if (credentials.method == 'publickey') {
+      _sshProfile = _sshProfile?.copyWith(
+        privateKey: credentials.privateKey,
+        certificate: credentials.certificate,
+        passphrase: fido2Pin != null
+            ? _sshProfile?.passphrase
+            : credentials.passphrase,
+        fido2Pin: fido2Pin,
+      );
+    }
     _addConnectionEvent(
       TerminalConnectionEvent(
         kind: TerminalConnectionEventKind.authCredentialsSubmitted,
@@ -883,12 +885,18 @@ class TerminalController extends ChangeNotifier {
     }
   }
 
-  SshAuthenticationChallenge? get authenticationChallenge {
-    for (final event in connectionEvents.reversed) {
+  SshAuthenticationChallenge? get authenticationChallenge =>
+      _pendingChallenge(_connectionEvents.reversed);
+
+  static SshAuthenticationChallenge? _pendingChallenge(
+    Iterable<TerminalConnectionEvent> newestFirst,
+  ) {
+    for (final event in newestFirst) {
       switch (event.kind) {
         case TerminalConnectionEventKind.authInteractiveRequest:
           return event.challenge;
         case TerminalConnectionEventKind.authInteractiveSubmitted:
+        case TerminalConnectionEventKind.authInteractiveRejected:
         case TerminalConnectionEventKind.authInteractiveFailed:
         case TerminalConnectionEventKind.authSuccess:
         case TerminalConnectionEventKind.connectStart:
@@ -896,6 +904,7 @@ class TerminalController extends ChangeNotifier {
         case TerminalConnectionEventKind.connected:
         case TerminalConnectionEventKind.error:
         case TerminalConnectionEventKind.connectionLost:
+        case TerminalConnectionEventKind.exitStatus:
         case TerminalConnectionEventKind.sessionClosed:
           return null;
         default:
@@ -2312,6 +2321,17 @@ class TerminalController extends ChangeNotifier {
       return;
     }
 
+    if (!_activeExitRequested &&
+        _connectionStatus.phase == TerminalConnectionPhase.authentication &&
+        (event.kind == TerminalConnectionEventKind.sessionClosed ||
+            event.kind == TerminalConnectionEventKind.exitStatus) &&
+        _pendingChallenge(_connectionEvents.reversed.skip(1)) != null) {
+      _connectionStatus = TerminalConnectionStatus(
+        phase: TerminalConnectionPhase.failed,
+        message: event.message,
+      );
+      return;
+    }
     switch (event.kind) {
       case TerminalConnectionEventKind.connectStart:
       case TerminalConnectionEventKind.knownHostCheck:
@@ -2334,8 +2354,10 @@ class TerminalController extends ChangeNotifier {
       case TerminalConnectionEventKind.authCredentialsSubmitted:
       case TerminalConnectionEventKind.authPartialSuccess:
       case TerminalConnectionEventKind.authInteractiveStart:
+      case TerminalConnectionEventKind.authInteractiveInfo:
       case TerminalConnectionEventKind.authInteractiveRequest:
       case TerminalConnectionEventKind.authInteractiveSubmitted:
+      case TerminalConnectionEventKind.authInteractiveRejected:
       case TerminalConnectionEventKind.authNoneStart:
       case TerminalConnectionEventKind.authNoneRejected:
       case TerminalConnectionEventKind.authNoneFailed:
@@ -2534,6 +2556,7 @@ class TerminalController extends ChangeNotifier {
         case TerminalConnectionEventKind.authInteractiveStart:
         case TerminalConnectionEventKind.authPartialSuccess:
         case TerminalConnectionEventKind.authInteractiveSubmitted:
+        case TerminalConnectionEventKind.authInteractiveRejected:
         case TerminalConnectionEventKind.authInteractiveRequest:
         case TerminalConnectionEventKind.authInteractiveFailed:
         case TerminalConnectionEventKind.authSuccess:

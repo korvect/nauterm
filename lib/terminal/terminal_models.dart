@@ -137,8 +137,10 @@ enum TerminalConnectionEventKind {
   authCredentialsRequired,
   authCredentialsSubmitted,
   authInteractiveStart,
+  authInteractiveInfo,
   authInteractiveRequest,
   authInteractiveSubmitted,
+  authInteractiveRejected,
   authInteractiveFailed,
   authAgentStart,
   authAgentIdentities,
@@ -190,6 +192,13 @@ enum SshHostKeyTrustMode {
 
 @immutable
 class SshAuthenticationCredentials {
+  const SshAuthenticationCredentials.keyboardInteractive()
+    : method = 'keyboard-interactive',
+      password = null,
+      privateKey = null,
+      certificate = null,
+      passphrase = null;
+
   const SshAuthenticationCredentials.password(String value)
     : method = 'password',
       password = value,
@@ -681,10 +690,13 @@ TerminalConnectionEventKind _connectionEventKindFromWire(String? value) {
     'auth_partial_success' => TerminalConnectionEventKind.authPartialSuccess,
     'auth_interactive_start' =>
       TerminalConnectionEventKind.authInteractiveStart,
+    'auth_interactive_info' => TerminalConnectionEventKind.authInteractiveInfo,
     'auth_interactive_request' =>
       TerminalConnectionEventKind.authInteractiveRequest,
     'auth_interactive_submitted' =>
       TerminalConnectionEventKind.authInteractiveSubmitted,
+    'auth_interactive_rejected' =>
+      TerminalConnectionEventKind.authInteractiveRejected,
     'auth_interactive_failed' =>
       TerminalConnectionEventKind.authInteractiveFailed,
     'auth_success' => TerminalConnectionEventKind.authSuccess,

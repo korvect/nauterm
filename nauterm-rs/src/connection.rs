@@ -32,10 +32,35 @@ pub enum ConnectionEvent {
     Ready,
     Close,
 }
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum AuthMode {
     Password,
+    Interactive,
     PublicKey,
+}
+impl AuthMode {
+    fn offered(self, state: &ConnectionState) -> bool {
+        let method = match self {
+            Self::Password => "password",
+            Self::Interactive => return state.keyboard_interactive_request().is_some(),
+            Self::PublicKey => "publickey",
+        };
+        state
+            .credentials
+            .as_ref()
+            .is_none_or(|(_, methods)| methods.iter().any(|m| m == method))
+    }
+
+    fn choices(state: &ConnectionState) -> impl Iterator<Item = (Self, SharedString)> + '_ {
+        [
+            (Self::Password, "common.label.password"),
+            (Self::Interactive, "connection.auth.interactive.label"),
+            (Self::PublicKey, "workspace.label.publicKey"),
+        ]
+        .into_iter()
+        .filter(|(mode, _)| mode.offered(state))
+        .map(|(mode, label)| (mode, label.into()))
+    }
 }
 enum Target {
     Choice(Box<choice::Choice>),
@@ -120,6 +145,7 @@ pub struct Connection {
     fido2_pin: Entity<InputState>,
     challenge_id: Option<u64>,
     challenge_inputs: Vec<Entity<InputState>>,
+    challenge_scroll: ScrollHandle,
     challenge_subscriptions: Vec<Subscription>,
     logs: Entity<logs::View>,
     mode: AuthMode,
@@ -508,6 +534,7 @@ impl Connection {
             fido2_pin,
             challenge_id: None,
             challenge_inputs: vec![],
+            challenge_scroll: ScrollHandle::new(),
             challenge_subscriptions: vec![],
             logs,
             mode: if has_saved_key {
@@ -839,7 +866,7 @@ impl Connection {
         )
     }
 
-    fn log_panel(&self, cx: &mut Context<Self>) -> AnyElement {
+    fn log_panel(&self, condensed: bool, cx: &mut Context<Self>) -> AnyElement {
         let p = Palette::new(self.dark);
         let compact = self.compact_controls();
         div()
@@ -852,89 +879,150 @@ impl Connection {
                 .blend(p.surface.alpha(if self.dark { 0.86 } else { 0.92 })))
             .rounded(px(8.))
             .px(px(if compact { 12. } else { 18. }))
-            .py(px(if compact { 12. } else { 16. }))
+            .py(px(if condensed {
+                6.
+            } else if compact {
+                12.
+            } else {
+                16.
+            }))
             .flex()
             .flex_col()
             .gap(px(8.))
-            .child(
-                div()
-                    .flex_shrink_0()
-                    .flex()
-                    .items_center()
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .truncate()
-                            .text_size(px(13.))
-                            .font_weight(FontWeight::BOLD)
-                            .child(crate::localization::text(
-                                cx,
-                                "workspace.label.connectionDiagnostics",
-                            )),
-                    )
-                    .child(
-                        Button::new("copy-inner-logs")
-                            .with_size(if compact {
-                                gpui_kit::component::Size::XSmall
-                            } else {
-                                gpui_kit::component::Size::Small
-                            })
-                            .size(px(if compact { 24. } else { 34. }))
-                            .ghost()
-                            .icon(IconName::Copy)
-                            .icon_size(px(if compact { 16. } else { 18. }))
-                            .text_color(p.accent)
-                            .tooltip("workspace.label.copyDiagnostics")
-                            .on_click(cx.listener(|this, _, _, cx| this.copy_logs(cx))),
-                    ),
-            )
+            .when(!condensed, |panel| {
+                panel.child(
+                    div()
+                        .flex_shrink_0()
+                        .flex()
+                        .items_center()
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .truncate()
+                                .text_size(px(13.))
+                                .font_weight(FontWeight::BOLD)
+                                .child(crate::localization::text(
+                                    cx,
+                                    "workspace.label.connectionDiagnostics",
+                                )),
+                        )
+                        .child(
+                            Button::new("copy-inner-logs")
+                                .with_size(if compact {
+                                    gpui_kit::component::Size::XSmall
+                                } else {
+                                    gpui_kit::component::Size::Small
+                                })
+                                .size(px(if compact { 24. } else { 34. }))
+                                .ghost()
+                                .icon(IconName::Copy)
+                                .icon_size(px(if compact { 16. } else { 18. }))
+                                .text_color(p.accent)
+                                .tooltip("workspace.label.copyDiagnostics")
+                                .on_click(cx.listener(|this, _, _, cx| this.copy_logs(cx))),
+                        ),
+                )
+            })
             .child(div().flex_1().min_h_0().child(self.logs.clone()))
             .into_any_element()
     }
 
+    fn challenge_message(&self, text: &str) -> Div {
+        div()
+            .flex_shrink_0()
+            .p(px(10.))
+            .rounded(px(6.))
+            .border_1()
+            .border_color(Palette::new(self.dark).border)
+            .child(text.to_owned())
+    }
+
+    fn challenge_text(&self, notice: &nauterm_core::ssh::KeyboardInteractiveChallenge) -> Div {
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(10.))
+            .flex_shrink_0()
+            .when(!notice.name.is_empty(), |view| {
+                view.child(
+                    div()
+                        .text_size(px(crate::typography::FontSizes::XL))
+                        .line_height(px(20.))
+                        .font_weight(FontWeights::SEMIBOLD)
+                        .child(notice.name.clone()),
+                )
+            })
+            .when(!notice.instructions.is_empty(), |view| {
+                view.child(self.challenge_message(&notice.instructions))
+            })
+    }
+
+    fn challenge_notices(&self) -> Stateful<Div> {
+        div()
+            .id("ssh-interactive-notices")
+            .min_h_0()
+            .overflow_y_scroll()
+            .children(
+                self.state
+                    .notices
+                    .iter()
+                    .map(|notice| self.challenge_text(notice)),
+            )
+    }
+
     fn authentication(&self, cx: &mut Context<Self>) -> AnyElement {
         if let Some(challenge) = &self.state.challenge {
-            return div()
+            // Keep the heading in slot zero and each prompt a direct scroll
+            // child so focus traversal can reveal the whole input, including its label.
+            let heading = div()
                 .flex()
                 .flex_col()
+                .flex_shrink_0()
                 .gap(px(12.))
-                .when(!challenge.name.trim().is_empty(), |view| {
-                    view.child(
-                        div()
-                            .text_size(px(crate::typography::FontSizes::XL))
-                            .font_weight(FontWeights::SEMIBOLD)
-                            .child(challenge.name.clone()),
-                    )
-                })
-                .when(!challenge.instructions.trim().is_empty(), |view| {
-                    view.child(challenge.instructions.clone())
-                })
-                .when(challenge.retry, |view| {
-                    view.child(
-                        div()
-                            .text_color(rgb(0xd24135))
-                            .child(crate::localization::text(
-                                cx,
-                                "connection.auth.interactiveRetry",
-                            )),
-                    )
-                })
+                .children(
+                    self.state
+                        .notices
+                        .iter()
+                        .map(|notice| self.challenge_text(notice)),
+                )
+                .when(
+                    !challenge.name.is_empty() || !challenge.instructions.is_empty(),
+                    |view| view.child(self.challenge_text(challenge)),
+                );
+            return div()
+                .id("ssh-challenge-fields")
+                .min_h_0()
+                .overflow_y_scroll()
+                .flex()
+                .flex_col()
+                .child(heading)
                 .children(challenge.prompts.iter().zip(&self.challenge_inputs).map(
                     |(prompt, input)| {
-                        let label = if prompt.asks_for_verification_code() {
-                            "common.label.verificationCode"
-                        } else {
-                            prompt.prompt.trim()
-                        };
-                        Field::input(input, label.to_owned())
-                            .when(!prompt.asks_for_verification_code(), |field| {
-                                field.verbatim_label()
-                            })
-                            .secret(!prompt.echo)
+                        let text = &prompt.prompt;
+                        let separate = text.contains(['\n', '\r']) || text.len() > 28;
+                        let field = Field::input(
+                            input,
+                            if separate {
+                                String::new()
+                            } else {
+                                text.clone()
+                            },
+                        )
+                        .verbatim_label();
+                        div()
+                            .flex()
+                            .flex_col()
+                            .flex_shrink_0()
+                            .pt(px(8.))
+                            .pb(px(4.))
+                            .gap(px(8.))
+                            .when(separate, |view| view.child(self.challenge_message(text)))
+                            .child(field.secret(!prompt.echo))
                     },
                 ))
                 .when_some(self.error.clone(), |view, error| view.child(error))
+                .scrollbars_with(&self.challenge_scroll)
                 .into_any_element();
         }
         if self.target.ssh().is_none() {
@@ -1010,6 +1098,12 @@ impl Connection {
             .flex()
             .flex_col()
             .gap(px(20.))
+            .children(
+                self.state
+                    .notices
+                    .iter()
+                    .map(|notice| self.challenge_text(notice)),
+            )
             .when(self.mode == AuthMode::Password, |view| {
                 view.child(
                     Field::input(&self.password, "common.label.password")
@@ -1019,6 +1113,26 @@ impl Connection {
             })
             .when(self.mode == AuthMode::PublicKey, |view| {
                 view.child(self.authentication_keys(cx))
+            })
+            .when(self.mode == AuthMode::Interactive, |view| {
+                view.child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(px(10.))
+                        .p(px(12.))
+                        .rounded(px(10.))
+                        .bg(p.surface)
+                        .child(
+                            gpui_kit::component::Icon::new(IconName::Info)
+                                .with_size(px(16.))
+                                .text_color(p.muted),
+                        )
+                        .child(div().flex_1().min_w_0().child(crate::localization::text(
+                            cx,
+                            "connection.auth.interactive.description",
+                        ))),
+                )
             })
             .when_some(self.error.clone(), |view, error| {
                 view.child(
@@ -1054,14 +1168,12 @@ impl Connection {
             crate::components::Segmented::new(
                 "authentication-method",
                 self.mode,
-                [
-                    (AuthMode::Password, "common.label.password".into()),
-                    (AuthMode::PublicKey, "workspace.label.publicKey".into()),
-                ],
+                AuthMode::choices(&self.state),
             )
             .sliding()
             .height(if self.compact_controls() { 28. } else { 36. })
             .icon(AuthMode::Password, IconName::Lock)
+            .icon(AuthMode::Interactive, IconName::Keyboard)
             .icon(AuthMode::PublicKey, IconName::KeyRound)
             .disabled(self.auth.busy)
             .on_change(move |mode, _, cx| {
@@ -1093,10 +1205,14 @@ impl Render for Connection {
                 .into_any_element();
         }
         self.sync_challenge_inputs(window, cx);
-        if !self.allowed_mode(self.mode)
-            && let Some(mode) = [AuthMode::Password, AuthMode::PublicKey]
-                .into_iter()
-                .find(|mode| self.allowed_mode(*mode))
+        if !self.mode.offered(&self.state)
+            && let Some(mode) = [
+                AuthMode::Password,
+                AuthMode::PublicKey,
+                AuthMode::Interactive,
+            ]
+            .into_iter()
+            .find(|mode| mode.offered(&self.state))
         {
             self.mode = mode;
         }
@@ -1147,26 +1263,26 @@ impl Render for Connection {
             }
         }
         self.logs.update(cx, |logs, cx| {
-            logs.configure(
-                &self.state.logs,
-                self.dark,
-                page.shows_diagnostics(),
-                window,
-                cx,
-            );
+            logs.configure(&self.state.logs, self.dark, page, window, cx);
         });
+        let has_notices = !self.state.notices.is_empty();
+        let condensed = has_notices && metrics.body_max < 240.;
+        let failure_gap = if metrics.short || condensed { 8. } else { 16. };
+        let available = (metrics.body_max - 18. - 2. * failure_gap).max(0.);
+        // Fit a title and two lines before splitting longer notices with the log.
+        let notice_limit = (available / 2.).max((available - 48.).min(96.));
         let body = match page.body {
             Body::Protocol => match &self.target {
                 Target::SerialSetup(form) => form.clone().into_any_element(),
                 _ => self.protocol_body(window, cx),
             },
-            Body::Logs => self.log_panel(cx),
+            Body::Logs => self.log_panel(false, cx),
             Body::Failure => div()
                 .flex_1()
                 .min_h_0()
                 .flex()
                 .flex_col()
-                .gap(px(16.))
+                .gap(px(failure_gap))
                 .child(
                     div()
                         .flex_shrink_0()
@@ -1179,7 +1295,14 @@ impl Render for Connection {
                             "workspace.label.connectionFailedWithConnectionLog",
                         )),
                 )
-                .child(self.log_panel(cx))
+                .when(has_notices, |view| {
+                    view.child(
+                        self.challenge_notices()
+                            .flex_shrink_0()
+                            .max_h(px(notice_limit)),
+                    )
+                })
+                .child(self.log_panel(condensed, cx))
                 .into_any_element(),
             Body::Mode => match self.state.phase {
                 Phase::HostKey => div()
@@ -1211,6 +1334,9 @@ impl Render for Connection {
                     })
                     .into_any_element(),
                 Phase::Authentication => self.authentication(cx),
+                Phase::Connecting | Phase::Completing if !self.state.notices.is_empty() => {
+                    self.challenge_notices().into_any_element()
+                }
                 Phase::Exited => {
                     use gpui_kit::component::Icon;
                     let message = if self.state.message.is_empty() {
@@ -1251,7 +1377,9 @@ impl Render for Connection {
         let auth_header = (page.body == Body::Mode && self.state.phase == Phase::Authentication)
             .then(|| self.authentication_header(cx))
             .flatten();
-        let body = if page.scroll_body || serial_setup {
+        let challenge_form =
+            self.state.phase == Phase::Authentication && self.state.challenge.is_some();
+        let body = if (page.scroll_body && !challenge_form) || serial_setup {
             div()
                 .id("connection-intervention-scroll")
                 .min_h_0()
@@ -1274,13 +1402,17 @@ impl Render for Connection {
             .relative()
             .on_prepaint({
                 let view = cx.entity().downgrade();
-                move |bounds, _, cx| {
-                    let _ = view.update(cx, |this, cx| {
-                        if this.viewport != bounds.size {
-                            this.viewport = bounds.size;
-                            cx.notify();
-                        }
-                    });
+                let viewport = self.viewport;
+                move |bounds, window, _| {
+                    if bounds.size != viewport {
+                        // Apply the measured size after layout, even on a static failure page.
+                        window.on_next_frame(move |_, cx| {
+                            let _ = view.update(cx, |this, cx| {
+                                this.viewport = bounds.size;
+                                cx.notify();
+                            });
+                        });
+                    }
                 }
             })
             .bg(p.background)
