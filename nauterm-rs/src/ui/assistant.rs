@@ -177,6 +177,20 @@ impl Nauterm {
                 .unwrap_or(Palette::new(self.data.dark).accent)
         }
     }
+    pub(super) fn toggle_assistant_from_shortcut(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.toggle_assistant(window, cx);
+        if self.assistant_open() {
+            self.ensure_workspace_chat(window, cx);
+            if let Some(chat) = self.visible_chat() {
+                chat.read(cx).input_focus_handle(cx).focus(window, cx);
+            }
+        }
+    }
+
     pub(super) fn toggle_assistant(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !self.assistant_available() {
             return;

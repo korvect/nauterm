@@ -558,6 +558,7 @@
   "settings.shortcuts.action.splitRight": "向右拆分",
   "settings.shortcuts.action.switchToSftp": "切换到 SFTP",
   "settings.shortcuts.action.switchToSsh": "切换到 SSH",
+  "settings.shortcuts.action.toggleAiAssistant": "显示或隐藏 AI 助手",
   "settings.shortcuts.altAsMeta.label": "将 Alt 用作 Meta 键",
   "settings.shortcuts.column.action": "操作",
   "settings.shortcuts.column.scope": "范围",

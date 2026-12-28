@@ -1241,6 +1241,7 @@ extension _NautermWorkspaceRendering on _NautermWorkspaceState {
             onResizeEnd: () => setPanelResizing(false),
             persistentBorder: _workspaceAssistantScope,
             child: _AiAssistantPanel(
+              key: isChat ? _aiChatPanelKey : null,
               colors: aiAssistantColors,
               conversation: aiConversation,
               floating: isFloating,
@@ -1724,6 +1725,29 @@ extension _NautermWorkspaceRendering on _NautermWorkspaceState {
       item.controller,
       includeRecentOutput: aiAssistantConfig.includeRecentTerminalOutput,
     );
+  }
+
+  void _toggleAiAssistantFromShortcut() {
+    final workspace = _selectedWorkspace;
+    _toggleAiAssistant(_selectedTerminalTab);
+    if (!workspace.aiAssistantOpen) {
+      _aiChatPanelKey.currentState?._composerFocusNode.unfocus(
+        disposition: UnfocusDisposition.previouslyFocusedChild,
+      );
+      return;
+    }
+    // The composer is mounted on the first frame of the opening animation.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          workspace != _selectedWorkspace ||
+          !workspace.aiAssistantOpen) {
+        return;
+      }
+      final focus = _aiChatPanelKey.currentState?._composerFocusNode;
+      if (focus != null && focus.context != null && focus.canRequestFocus) {
+        focus.requestFocus();
+      }
+    });
   }
 
   void _toggleAiAssistant(_TerminalTab? tab) {

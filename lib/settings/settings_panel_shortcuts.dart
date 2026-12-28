@@ -35,6 +35,16 @@ class _ShortcutBindingsTable extends StatelessWidget {
       ),
       _ShortcutBindingRow(
         tr('common.label.workspace', fallback: 'Workspace'),
+        tr(
+          'settings.shortcuts.action.toggleAiAssistant',
+          fallback: 'Toggle AI Assistant',
+        ),
+        config.toggleAiAssistant,
+        _defaults.toggleAiAssistant,
+        (v) => onChanged(config.copyWith(toggleAiAssistant: v)),
+      ),
+      _ShortcutBindingRow(
+        tr('common.label.workspace', fallback: 'Workspace'),
         tr('settings.shortcuts.action.openSettings', fallback: 'Open Settings'),
         config.openSettings,
         _defaults.openSettings,

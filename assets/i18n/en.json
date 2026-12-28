@@ -558,6 +558,7 @@
   "settings.shortcuts.action.splitRight": "Split Right",
   "settings.shortcuts.action.switchToSftp": "Switch to SFTP",
   "settings.shortcuts.action.switchToSsh": "Switch to SSH",
+  "settings.shortcuts.action.toggleAiAssistant": "Toggle AI Assistant",
   "settings.shortcuts.altAsMeta.label": "Use Alt as Meta Key",
   "settings.shortcuts.column.action": "ACTION",
   "settings.shortcuts.column.scope": "SCOPE",

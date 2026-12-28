@@ -503,6 +503,7 @@ class _NautermWorkspaceState extends ConsumerState<NautermWorkspace>
   bool _aiAssistantResizing = false;
   final _aiPlacement = _AiPanelPlacement();
   final _aiToolbarAnchor = GlobalKey(debugLabel: 'ai-toolbar-anchor');
+  final _aiChatPanelKey = GlobalKey<_AiAssistantPanelState>();
   bool _isClosing = false;
   Future<void>? _flushAndCloseFuture;
   WorkspaceStateStore? _workspaceStateStore;
@@ -1452,6 +1453,13 @@ class _NautermWorkspaceState extends ConsumerState<NautermWorkspace>
                   return null;
                 },
               ),
+              _ToggleAiAssistantIntent:
+                  CallbackAction<_ToggleAiAssistantIntent>(
+                    onInvoke: (_) {
+                      _toggleAiAssistantFromShortcut();
+                      return null;
+                    },
+                  ),
               _PreviousTabIntent: CallbackAction<_PreviousTabIntent>(
                 onInvoke: (_) {
                   _selectRelativeTopBarTab(-1);

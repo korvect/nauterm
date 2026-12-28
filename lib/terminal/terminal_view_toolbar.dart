@@ -925,6 +925,7 @@ bool _isWorkspaceShortcut(KeyEvent event) {
   final config = terminalShortcutConfig;
   return matches(config.quickConnect) ||
       matches(config.commandPalette) ||
+      matches(config.toggleAiAssistant) ||
       matches(config.switchToSsh) ||
       matches(config.switchToSftp) ||
       matches(config.previousTab) ||

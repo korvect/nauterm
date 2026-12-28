@@ -558,6 +558,7 @@
   "settings.shortcuts.action.splitRight": "Dividi dekstren",
   "settings.shortcuts.action.switchToSftp": "Ŝanĝi al SFTP",
   "settings.shortcuts.action.switchToSsh": "Ŝanĝi al SSH",
+  "settings.shortcuts.action.toggleAiAssistant": "Montri aŭ kaŝi la AI-asistanton",
   "settings.shortcuts.altAsMeta.label": "Uzi Alt kiel Meta-klavon",
   "settings.shortcuts.column.action": "AGO",
   "settings.shortcuts.column.scope": "AMPLEKSO",

@@ -428,6 +428,7 @@ void main() {
         ),
         shortcuts: TerminalShortcutConfig(
           quickConnect: '',
+          toggleAiAssistant: 'cmd+shift+j',
           tabSwitches: [
             '',
             'cmd+2',
@@ -495,6 +496,7 @@ void main() {
     expect(loaded.keyboard.reportMouseEvents, isFalse);
     expect(loaded.keyboard.navigationKeysScrollOutsideInteractiveApps, isFalse);
     expect(loaded.shortcuts.quickConnect, isEmpty);
+    expect(loaded.shortcuts.toggleAiAssistant, 'cmd+shift+j');
     expect(loaded.shortcuts.tabSwitches.first, isEmpty);
     expect(loaded.sftp.sshEditor, 'nano');
     expect(loaded.sftp.showTab, isFalse);
@@ -581,6 +583,7 @@ void main() {
       });
 
       expect(loaded.quickConnect, isEmpty);
+      expect(loaded.toggleAiAssistant, 'cmd+shift+i');
       expect(loaded.copy, 'cmd+shift+c');
       expect(loaded.paste, defaults.paste);
       expect(loaded.openSettings, defaults.openSettings);

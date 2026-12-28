@@ -17,6 +17,18 @@ pub(super) struct Editor {
 }
 
 impl Chat {
+    pub(crate) fn input_focus_handle(&self, cx: &App) -> FocusHandle {
+        if self.history.is_some() {
+            self.history_search.read(cx).focus_handle(cx)
+        } else if let Some(editor) = &self.editor {
+            editor.input.read(cx).focus_handle(cx)
+        } else if self.session.as_ref().is_some_and(|s| s.has_unresolved()) {
+            self.selection_focus.clone()
+        } else {
+            self.input.read(cx).focus_handle(cx)
+        }
+    }
+
     pub(super) fn select_all_messages(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.selecting_messages = true;
         self.selection_pending = true;

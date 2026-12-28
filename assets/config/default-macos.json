@@ -85,6 +85,7 @@
   "shortcuts": {
     "quickConnect": "command+t",
     "commandPalette": "command+shift+p",
+    "toggleAiAssistant": "command+shift+i",
     "switchToSsh": "command+shift+t",
     "switchToSftp": "command+shift+s",
     "previousTab": "command+shift+[",

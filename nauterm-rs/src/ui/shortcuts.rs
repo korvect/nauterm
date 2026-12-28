@@ -106,6 +106,7 @@ impl Nauterm {
         }
         match command {
             Command::QuickConnect | Command::Palette => self.open_quick_connect(false, window, cx),
+            Command::ToggleAiAssistant => self.toggle_assistant_from_shortcut(window, cx),
             Command::OpenSettings => {
                 let page = if self.page == Page::Sessions
                     && !self.overview

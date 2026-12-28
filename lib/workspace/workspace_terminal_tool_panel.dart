@@ -217,6 +217,7 @@ typedef _TerminalSnippetOrigin = ({
 
 class _AiAssistantPanel extends StatefulWidget {
   const _AiAssistantPanel({
+    super.key,
     required this.colors,
     required this.conversation,
     required this.workspaceScope,

@@ -40,6 +40,7 @@ pub enum Scope {
 pub enum Command {
     QuickConnect,
     Palette,
+    ToggleAiAssistant,
     OpenSettings,
     Edit,
     Duplicate,
@@ -58,9 +59,10 @@ pub enum Command {
     NewLocalTerminal,
 }
 impl Command {
-    pub const ALL: [Self; 26] = [
+    pub const ALL: [Self; 27] = [
         Self::QuickConnect,
         Self::Palette,
+        Self::ToggleAiAssistant,
         Self::OpenSettings,
         Self::Edit,
         Self::Duplicate,
@@ -112,6 +114,7 @@ impl Command {
         match self {
             Self::QuickConnect => "quickConnect",
             Self::Palette => "commandPalette",
+            Self::ToggleAiAssistant => "toggleAiAssistant",
             Self::OpenSettings => "openSettings",
             Self::Edit => "editWorkspaceItem",
             Self::Duplicate => "duplicateWorkspaceItem",
@@ -137,6 +140,7 @@ impl Command {
         match self {
             Self::QuickConnect => "cmd+t",
             Self::Palette => "cmd+shift+p",
+            Self::ToggleAiAssistant => "cmd+shift+i",
             Self::OpenSettings => "cmd+,",
             Self::Edit => "cmd+e",
             Self::Duplicate => "cmd+d",
@@ -466,6 +470,12 @@ mod tests {
         ] {
             let value: Value = serde_json::from_str(source)?;
             let config: Config = serde_json::from_value(value["shortcuts"].clone())?;
+            let assistant = Keystroke::parse(if macos { "cmd-shift-i" } else { "ctrl-shift-i" })?;
+            assert_eq!(
+                config.matching_on(Scope::Workspace, &assistant, macos),
+                Some(Command::ToggleAiAssistant)
+            );
+            assert_eq!(config.matching_on(Scope::Terminal, &assistant, macos), None);
             for command in Command::ALL {
                 let binding = Binding::parse(&config.raw(command)).unwrap();
                 let stroke = binding.stroke(macos, command.scope() == Scope::Terminal);

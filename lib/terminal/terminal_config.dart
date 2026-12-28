@@ -1217,6 +1217,7 @@ class TerminalShortcutConfig {
   const TerminalShortcutConfig({
     this.quickConnect = 'cmd+t',
     this.commandPalette = 'cmd+shift+p',
+    this.toggleAiAssistant = 'cmd+shift+i',
     this.switchToSsh = 'cmd+shift+t',
     this.switchToSftp = 'cmd+shift+s',
     this.previousTab = 'cmd+shift+[',
@@ -1247,6 +1248,7 @@ class TerminalShortcutConfig {
 
   final String quickConnect;
   final String commandPalette;
+  final String toggleAiAssistant;
   final String switchToSsh;
   final String switchToSftp;
   final String previousTab;
@@ -1267,6 +1269,7 @@ class TerminalShortcutConfig {
   TerminalShortcutConfig copyWith({
     String? quickConnect,
     String? commandPalette,
+    String? toggleAiAssistant,
     String? switchToSsh,
     String? switchToSftp,
     String? previousTab,
@@ -1287,6 +1290,7 @@ class TerminalShortcutConfig {
     return TerminalShortcutConfig(
       quickConnect: quickConnect ?? this.quickConnect,
       commandPalette: commandPalette ?? this.commandPalette,
+      toggleAiAssistant: toggleAiAssistant ?? this.toggleAiAssistant,
       switchToSsh: switchToSsh ?? this.switchToSsh,
       switchToSftp: switchToSftp ?? this.switchToSftp,
       previousTab: previousTab ?? this.previousTab,
@@ -1311,6 +1315,7 @@ class TerminalShortcutConfig {
     return <String, Object?>{
       'quickConnect': quickConnect,
       'commandPalette': commandPalette,
+      'toggleAiAssistant': toggleAiAssistant,
       'switchToSsh': switchToSsh,
       'switchToSftp': switchToSftp,
       'previousTab': previousTab,
@@ -1371,6 +1376,7 @@ class TerminalShortcutConfig {
     return TerminalShortcutConfig(
       quickConnect: s('quickConnect', d.quickConnect),
       commandPalette: s('commandPalette', d.commandPalette),
+      toggleAiAssistant: s('toggleAiAssistant', d.toggleAiAssistant),
       switchToSsh: s('switchToSsh', d.switchToSsh),
       switchToSftp: s('switchToSftp', d.switchToSftp),
       previousTab: s('previousTab', d.previousTab),

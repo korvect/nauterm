@@ -1293,6 +1293,42 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
+  testWidgets(
+    'AI shortcut toggles the workspace chat from Vaults and terminal',
+    (tester) async {
+      await tester.pumpWidget(NautermApp(onOpenSettings: () {}));
+
+      Future<void> toggleAssistant() async {
+        final modifier = await _pressCommandModifier(tester);
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.sendKeyEvent(LogicalKeyboardKey.keyI);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+        await tester.sendKeyUpEvent(modifier);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 260));
+      }
+
+      final composer = find.byKey(const ValueKey('ai-assistant-composer'));
+      await toggleAssistant();
+      expect(find.byTooltip('Hide AI Assistant'), findsOneWidget);
+      expect(tester.widget<TextField>(composer).focusNode!.hasFocus, isTrue);
+      await tester.enterText(composer, 'Keep this draft');
+      await toggleAssistant();
+      expect(find.byTooltip('Show AI Assistant'), findsOneWidget);
+
+      await _openTraditionalLocalTerminal(tester);
+      await toggleAssistant();
+      expect(tester.widget<TextField>(composer).focusNode!.hasFocus, isTrue);
+      expect(
+        tester.widget<TextField>(composer).controller!.text,
+        'Keep this draft',
+      );
+      await toggleAssistant();
+      expect(find.byTooltip('Show AI Assistant'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets('AI Assistant shares drafts across Vaults and terminal tabs', (
     WidgetTester tester,
   ) async {

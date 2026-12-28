@@ -484,6 +484,10 @@ class _NewLocalTerminalIntent extends Intent {
   const _NewLocalTerminalIntent();
 }
 
+class _ToggleAiAssistantIntent extends Intent {
+  const _ToggleAiAssistantIntent();
+}
+
 class _OpenSettingsIntent extends Intent {
   const _OpenSettingsIntent();
 }
@@ -500,6 +504,7 @@ Map<ShortcutActivator, Intent> _buildWorkspaceShortcuts(
   final mapping = <(String, Intent)>[
     (config.quickConnect, const _QuickConnectIntent()),
     (config.commandPalette, const _QuickConnectIntent()),
+    (config.toggleAiAssistant, const _ToggleAiAssistantIntent()),
     (config.switchToSsh, const _ShowTerminalSshIntent()),
     (config.switchToSftp, const _ShowTerminalSftpIntent()),
     (config.previousTab, const _PreviousTabIntent()),
