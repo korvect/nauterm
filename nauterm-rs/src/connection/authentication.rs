@@ -20,7 +20,7 @@ pub(super) struct State {
     pub(super) keychain: Option<WeakEntity<Keychain>>,
     binding: Option<Binding>,
     catalog: Option<Catalog>,
-    selected: Option<i64>,
+    pub(super) selected: Option<i64>,
     loaded: bool,
     loaded_keys: bool,
     pub(super) loading: bool,
@@ -97,7 +97,11 @@ impl Connection {
         let Some(vault) = self.auth.vault.clone() else {
             return;
         };
-        let binding = self.auth.binding.clone();
+        let binding = if self.hop_options.is_some() {
+            None
+        } else {
+            self.auth.binding.clone()
+        };
         self.auth.loading = true;
         self.auth.generation += 1;
         let generation = self.auth.generation;
@@ -127,8 +131,7 @@ impl Connection {
     pub(super) fn needs_key_passphrase(&self) -> bool {
         self.state.requires_key_passphrase()
             && self
-                .target
-                .ssh()
+                .auth_options()
                 .is_some_and(|options| !options.private_key.is_empty())
     }
 
@@ -224,7 +227,7 @@ impl Connection {
     }
 
     pub(super) fn can_save_connection(&self) -> bool {
-        self.auth.binding.is_some()
+        self.hop_options.is_none() && self.auth.binding.is_some()
     }
 
     fn can_authenticate(&self, cx: &App) -> bool {
@@ -244,7 +247,9 @@ impl Connection {
             return !self.passphrase.read(cx).value().is_empty();
         }
         let username = self.username.read(cx).value();
-        if username.trim().is_empty() || username.chars().any(char::is_control) {
+        if self.hop_options.is_none()
+            && (username.trim().is_empty() || username.chars().any(char::is_control))
+        {
             return false;
         }
         if self
@@ -304,7 +309,7 @@ impl Connection {
             return;
         }
         if self.requires_fido2_pin() {
-            let Some(options) = self.target.ssh_mut() else {
+            let Some(options) = self.hop_options.as_mut().or_else(|| self.target.ssh_mut()) else {
                 return;
             };
             options.fido2_pin = Zeroizing::new(self.fido2_pin.read(cx).value().to_string());
@@ -315,10 +320,10 @@ impl Connection {
             self.finish_authentication(options, window, cx);
             return;
         }
-        let Some(mut options) = self.target.ssh().cloned() else {
+        let Some(mut options) = self.auth_options().cloned() else {
             return;
         };
-        if options.username.is_empty() {
+        if self.hop_options.is_none() && options.username.is_empty() {
             options.username = self.username.read(cx).value().trim().to_owned();
             let save = save && self.can_save_connection();
             self.auth.save = Some(save);
@@ -371,7 +376,7 @@ impl Connection {
                 }
             }
         };
-        let save = save && self.auth.binding.is_some();
+        let save = save && self.can_save_connection();
         self.auth.save = Some(save);
         self.resolve_authentication(options, credential, save, window, cx);
     }
@@ -476,10 +481,27 @@ impl Connection {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(target) = self.target.ssh_mut() else {
+        let Some(target) = self.hop_options.as_mut().or_else(|| self.target.ssh_mut()) else {
             return;
         };
         *target = options.clone();
+        // Standalone SFTP reconnects for every request. Keep the selected
+        // credential on this in-memory hop, never on the destination.
+        if self.sftp_directory.is_some()
+            && self.hop_options.is_some()
+            && let Some([stage, _]) = self.state.chain
+            && let Some(route) = self
+                .target
+                .ssh_mut()
+                .and_then(|target| target.chain.as_mut())
+            && let Some(hop) = route.jump_hosts.get_mut(stage - 1)
+        {
+            let optional = |value: &str| (!value.is_empty()).then(|| value.to_owned());
+            hop.password = optional(&options.password);
+            hop.private_key = optional(&options.private_key);
+            hop.certificate = optional(&options.certificate);
+            hop.passphrase = optional(&options.passphrase);
+        }
         for input in [&self.password, &self.passphrase] {
             input.update(cx, |input, cx| input.set_value("", window, cx));
         }
@@ -685,7 +707,7 @@ impl Connection {
                 | Intervention::Passphrase
                 | Intervention::KeyboardInteractive
         );
-        if unlock || self.auth.binding.is_none() || self.auth.save.is_some() {
+        if unlock || !self.can_save_connection() || self.auth.save.is_some() {
             let label = if !unlock && self.auth.save == Some(true) && self.can_save_connection() {
                 "workspace.label.continueSave"
             } else {

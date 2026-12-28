@@ -115,6 +115,7 @@ part 'workspace_sftp_file_panes.dart';
 part 'workspace_sftp_connection_view.dart';
 part 'workspace_sftp_models.dart';
 part 'workspace_editor_host_forms.dart';
+part 'workspace_editor_host_chain.dart';
 part 'workspace_editor_host_environment.dart';
 part 'workspace_editor_theme_gallery.dart';
 part 'workspace_editor_key_generation.dart';

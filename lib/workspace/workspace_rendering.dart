@@ -407,6 +407,7 @@ extension _NautermWorkspaceRendering on _NautermWorkspaceState {
                                   onCreateSnippet: _createSnippetForEditor,
                                   onCreateSnippetPackage:
                                       _createSnippetPackageForEditor,
+                                  onEditChain: _pushEditor,
                                   onEditHostEnvironment:
                                       _editHostEnvironmentForEditor,
                                   onSaveGeneratedKey: _saveGeneratedKey,
@@ -416,13 +417,17 @@ extension _NautermWorkspaceRendering on _NautermWorkspaceState {
                                   buildKeyExportConnectionPage:
                                       _buildKeyExportConnectionPage,
                                   buildHostSelector:
-                                      (search, onBack, onSelected) =>
+                                      (search, onBack, onSelected, {allowed}) =>
                                           _SftpHostSelectorPane(
                                             groups: _groups,
                                             hosts: _hosts
                                                 .where(
                                                   (host) =>
-                                                      host.type == 'remote',
+                                                      host.type == 'remote' &&
+                                                      (allowed == null ||
+                                                          allowed.contains(
+                                                            host.id,
+                                                          )),
                                                 )
                                                 .toList(),
                                             tags: _tagEntries,

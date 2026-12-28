@@ -26,6 +26,11 @@ use serde::Deserialize;
 use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
 use zeroize::Zeroize;
 
+mod chain;
+#[cfg(test)]
+mod chain_tests;
+pub(crate) use chain::forward_stream;
+pub use chain::JumpHost;
 mod auth;
 mod auth_interactive;
 #[cfg(test)]
@@ -122,8 +127,13 @@ struct SelectedMoshUdpHost {
     source: MoshUdpHostSource,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Deserialize, serde::Serialize)]
 pub struct SshProxyConfig {
+    /// Session-only decisions for SFTP, which opens a fresh transport per request.
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
+    pub trusted_keys: HashMap<String, (String, bool)>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub jump_hosts: Vec<JumpHost>,
     #[serde(rename = "type")]
     pub proxy_type: String,
     pub host: String,
@@ -250,6 +260,26 @@ pub fn normalize_proxy_config(mut proxy: SshProxyConfig) -> Option<SshProxyConfi
     proxy.password = proxy.password.filter(|value| !value.is_empty());
     if proxy.host.is_empty() || proxy.port == 0 {
         return None;
+    }
+    if let Some(first) = proxy.jump_hosts.first() {
+        if proxy.proxy_type != "ssh" || proxy.host != first.host || proxy.port != first.port {
+            return None;
+        }
+        for (index, hop) in proxy.jump_hosts.iter().enumerate() {
+            if hop.host.trim().is_empty() || hop.port == 0 {
+                return None;
+            }
+            if hop.proxy.as_ref().is_some_and(|tcp_proxy| {
+                index != 0
+                    || !tcp_proxy.jump_hosts.is_empty()
+                    || !matches!(tcp_proxy.proxy_type.as_str(), "http" | "socks5")
+                    || tcp_proxy.host.trim().is_empty()
+                    || tcp_proxy.port == 0
+            }) {
+                return None;
+            }
+        }
+        return Some(proxy);
     }
     match proxy.proxy_type.as_str() {
         "http" | "socks5" => Some(proxy),
@@ -535,6 +565,7 @@ pub fn list_directory_entries_blocking(
     passphrase: Option<&str>,
     known_hosts_path: Option<&str>,
     directory: &str,
+    proxy: Option<&SshProxyConfig>,
     compatibility_mode: bool,
 ) -> Result<SshDirectoryEntries, String> {
     let runtime = tokio::runtime::Builder::new_current_thread()
@@ -551,6 +582,7 @@ pub fn list_directory_entries_blocking(
         passphrase,
         known_hosts_path,
         directory,
+        proxy,
         compatibility_mode,
     ))
 }
@@ -1492,6 +1524,7 @@ async fn list_directory_entries(
     passphrase: Option<&str>,
     known_hosts_path: Option<&str>,
     directory: &str,
+    proxy: Option<&SshProxyConfig>,
     compatibility_mode: bool,
 ) -> Result<SshDirectoryEntries, String> {
     let config = ssh_client_config(compatibility_mode);
@@ -1510,7 +1543,7 @@ async fn list_directory_entries(
         wakeup: wakeup.clone(),
     };
     let private_key = prepare_private_key(private_key, &events, &wakeup)?;
-    let mut handle = connect_ssh_with_timeout(config, host, port, None, handler).await?;
+    let mut handle = connect_ssh_with_timeout(config, host, port, proxy, handler).await?;
 
     authenticate(
         &mut handle,
@@ -1921,6 +1954,8 @@ impl client::Handler for SshClientHandler {
                         .with_host_port(&host, port)
                         .with_fingerprint(&fingerprint);
                         if allow_unsigned_probe {
+                            *host_key_verification.pending_key.lock().unwrap() =
+                                Some(server_public_key.clone());
                             host_key_verification.defer(event);
                             Ok(true)
                         } else {
@@ -2895,6 +2930,8 @@ mod tests {
     #[test]
     fn proxied_ssh_connect_keeps_the_original_host_for_udp() {
         let proxy = SshProxyConfig {
+            trusted_keys: Default::default(),
+            jump_hosts: Vec::new(),
             proxy_type: "socks5".to_owned(),
             host: "proxy.example".to_owned(),
             port: 1080,
@@ -2914,6 +2951,8 @@ mod tests {
     #[test]
     fn proxied_ssh_connect_normalizes_bracketed_ipv6_hosts_for_udp() {
         let proxy = SshProxyConfig {
+            trusted_keys: Default::default(),
+            jump_hosts: Vec::new(),
             proxy_type: "http".to_owned(),
             host: "proxy.example".to_owned(),
             port: 8080,

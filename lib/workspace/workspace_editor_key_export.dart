@@ -28,23 +28,24 @@ Widget buildKeyExportDrawerForTesting({
     onCloseRequested: onClose,
   ),
   onExport: (key, draft, connection) => onExport(connection),
-  buildHostSelector: (search, onBack, onSelected) => _SftpHostSelectorPane(
-    groups: const [],
-    tags: const [],
-    searchController: search,
-    onBack: onBack,
-    hosts: const [
-      _HostItem(
-        id: 1,
-        name: 'Test server',
-        subtitle: 'example.test',
-        icon: Icons.dns,
-        color: Colors.blue,
-        type: 'remote',
+  buildHostSelector: (search, onBack, onSelected, {allowed}) =>
+      _SftpHostSelectorPane(
+        groups: const [],
+        tags: const [],
+        searchController: search,
+        onBack: onBack,
+        hosts: const [
+          _HostItem(
+            id: 1,
+            name: 'Test server',
+            subtitle: 'example.test',
+            icon: Icons.dns,
+            color: Colors.blue,
+            type: 'remote',
+          ),
+        ],
+        onHostSelected: (host) => onSelected(host.id),
       ),
-    ],
-    onHostSelected: (host) => onSelected(host.id),
-  ),
 );
 
 const String _defaultKeyExportScript = r'''if test ! -e "$1"; then

@@ -574,15 +574,33 @@ class HostEntry {
     return ssh is Map && ssh['compatibility_mode'] == true;
   }
 
-  /// Merge `config.ssh.compatibility_mode` while preserving unknown config keys.
+  List<String> get sshJumpHosts {
+    final ssh = config['ssh'];
+    if (ssh is! Map || !ssh.containsKey('jump_hosts')) return const [];
+    // Keep broken synced entries visible and removable. An empty UUID cannot
+    // resolve, so the editor cannot silently save a direct route instead.
+    final ids = ssh['jump_hosts'];
+    if (ids is! List) return const [''];
+    return [for (final id in ids) id is String ? id : ''];
+  }
+
+  /// Merge SSH settings while preserving unknown config keys.
   static Map<String, Object?> withSshCompatibilityMode(
     Map<String, Object?> config, {
     required bool enabled,
+    List<String>? jumpHosts,
   }) {
     final ssh = config['ssh'] is Map
         ? Map<String, Object?>.from(config['ssh'] as Map)
         : <String, Object?>{};
     ssh['compatibility_mode'] = enabled;
+    if (jumpHosts != null) {
+      if (jumpHosts.isEmpty) {
+        ssh.remove('jump_hosts');
+      } else {
+        ssh['jump_hosts'] = jumpHosts;
+      }
+    }
     return {...config, 'ssh': ssh};
   }
 
@@ -2515,6 +2533,10 @@ class NautermDataStore {
   int saveHost(HostEntry host) {
     return _callInt('save_host', {'host': host.toJson()});
   }
+
+  Map<String, dynamic> resolveSshChain(HostEntry host) =>
+      _call('resolve_ssh_chain', {'host': host.toJson()})
+          as Map<String, dynamic>;
 
   HostEntry? getHost(int id) {
     final data = _call('get_host', {'id': id});

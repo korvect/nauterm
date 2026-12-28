@@ -10,7 +10,7 @@ use crate::terminal::{
 
 // The native FFI is intentionally strict: old dynamic libraries are not
 // compatible with the current Dart bindings.
-pub const NAUTERM_FFI_ABI_VERSION: u32 = 11;
+pub const NAUTERM_FFI_ABI_VERSION: u32 = 12;
 
 #[no_mangle]
 pub extern "C" fn nauterm_ffi_abi_version() -> u32 {
@@ -150,7 +150,19 @@ pub(super) fn proxy_config_from_json_ptr(
     if json.is_empty() {
         return None;
     }
-    serde_json::from_str::<crate::ssh::SshProxyConfig>(&json)
-        .ok()
-        .and_then(crate::ssh::normalize_proxy_config)
+    Some(
+        serde_json::from_str::<crate::ssh::SshProxyConfig>(&json)
+            .ok()
+            .and_then(crate::ssh::normalize_proxy_config)
+            // An invalid route must never turn into a direct connection.
+            .unwrap_or_else(|| crate::ssh::SshProxyConfig {
+                proxy_type: "invalid".into(),
+                host: String::new(),
+                port: 0,
+                username: None,
+                password: None,
+                trusted_keys: Default::default(),
+                jump_hosts: vec![],
+            }),
+    )
 }

@@ -1274,7 +1274,16 @@ class _SftpPaneState extends ConsumerState<_SftpPane> {
       _SftpConnectRequest(
         id: _handledConnectRequestId ?? 0,
         host: connection.host,
-        auth: auth.copyWith(hostKeyTrustMode: hostKeyTrustMode),
+        auth: connection.stage == null
+            ? auth.copyWith(hostKeyTrustMode: hostKeyTrustMode)
+            : auth.copyWith(
+                route: auth.proxy?.trustKey(
+                  '${connection.stage!.chain!.first}:${connection.stage!.host}:${connection.stage!.port}',
+                  connection.fingerprint!,
+                  hostKeyTrustMode == SshHostKeyTrustMode.acceptAndSave,
+                ),
+                hostKeyTrustMode: SshHostKeyTrustMode.strict,
+              ),
         initialPath: session.path,
       ),
       session,
@@ -1556,6 +1565,9 @@ class _SftpPaneState extends ConsumerState<_SftpPane> {
               listingError.message,
               auth: auth,
               fingerprint: _sftpLatestFingerprint(listingError.events),
+              stage: listingError.events.reversed
+                  .where((e) => e.chain != null)
+                  .firstOrNull,
             );
           } else {
             session.connection = _SftpConnectionState.failed(

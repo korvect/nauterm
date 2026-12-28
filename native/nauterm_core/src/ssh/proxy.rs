@@ -11,6 +11,26 @@ pub(super) async fn connect_ssh_with_timeout(
     proxy: Option<&SshProxyConfig>,
     handler: SshClientHandler,
 ) -> Result<client::Handle<SshClientHandler>, String> {
+    if let Some(route) = proxy.filter(|p| !p.jump_hosts.is_empty()) {
+        // A generic accept-once flag from a separate operation (e.g. OS
+        // detection) cannot authorize the destination of a new tunnel.
+        let handler = SshClientHandler {
+            host_key_trust_mode: HostKeyTrustMode::Strict,
+            ..handler
+        };
+        let stream = chain::open(route, &handler).await?;
+        let trusted = route
+            .trusted_keys
+            .get(&format!("{}:{host}:{port}", route.jump_hosts.len() + 1));
+        return chain::handshake(config, stream, handler, trusted)
+            .await
+            .map_err(|err| {
+                format!(
+                    "Chain {0} of {0} ({host}:{port}): {err}",
+                    route.jump_hosts.len() + 1
+                )
+            });
+    }
     tokio::time::timeout(SSH_CONNECT_TIMEOUT, async {
         let stream = connect_ssh_tcp_stream(host, port, proxy).await?;
         handler.host_key_verification.watch_auth_socket(&stream);
@@ -72,6 +92,12 @@ async fn connect_ssh_tcp_stream_with_udp_host(
         let udp_host = preferred_mosh_udp_host(host, None, stream.peer_addr().ok());
         return Ok((stream, udp_host));
     };
+    if !proxy.jump_hosts.is_empty() {
+        return Err("SSH jump hosts cannot forward Mosh UDP traffic".into());
+    }
+    if !matches!(proxy.proxy_type.as_str(), "http" | "socks5") {
+        return Err("Invalid SSH proxy configuration".into());
+    }
     let mut stream = TcpStream::connect((proxy.host.as_str(), proxy.port))
         .await
         .map_err(|error| {

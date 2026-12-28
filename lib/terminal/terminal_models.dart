@@ -66,8 +66,25 @@ class TerminalProxyConfig {
     required this.port,
     this.username,
     this.password,
+    this.jumpHosts = const [],
+    this.trustedKeys = const {},
   });
 
+  final List<Map<String, Object?>> jumpHosts;
+  final Map<String, Object?> trustedKeys;
+  TerminalProxyConfig trustKey(String stage, String fingerprint, bool save) =>
+      TerminalProxyConfig(
+        type: type,
+        host: host,
+        port: port,
+        username: username,
+        password: password,
+        jumpHosts: jumpHosts,
+        trustedKeys: {
+          ...trustedKeys,
+          stage: [fingerprint, save],
+        },
+      );
   final String type;
   final String host;
   final int port;
@@ -75,6 +92,8 @@ class TerminalProxyConfig {
   final String? password;
 
   Map<String, Object?> toJson() => {
+    if (trustedKeys.isNotEmpty) 'trusted_keys': trustedKeys,
+    if (jumpHosts.isNotEmpty) 'jump_hosts': jumpHosts,
     'type': type,
     'host': host,
     'port': port,
@@ -287,6 +306,7 @@ class TerminalConnectionEvent {
     this.stateNum,
     this.challenge,
     this.authenticationMethods,
+    this.chain,
     this.authenticationRequestId,
   });
 
@@ -308,6 +328,7 @@ class TerminalConnectionEvent {
       authenticationMethods: (json['authentication_methods'] as List<Object?>?)
           ?.cast<String>()
           .toList(growable: false),
+      chain: (json['chain'] as List?)?.cast<int>(),
       authenticationRequestId: json['authentication_request_id'] as int?,
       challenge: json['challenge'] is Map
           ? SshAuthenticationChallenge.fromJson(
@@ -332,6 +353,7 @@ class TerminalConnectionEvent {
   final int? stateNum;
   final SshAuthenticationChallenge? challenge;
   final List<String>? authenticationMethods;
+  final List<int>? chain;
   final int? authenticationRequestId;
 
   String get logLine {
@@ -357,6 +379,7 @@ class TerminalConnectionEvent {
     return TerminalConnectionEvent(
       challenge: challenge,
       authenticationMethods: authenticationMethods,
+      chain: chain,
       authenticationRequestId: authenticationRequestId,
       kind: kind ?? this.kind,
       message: message ?? this.message,

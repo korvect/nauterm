@@ -461,6 +461,7 @@ class _TerminalConnectionPageState extends State<_TerminalConnectionPage> {
   Timer? _connectedRevealTimer;
   bool _revealConnected = false;
   bool _syncingControllers = false;
+  int? _lastChainStage;
 
   int? get _hostId =>
       widget.controller.sshProfile?.hostId ??
@@ -538,12 +539,14 @@ class _TerminalConnectionPageState extends State<_TerminalConnectionPage> {
   }
 
   void _handleFido2PinChanged() {
+    if (_syncingControllers) return;
     if (mounted && _requiresFido2Pin) {
       setState(() {});
     }
   }
 
   void _handlePassphraseChanged() {
+    if (_syncingControllers) return;
     if (mounted &&
         _hasLatestPrivateKeyPassphraseRequest(
           widget.controller.connectionEvents,
@@ -563,7 +566,7 @@ class _TerminalConnectionPageState extends State<_TerminalConnectionPage> {
         final status = widget.controller.connectionStatus;
         final profile = widget.controller.sshProfile;
         final serialProfile = widget.controller.serialProfile;
-        _syncControllers(profile, status.phase);
+        _syncControllers(widget.controller.authenticationProfile, status.phase);
         _syncAuthenticationChallenge();
 
         return _ConnectionPageViewport(
@@ -610,7 +613,9 @@ class _TerminalConnectionPageState extends State<_TerminalConnectionPage> {
               hostId: profile.hostId,
               label: profile.label,
             ),
-      subtitle: serialProfile != null
+      subtitle: widget.controller.chain != null
+          ? "${context.tr('connection.chain.stage', args: {'current': widget.controller.chain!.first.toString(), 'total': widget.controller.chain!.last.toString()})} · SSH ${widget.controller.authenticationProfile!.host}:${widget.controller.authenticationProfile!.port}"
+          : serialProfile != null
           ? 'Serial ${serialProfile.serialPort} @ ${serialProfile.config.summary}'
           : telnetProfile != null
           ? 'Telnet ${telnetProfile.host}:${telnetProfile.port}'
@@ -799,7 +804,7 @@ class _TerminalConnectionPageState extends State<_TerminalConnectionPage> {
       _ConnectionPageMode.username => _buildUsernameBody(),
       _ConnectionPageMode.hostKey => _HostKeyPrompt(
         key: const ValueKey('host-key'),
-        profile: profile,
+        profile: widget.controller.authenticationProfile,
         fingerprint: _latestFingerprint(events),
       ),
       _ConnectionPageMode.authentication => _buildAuthenticationBody(notices),
@@ -1133,7 +1138,8 @@ class _TerminalConnectionPageState extends State<_TerminalConnectionPage> {
         selectedKeyIndex >= 0 &&
         selectedKeyIndex < widget.keys.length;
     final hasSshProfile = widget.controller.sshProfile != null;
-    final hasSavedSshHost = widget.controller.sshProfile?.hostId != null;
+    final hasSavedSshHost =
+        widget.controller.authenticationProfile?.hostId != null;
     final requiresFido2Pin = _requiresFido2Pin;
     final canContinue = mode == _ConnectionPageMode.username
         ? _usernameController.text.trim().isNotEmpty
@@ -1311,11 +1317,13 @@ class _TerminalConnectionPageState extends State<_TerminalConnectionPage> {
   }
 
   void _trustHostKey() {
+    if (widget.controller.respondToChainHostKey(true)) return;
     _sessionHostKeyTrustMode = SshHostKeyTrustMode.strict;
     _reconnect(hostKeyTrustMode: SshHostKeyTrustMode.acceptAndSave);
   }
 
   void _trustHostKeyForSession() {
+    if (widget.controller.respondToChainHostKey(false)) return;
     _sessionHostKeyTrustMode = SshHostKeyTrustMode.acceptOnce;
     _reconnect(hostKeyTrustMode: SshHostKeyTrustMode.acceptOnce);
   }
@@ -1328,18 +1336,34 @@ class _TerminalConnectionPageState extends State<_TerminalConnectionPage> {
       return;
     }
 
+    _syncingControllers = true;
+    final stage = widget.controller.chain?.first;
+    if (_lastChainStage != stage) {
+      _interventions.clear();
+      _lastProgressPage = null;
+      _sessionKeyUnlock = null;
+    }
+    if (_lastChainStage != stage ||
+        _lastProfile?.host != profile.host ||
+        _lastProfile?.port != profile.port) {
+      _saveAuthenticationChoice = false;
+      _selectedKeyIndex = null;
+      _passphraseController.clear();
+      _fido2PinController.clear();
+    }
+    _lastChainStage = stage;
     _lastProfile = profile;
     _lastPhase = phase;
-    _syncingControllers = true;
     _hostController.text = profile.host;
     _portController.text = profile.port.toString();
     _usernameController.text = profile.username;
-    _passwordController.text = profile.password ?? '';
+    _passwordController.text = stage == null ? profile.password ?? '' : '';
     _syncingControllers = false;
     _selectedIdentityId = profile.identityId;
   }
 
   void _closePage() {
+    widget.controller.respondToChainHostKey(null);
     _challengeFormKey.currentState?.clearInputs();
     widget.controller.cancelAuthenticationRequest();
     final challenge = widget.controller.authenticationChallenge;
@@ -1370,7 +1394,7 @@ class _TerminalConnectionPageState extends State<_TerminalConnectionPage> {
     if (_saveAuthenticationChoice != save) {
       setState(() => _saveAuthenticationChoice = save);
     }
-    final profile = widget.controller.sshProfile;
+    final profile = widget.controller.authenticationProfile;
     if (profile == null) {
       return;
     }
@@ -1455,7 +1479,7 @@ class _TerminalConnectionPageState extends State<_TerminalConnectionPage> {
       return;
     }
     final requestId = widget.controller.authenticationRequestId;
-    final profile = widget.controller.sshProfile;
+    final profile = widget.controller.authenticationProfile;
     if (requestId != null && profile?.privateKey != null) {
       widget.controller.respondToAuthenticationCredentials(
         requestId,
@@ -1493,11 +1517,13 @@ class _TerminalConnectionPageState extends State<_TerminalConnectionPage> {
   }
 
   void _continuePrivateKeyAuthentication() {
-    final profile = widget.controller.sshProfile;
+    final profile = widget.controller.authenticationProfile;
     final passphrase = _passphraseController.text;
     final privateKey = profile?.privateKey;
     if (profile == null || privateKey == null || passphrase.isEmpty) return;
-    _sessionKeyUnlock = (privateKey: privateKey, passphrase: passphrase);
+    if (profile == widget.controller.sshProfile) {
+      _sessionKeyUnlock = (privateKey: privateKey, passphrase: passphrase);
+    }
     final requestId = widget.controller.authenticationRequestId;
     if (requestId != null) {
       widget.controller.respondToAuthenticationCredentials(

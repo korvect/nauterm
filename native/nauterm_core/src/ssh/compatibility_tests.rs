@@ -429,6 +429,7 @@ fn compatibility_directory_completion_system_info_and_key_export() {
                 None,
                 Some(server.path()),
                 "/",
+                None,
                 enabled,
             )
             .await;
@@ -527,5 +528,81 @@ fn compatibility_port_forward_uses_saved_connection_policy() {
             }
             manager.stop(1);
         }
+    });
+}
+
+#[test]
+fn chain_sftp_and_command_use_the_gateway() {
+    run_test(async {
+        let server = LegacyServer::start().await;
+        let port = server.address.port();
+        let gateway = chain_tests::listen(7, russh::MethodKind::Password, Some(port)).await;
+        let mut hop = chain_tests::hop(gateway, "gateway");
+        hop.password = Some("fixture".into());
+        let mut route = SshProxyConfig::chain(vec![hop]).unwrap();
+        let list = |proxy: SshProxyConfig| {
+            let known_hosts = server.path().to_owned();
+            tokio::task::spawn_blocking(move || {
+                let host = CString::new("127.0.0.1").unwrap();
+                let user = CString::new("admin").unwrap();
+                let path = CString::new(known_hosts).unwrap();
+                let directory = CString::new("/").unwrap();
+                let proxy = CString::new(serde_json::to_string(&proxy).unwrap()).unwrap();
+                decode_ffi_json(crate::nauterm_sftp_list_directory_entries(
+                    u64::from(port) << 32,
+                    host.as_ptr(),
+                    port,
+                    user.as_ptr(),
+                    ptr::null(),
+                    ptr::null(),
+                    ptr::null(),
+                    ptr::null(),
+                    path.as_ptr(),
+                    directory.as_ptr(),
+                    0,
+                    proxy.as_ptr(),
+                    true,
+                ))
+            })
+        };
+        let first = list(route.clone()).await.unwrap();
+        let event = first["events"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|e| e["kind"] == "host_key_unknown")
+            .unwrap();
+        assert_eq!(event["port"], gateway);
+        let id = format!("1:127.0.0.1:{gateway}");
+        route
+            .trusted_keys
+            .insert(id.clone(), ("wrong".into(), true));
+        assert!(list(route.clone()).await.unwrap()["error"]
+            .as_str()
+            .unwrap()
+            .contains("changed"));
+        route
+            .trusted_keys
+            .insert(id, (event["fingerprint"].as_str().unwrap().into(), true));
+        let listing = list(route.clone()).await.unwrap();
+        assert!(listing["error"].is_null(), "{listing}");
+        assert_eq!(listing["entries"][0]["name"], "console.txt");
+        route.trusted_keys.clear();
+        let result = list_directory_entries(
+            "127.0.0.1",
+            port,
+            "admin",
+            None,
+            None,
+            None,
+            None,
+            Some(server.path()),
+            "/",
+            Some(&route),
+            true,
+        )
+        .await
+        .unwrap();
+        assert_eq!(result.entries[0].name, "console.txt");
     });
 }

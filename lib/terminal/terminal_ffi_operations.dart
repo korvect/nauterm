@@ -585,6 +585,7 @@ class FfiSshDirectoryListing {
     String? privateKey,
     String? certificate,
     String? passphrase,
+    TerminalProxyConfig? proxy,
     bool sshCompatibilityMode = false,
   }) {
     final bindings = _TerminalBindings.open();
@@ -592,6 +593,7 @@ class FfiSshDirectoryListing {
     final nativeUsername = username.toNativeUtf8();
     final nativeKnownHostsPath = knownHostsPath.toNativeUtf8();
     final nativeDirectory = directory.toNativeUtf8();
+    final nativeProxy = _proxyConfigToNative(proxy);
     final nativePassword = password == null ? nullptr : password.toNativeUtf8();
     final nativePrivateKey = privateKey == null
         ? nullptr
@@ -614,6 +616,7 @@ class FfiSshDirectoryListing {
         nativePassphrase,
         nativeKnownHostsPath,
         nativeDirectory,
+        nativeProxy,
         sshCompatibilityMode,
       );
       if (resultPointer == nullptr) {
@@ -657,6 +660,9 @@ class FfiSshDirectoryListing {
       malloc.free(nativeUsername);
       malloc.free(nativeKnownHostsPath);
       malloc.free(nativeDirectory);
+      if (nativeProxy != nullptr) {
+        malloc.free(nativeProxy);
+      }
       if (nativePassword != nullptr) {
         malloc.free(nativePassword);
       }
@@ -736,6 +742,7 @@ class FfiSshDirectoryEntryListing {
     String? privateKey,
     String? certificate,
     String? passphrase,
+    TerminalProxyConfig? proxy,
     bool sshCompatibilityMode = false,
   }) {
     final bindings = _TerminalBindings.open();
@@ -743,6 +750,7 @@ class FfiSshDirectoryEntryListing {
     final nativeUsername = username.toNativeUtf8();
     final nativeKnownHostsPath = knownHostsPath.toNativeUtf8();
     final nativeDirectory = directory.toNativeUtf8();
+    final nativeProxy = _proxyConfigToNative(proxy);
     final nativePassword = password == null ? nullptr : password.toNativeUtf8();
     final nativePrivateKey = privateKey == null
         ? nullptr
@@ -765,6 +773,7 @@ class FfiSshDirectoryEntryListing {
         nativePassphrase,
         nativeKnownHostsPath,
         nativeDirectory,
+        nativeProxy,
         sshCompatibilityMode,
       );
       if (resultPointer == nullptr) {
@@ -815,6 +824,9 @@ class FfiSshDirectoryEntryListing {
       malloc.free(nativeUsername);
       malloc.free(nativeKnownHostsPath);
       malloc.free(nativeDirectory);
+      if (nativeProxy != nullptr) {
+        malloc.free(nativeProxy);
+      }
       if (nativePassword != nullptr) {
         malloc.free(nativePassword);
       }

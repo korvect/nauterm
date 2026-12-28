@@ -3,8 +3,9 @@ part of 'nauterm_workspace.dart';
 typedef _BuildDrawerHostSelector = Widget Function(
   TextEditingController search,
   VoidCallback onBack,
-  ValueChanged<int> onSelected,
-);
+  ValueChanged<int> onSelected, {
+  Set<int>? allowed,
+});
 
 typedef _SaveGroup = Future<void> Function(HostGroup group);
 typedef _SaveHost = Future<void> Function(HostEntry host);
@@ -119,6 +120,18 @@ class _LoadHostEditorRequest extends _WorkspaceEditorRequest {
     });
     return _pending = request;
   }
+}
+
+class _HostChainEditorRequest extends _WorkspaceEditorRequest {
+  const _HostChainEditorRequest({
+    required this.destination,
+    required this.hops,
+    required this.onApply,
+  });
+
+  final HostEntry destination;
+  final List<String> hops;
+  final ValueChanged<List<String>> onApply;
 }
 
 class _HostEnvironmentEditorRequest extends _WorkspaceEditorRequest {
@@ -249,6 +262,7 @@ class _WorkspaceEditorDrawer extends StatelessWidget {
     required this.onCreateSnippet,
     required this.onCreateSnippetPackage,
     required this.onEditHostEnvironment,
+    required this.onEditChain,
     required this.onSaveGeneratedKey,
     required this.onExportKey,
     required this.createKeyExportConnection,
@@ -309,6 +323,7 @@ class _WorkspaceEditorDrawer extends StatelessWidget {
   final _CreateRelatedEntry onCreateSnippet;
   final _CreateRelatedEntry onCreateSnippetPackage;
   final _EditHostEnvironment onEditHostEnvironment;
+  final ValueChanged<_HostChainEditorRequest> onEditChain;
   final _SaveGeneratedKey onSaveGeneratedKey;
   final _ExportKey onExportKey;
   final _CreateKeyExportConnection createKeyExportConnection;
@@ -348,6 +363,7 @@ class _WorkspaceEditorDrawer extends StatelessWidget {
   Widget _buildHostEditor(_HostEditorRequest request) => _HostEditorContent(
     request: request,
     groups: groups,
+    hosts: hosts,
     snippets: snippets,
     keys: keys,
     identities: identities,
@@ -363,6 +379,7 @@ class _WorkspaceEditorDrawer extends StatelessWidget {
     onCreateTag: onCreateTag,
     onCreateSnippet: onCreateSnippet,
     onEditEnvironment: onEditHostEnvironment,
+    onEditChain: onEditChain,
     onSave: (value) async {
       await onSaveHost(value);
       draft.discard();
@@ -406,6 +423,13 @@ class _WorkspaceEditorDrawer extends StatelessWidget {
         request: request,
         onClose: onClose,
         builder: (host) => _buildHostEditor(_HostEditorRequest(initial: host)),
+      ),
+      _HostChainEditorRequest() => _HostChainEditor(
+        key: const ValueKey('host-chain-editor'),
+        request: request,
+        hosts: hosts,
+        buildHostSelector: buildHostSelector,
+        onBack: onClose,
       ),
       _HostEnvironmentEditorRequest() => _HostEnvironmentEditorContent(
         request: request,
@@ -597,6 +621,7 @@ Object _workspaceEditorRequestKey(_WorkspaceEditorRequest request) {
     _HostEditorRequest(initial: final initial, initialGroupId: final groupId) =>
       'host:${initial?.id ?? 'new:${groupId ?? 'root'}'}',
     _LoadHostEditorRequest(host: final host) => 'host:${host.id}',
+    _HostChainEditorRequest() => 'host-chain',
     _HostEnvironmentEditorRequest() => request,
     _KeyEditorRequest(
       initial: final initial,

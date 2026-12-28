@@ -22,6 +22,7 @@ class _SftpConnectionState {
     required this.phase,
     this.auth,
     this.fingerprint,
+    this.stage,
     this.message,
   });
 
@@ -51,12 +52,14 @@ class _SftpConnectionState {
     String message, {
     required _SftpRemoteAuth auth,
     String? fingerprint,
+    TerminalConnectionEvent? stage,
   }) {
     return _SftpConnectionState(
       host: host,
       phase: _SftpConnectionPhase.hostKey,
       auth: auth,
       fingerprint: fingerprint,
+      stage: stage,
       message: message,
     );
   }
@@ -78,6 +81,7 @@ class _SftpConnectionState {
   final _SftpConnectionPhase phase;
   final _SftpRemoteAuth? auth;
   final String? fingerprint;
+  final TerminalConnectionEvent? stage;
   final String? message;
 }
 
@@ -141,7 +145,10 @@ class _SftpRemoteAuth {
   final bool sshCompatibilityMode;
   final SshHostKeyTrustMode hostKeyTrustMode;
 
-  _SftpRemoteAuth copyWith({SshHostKeyTrustMode? hostKeyTrustMode}) {
+  _SftpRemoteAuth copyWith({
+    SshHostKeyTrustMode? hostKeyTrustMode,
+    TerminalProxyConfig? route,
+  }) {
     return _SftpRemoteAuth(
       host: host,
       port: port,
@@ -151,7 +158,7 @@ class _SftpRemoteAuth {
       privateKey: privateKey,
       certificate: certificate,
       passphrase: passphrase,
-      proxy: proxy,
+      proxy: route ?? proxy,
       sshCompatibilityMode: sshCompatibilityMode,
       hostKeyTrustMode: hostKeyTrustMode ?? this.hostKeyTrustMode,
     );

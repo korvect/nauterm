@@ -1160,6 +1160,8 @@ class _GroupEditorContentState extends State<_GroupEditorContent>
 
 class _HostEditorContent extends StatefulWidget {
   const _HostEditorContent({
+    required this.hosts,
+    required this.onEditChain,
     required this.request,
     required this.groups,
     required this.snippets,
@@ -1183,6 +1185,8 @@ class _HostEditorContent extends StatefulWidget {
     required this.onDelete,
   });
 
+  final List<HostEntry> hosts;
+  final ValueChanged<_HostChainEditorRequest> onEditChain;
   final _HostEditorRequest request;
   final List<HostGroup> groups;
   final List<_SnippetItem> snippets;
@@ -1477,6 +1481,7 @@ class _HostEditorContentState extends State<_HostEditorContent>
       () => _telnetEncoding,
       (value) => _telnetEncoding = value,
     ),
+    'jumpHosts': _draftValue(() => _jumpHosts, (value) => _jumpHosts = value),
     'sshCompatibilityMode': _draftValue(
       () => _sshCompatibilityMode,
       (value) => _sshCompatibilityMode = value,
@@ -1573,6 +1578,33 @@ class _HostEditorContentState extends State<_HostEditorContent>
   String _encoding = defaultHostEncoding;
   String _telnetEncoding = defaultHostEncoding;
   late Set<String> _tagUuids;
+  void _editChain() {
+    final initial = widget.request.initial;
+    widget.onEditChain(
+      _HostChainEditorRequest(
+        destination: HostEntry(
+          id: initial?.id,
+          uuid: initial?.uuid,
+          type: NautermHostType.remote,
+          name:
+              _emptyToNull(_nameController.text) ??
+              _emptyToNull(_hostController.text) ??
+              context.tr('common.label.destination'),
+          host: _emptyToNull(_hostController.text),
+          port: _intFromText(_portController.text) ?? 22,
+          os: initial?.os,
+          distro: initial?.distro,
+          config: {if (_customIcon != null) 'icon': _customIcon},
+        ),
+        hops: _jumpHosts,
+        onApply: (ids) {
+          if (mounted) setState(() => _jumpHosts = ids);
+        },
+      ),
+    );
+  }
+
+  late List<String> _jumpHosts;
   late bool _sshCompatibilityMode;
   String? _customIcon;
   StoredTerminalTheme? _selectedTheme;
@@ -1618,6 +1650,7 @@ class _HostEditorContentState extends State<_HostEditorContent>
     );
     _shellController = TextEditingController(text: initial?.shellPath ?? '');
     _workDirController = TextEditingController(text: initial?.workDir ?? '');
+    _jumpHosts = initial?.sshJumpHosts.toList() ?? [];
     _sshCompatibilityMode = initial?.sshCompatibilityMode ?? false;
     _customIcon = initial?.icon;
     _shellOptions = _availableShellOptions(initial?.shellPath);
@@ -2203,6 +2236,12 @@ class _HostEditorContentState extends State<_HostEditorContent>
     final isRemote = _type == NautermHostType.remote;
     final sshEnabled = isRemote && _sshEnabled;
     final moshEnabled = sshEnabled && _moshEnabled;
+    if (sshEnabled &&
+        _jumpHosts.isNotEmpty &&
+        (moshEnabled || _proxyId != null)) {
+      setState(() => _error = context.tr('workspace.host.jumpConflict'));
+      return;
+    }
     final telnetEnabled = isRemote && _telnetEnabled;
     final port = _intFromText(_portController.text);
     if (sshEnabled && (port == null || port < 1 || port > 65535)) {
@@ -2275,6 +2314,7 @@ class _HostEditorContentState extends State<_HostEditorContent>
               initial?.config ??
               const {},
           enabled: isRemote && _sshCompatibilityMode,
+          jumpHosts: sshEnabled ? _jumpHosts : const [],
         ),
         _customIcon,
       ),
@@ -2712,6 +2752,12 @@ class _HostEditorContentState extends State<_HostEditorContent>
                     ),
                 ],
                 onChanged: (value) => setState(() => _proxyId = value),
+              ),
+              SizedBox(height: _workspaceFormFieldGap),
+              _HostChainField(
+                hosts: widget.hosts,
+                hops: _jumpHosts,
+                onTap: _editChain,
               ),
               SizedBox(height: _workspaceFormFieldGap),
               _HostEnvironmentNavigationField(

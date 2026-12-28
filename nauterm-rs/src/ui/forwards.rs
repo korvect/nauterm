@@ -396,6 +396,7 @@ impl Nauterm {
                 .clone();
             self.ensure_forward_service(cx)?;
             let vault = if host.credential.is_some()
+                || !host.ssh.jump_hosts.is_empty()
                 || host.proxy_id.is_some()
                 || host.ssh.password_id.is_some()
             {

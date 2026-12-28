@@ -121,6 +121,8 @@ impl Target {
 
 pub struct Connection {
     core: Arc<Core>,
+    rendered_stage: Option<[usize; 2]>,
+    hop_options: Option<SshOptions>,
     target: Target,
     session: Option<Session>,
     attached: Option<WeakEntity<crate::terminal::Terminal>>,
@@ -511,6 +513,8 @@ impl Connection {
         let mut this = Self {
             core,
             target,
+            rendered_stage: None,
+            hop_options: None,
             session: None,
             attached: presentation.attached,
             _attached_events: None,
@@ -787,6 +791,54 @@ impl Connection {
         }));
     }
 
+    fn sync_chain_stage(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.rendered_stage == self.state.chain {
+            return;
+        }
+        self.rendered_stage = self.state.chain;
+        self.auth.invalidate();
+        self.hop_options = self.state.chain.and_then(|[stage, _]| {
+            let target = self.target.ssh()?;
+            let hop = target
+                .chain
+                .as_ref()?
+                .jump_hosts
+                .get(stage.checked_sub(1)?)?;
+            let mut opts = SshOptions::new(
+                hop.host.clone(),
+                hop.port,
+                hop.username.clone(),
+                target.known_hosts.clone(),
+            );
+            opts.private_key = hop.private_key.clone().unwrap_or_default().into();
+            opts.certificate = hop.certificate.clone().unwrap_or_default().into();
+            opts.passphrase = hop.passphrase.clone().unwrap_or_default().into();
+            Some(opts)
+        });
+        self.auth.save = None;
+        self.auth.selected = None;
+        self.error = None;
+        self.needs_auth_focus = true;
+        let username = self
+            .auth_options()
+            .map(|o| o.username.clone())
+            .unwrap_or_default();
+        self.username
+            .update(cx, |input, cx| input.set_value(username, window, cx));
+        for input in [&self.password, &self.passphrase, &self.fido2_pin] {
+            input.update(cx, |input, cx| input.set_value("", window, cx));
+        }
+    }
+    fn auth_options(&self) -> Option<&SshOptions> {
+        self.hop_options.as_ref().or_else(|| self.target.ssh())
+    }
+    fn auth_endpoint(&self) -> String {
+        self.hop_options
+            .as_ref()
+            .map(|hop| format!("{}:{}", hop.host, hop.port))
+            .unwrap_or_else(|| self.target.endpoint())
+    }
+
     fn refresh(&mut self, cx: &mut Context<Self>) {
         let previous_phase = self.state.phase;
         if let Some(terminal) = self.attached.as_ref().and_then(WeakEntity::upgrade) {
@@ -831,8 +883,7 @@ impl Connection {
         self.state.requires_fido2_pin()
             || (self.state.latest_fido2_failure()
                 && self
-                    .target
-                    .ssh()
+                    .auth_options()
                     .is_some_and(|options| !options.fido2_pin.is_empty()))
     }
     fn copy_logs(&self, cx: &mut Context<Self>) {
@@ -1193,6 +1244,7 @@ impl Connection {
 
 impl Render for Connection {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.sync_chain_stage(window, cx);
         let p = Palette::new(self.dark);
         if let Some((editor, _)) = &self.auth.related {
             return div()
@@ -1323,7 +1375,7 @@ impl Render for Connection {
                     .child(crate::localization::format(
                         cx,
                         "workspace.knownHosts.authenticity.description",
-                        &[("host", &self.target.endpoint())],
+                        &[("host", &self.auth_endpoint())],
                     ))
                     .when_some(self.state.fingerprint.clone(), |view, fingerprint| {
                         view.child(div().mt(px(18.)).child(crate::localization::text(
@@ -1466,37 +1518,53 @@ impl Render for Connection {
                                                 .font_weight(FontWeights::MEDIUM)
                                                 .text_color(p.muted)
                                                 .truncate()
-                                                .child(if choosing {
-                                                    self.target.endpoint()
-                                                } else {
-                                                    format!(
-                                                        "{} {}",
-                                                        crate::localization::text(
+                                                .child(
+                                                    if let Some([current, total]) = self.state.chain
+                                                    {
+                                                        let stage = crate::localization::format(
                                                             cx,
-                                                            if self.sftp_directory.is_some() {
-                                                                "SFTP"
-                                                            } else if matches!(
-                                                                self.target,
-                                                                Target::Mosh(..)
-                                                            ) {
-                                                                "Mosh"
-                                                            } else if matches!(
-                                                                self.target,
-                                                                Target::Serial(_)
-                                                            ) {
-                                                                "common.label.serial"
-                                                            } else if matches!(
-                                                                self.target,
-                                                                Target::Telnet(_)
-                                                            ) {
-                                                                "Telnet"
-                                                            } else {
-                                                                "SSH"
-                                                            }
-                                                        ),
+                                                            "connection.chain.stage",
+                                                            &[
+                                                                ("current", &current.to_string()),
+                                                                ("total", &total.to_string()),
+                                                            ],
+                                                        );
+                                                        format!(
+                                                            "{stage} · SSH {}",
+                                                            self.auth_endpoint()
+                                                        )
+                                                    } else if choosing {
                                                         self.target.endpoint()
-                                                    )
-                                                }),
+                                                    } else {
+                                                        format!(
+                                                            "{} {}",
+                                                            crate::localization::text(
+                                                                cx,
+                                                                if self.sftp_directory.is_some() {
+                                                                    "SFTP"
+                                                                } else if matches!(
+                                                                    self.target,
+                                                                    Target::Mosh(..)
+                                                                ) {
+                                                                    "Mosh"
+                                                                } else if matches!(
+                                                                    self.target,
+                                                                    Target::Serial(_)
+                                                                ) {
+                                                                    "common.label.serial"
+                                                                } else if matches!(
+                                                                    self.target,
+                                                                    Target::Telnet(_)
+                                                                ) {
+                                                                    "Telnet"
+                                                                } else {
+                                                                    "SSH"
+                                                                }
+                                                            ),
+                                                            self.target.endpoint()
+                                                        )
+                                                    },
+                                                ),
                                         )
                                     }),
                             )

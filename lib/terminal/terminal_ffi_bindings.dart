@@ -1,7 +1,7 @@
 part of 'terminal_ffi.dart';
 
 class _TerminalBindings {
-  static const _expectedAbiVersion = 11;
+  static const _expectedAbiVersion = 12;
 
   late final lockDataDirectory = library
       .lookupFunction<
@@ -378,13 +378,13 @@ class _TerminalBindings {
           ),
       sshListDirectories = library
           .lookupFunction<_SshListDirectoriesNative, _SshListDirectoriesDart>(
-            'nauterm_ssh_list_directories',
+            'nauterm_ssh_list_directories_with_proxy',
           ),
       sshListDirectoryEntries = library
           .lookupFunction<
             _SshListDirectoryEntriesNative,
             _SshListDirectoryEntriesDart
-          >('nauterm_ssh_list_directory_entries'),
+          >('nauterm_ssh_list_directory_entries_with_proxy'),
       sftpListDirectoryEntries = library
           .lookupFunction<
             _SftpListDirectoryEntriesNative,

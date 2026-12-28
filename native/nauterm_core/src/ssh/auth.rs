@@ -97,9 +97,10 @@ fn authentication_secrets(passphrase: Option<&str>) -> AuthenticationSecrets {
 // session, including servers which accept "none" authentication.
 #[derive(Clone, Default)]
 pub(crate) struct HostKeyVerification {
-    pending: Arc<Mutex<Option<SessionEvent>>>,
+    pub(super) pending: Arc<Mutex<Option<SessionEvent>>>,
+    pub(super) pending_key: Arc<Mutex<Option<PublicKey>>>,
     host_key_seen: Arc<AtomicBool>,
-    interaction: Option<AuthenticationInteraction>,
+    pub(super) interaction: Option<AuthenticationInteraction>,
     auth_socket: Arc<Mutex<Option<tokio::net::TcpStream>>>,
 }
 

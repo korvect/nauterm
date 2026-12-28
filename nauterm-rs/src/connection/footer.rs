@@ -31,6 +31,40 @@ impl PreviousAttempt {
 }
 impl Connection {
     fn continue_host_key(&mut self, save: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some([stage, _]) = self.state.chain {
+            if self.sftp_directory.is_some() {
+                let endpoint = self.auth_endpoint();
+                if let Some(key) = self.state.fingerprint.clone()
+                    && let Some(route) = self
+                        .target
+                        .ssh_mut()
+                        .and_then(|options| options.chain.as_mut())
+                {
+                    route
+                        .trusted_keys
+                        .insert(format!("{stage}:{endpoint}"), (key, save));
+                    self.start(window, cx);
+                }
+                return;
+            }
+            let owner = self.attached.as_ref().and_then(WeakEntity::upgrade);
+            if let Some((id, _)) = self.state.credentials.take()
+                && let Some(session) = self
+                    .session
+                    .as_ref()
+                    .or_else(|| owner.as_ref().map(|t| &t.read(cx).session))
+            {
+                match session.respond_to_authentication(
+                    id,
+                    Some(vec![if save { "save".into() } else { "once".into() }]),
+                ) {
+                    Ok(()) => self.state.phase = Phase::Connecting,
+                    Err(err) => self.state.fail(err.to_string()),
+                }
+                cx.notify();
+            }
+            return;
+        }
         if let Some(options) = self.target.ssh_mut() {
             options.trust = if save {
                 HostTrust::AcceptAndSave

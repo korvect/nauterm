@@ -7,6 +7,82 @@ import 'package:nauterm/data/nauterm_data_store.dart';
 import 'package:nauterm/data/nauterm_paths.dart';
 
 void main() {
+  test('invalid synced jump routes stay visible until explicitly repaired', () {
+    for (final ids in [
+      null,
+      true,
+      ['first', 42],
+    ]) {
+      final host = HostEntry(
+        name: 'Target',
+        type: NautermHostType.remote,
+        config: {
+          'ssh': {'jump_hosts': ids},
+        },
+      );
+      expect(host.sshJumpHosts, contains(''));
+    }
+  });
+
+  test(
+    'saved jump hosts resolve by UUID and do not copy credentials into config',
+    () {
+      final directory = Directory.systemTemp.createTempSync('nauterm-route-');
+      final store = NautermDataStore.openPath('${directory.path}/route.sqlite');
+      addTearDown(() {
+        store.dispose();
+        directory.deleteSync(recursive: true);
+      });
+      final hop = store.getHost(
+        store.saveHost(
+          const HostEntry(
+            name: 'Relay',
+            host: 'gateway.test',
+            port: 2222,
+            type: NautermHostType.remote,
+            sshEnabled: true,
+            username: 'fixture',
+            password: 'fixture-only',
+          ),
+        ),
+      )!;
+      final draft = HostEntry(
+        name: 'Target',
+        host: 'destination.test',
+        type: NautermHostType.remote,
+        sshEnabled: true,
+        config: HostEntry.withSshCompatibilityMode(
+          const {
+            'ssh': {'future': 42},
+          },
+          enabled: true,
+          jumpHosts: [hop.uuid!],
+        ),
+      );
+      final saved = store.getHost(store.saveHost(draft))!;
+      expect(saved.sshJumpHosts, [hop.uuid]);
+      expect(saved.config, {
+        'ssh': {
+          'compatibility_mode': true,
+          'jump_hosts': [hop.uuid],
+          'future': 42,
+        },
+      });
+      for (final profile in [draft, saved]) {
+        final route = store.resolveSshChain(profile);
+        expect(route['type'], 'ssh');
+        final gateway = (route['jump_hosts'] as List).single as Map;
+        expect(gateway['username'], 'fixture');
+        expect(gateway['password'], 'fixture-only');
+        expect(gateway['port'], 2222);
+      }
+      store.deleteHost(hop.id!);
+      expect(
+        () => store.resolveSshChain(saved),
+        throwsA(isA<NautermDataException>()),
+      );
+    },
+  );
   test('rotation rejects an out-of-date review through the progress FFI', () {
     final directory = Directory.systemTemp.createTempSync('nauterm-rotation-');
     addTearDown(() => directory.deleteSync(recursive: true));

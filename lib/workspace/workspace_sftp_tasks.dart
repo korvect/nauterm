@@ -311,6 +311,7 @@ void _sftpTaskIsolateMain(List<Object?> message) {
           {
             'kind': _terminalConnectionEventKindToWire(event.kind),
             'message': event.message,
+            'chain': event.chain,
             'host': event.host,
             'port': event.port,
             'serial_port': event.serialPort,

@@ -590,6 +590,7 @@ impl NautermDatabase {
         if host.host_type == HostType::Serial {
             validate_serial_host(host)?;
         }
+        self.validate_ssh_chain(host)?;
         let config = serde_json::to_string(&host.config)
             .map_err(|error| rusqlite::Error::ToSqlConversionFailure(Box::new(error)))?;
         let dek = configured_dek(&self.connection)?;

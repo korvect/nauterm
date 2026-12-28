@@ -217,6 +217,7 @@ macro_rules! native_profile {
                     theme: self.theme_id.as_deref().and_then(ThemeId::from_id),
                     dark_theme: self.dark_theme_id.as_deref().and_then(ThemeId::from_id),
                     setup: Setup {
+                        jump_hosts: vec![],
                         compatibility_mode: false,
                         profile_source: Some(reference.clone()),
                         password_id: self
@@ -457,6 +458,21 @@ impl Catalog {
             };
             let stamp = Stamp::new(host.id, host.uuid.as_deref(), host.version)?;
             let mut profile = host.view(stamp.reference("host"))?;
+            profile.setup.jump_hosts = host
+                .config
+                .get("ssh")
+                .and_then(|ssh| ssh.get("jump_hosts"))
+                // A malformed synced route must not break the entire catalog
+                // or silently turn into a direct connection. Empty UUIDs show
+                // as unavailable in the editor and are rejected on save.
+                .map(|value| match value.as_array() {
+                    Some(ids) => ids
+                        .iter()
+                        .map(|id| id.as_str().unwrap_or_default().to_owned())
+                        .collect(),
+                    None => vec![String::new()],
+                })
+                .unwrap_or_default();
             profile.setup.compatibility_mode = host
                 .config
                 .get("ssh")
@@ -847,6 +863,24 @@ impl Catalog {
                 host.serial_baud_rate = None;
                 host.config.remove("serial");
             }
+            if !value.supports_ssh() || value.ssh.jump_hosts.is_empty() {
+                if let Some(ssh) = host
+                    .config
+                    .get_mut("ssh")
+                    .and_then(serde_json::Value::as_object_mut)
+                {
+                    ssh.remove("jump_hosts");
+                }
+            } else {
+                let ssh = host
+                    .config
+                    .entry("ssh")
+                    .or_insert_with(|| serde_json::json!({}));
+                if !ssh.is_object() {
+                    *ssh = serde_json::json!({});
+                }
+                ssh["jump_hosts"] = serde_json::json!(value.ssh.jump_hosts);
+            }
             if value.supports_ssh()
                 && template
                     .is_none_or(|old| old.ssh.compatibility_mode != value.ssh.compatibility_mode)
@@ -1190,6 +1224,64 @@ mod tests {
         change.os = "Stale result".into();
         assert!(!current.apply_host_platform(&target, &change));
         assert_eq!(current.hosts[0].platform.os.as_deref(), Some("Linux"));
+    }
+
+    #[test]
+    fn jump_host_order_round_trips_through_the_editor_catalog() -> Result<()> {
+        let mut db = NautermDatabase::open_in_memory()?;
+        for name in ["gateway", "middle", "destination"] {
+            db.save_host(&serde_json::from_value(serde_json::json!({
+                "name":name,"type":"remote","host":name,"ssh_enabled":true,"username":"user","port":22
+            }))?)?;
+        }
+        let catalog = Catalog::load(&db)?;
+        let mut state = AppState::default();
+        catalog.apply(&mut state);
+        let chain: Vec<_> = ["gateway", "middle"]
+            .iter()
+            .map(|name| {
+                state
+                    .hosts
+                    .iter()
+                    .find(|h| h.name == *name)
+                    .unwrap()
+                    .uuid
+                    .clone()
+                    .unwrap()
+            })
+            .collect();
+        let dest = state
+            .hosts
+            .iter_mut()
+            .find(|h| h.name == "destination")
+            .unwrap();
+        dest.ssh.jump_hosts = chain.clone();
+        let saved = catalog.persist(&mut db, &state)?;
+        let destination = saved
+            .hosts
+            .iter()
+            .find(|host| host.name == "destination")
+            .unwrap();
+        assert_eq!(destination.ssh.jump_hosts, chain);
+        let profile = db.get_host(destination.id as i64)?.unwrap();
+        let route = db.resolve_ssh_chain(&profile)?.unwrap();
+        assert_eq!(route.jump_hosts[0].host, "gateway");
+        assert_eq!(route.jump_hosts[1].host, "middle");
+        saved.apply(&mut state);
+        state
+            .hosts
+            .iter_mut()
+            .find(|h| h.name == "destination")
+            .unwrap()
+            .ssh
+            .jump_hosts
+            .clear();
+        saved.persist(&mut db, &state)?;
+        assert!(
+            db.resolve_ssh_chain(&db.get_host(destination.id as i64)?.unwrap())?
+                .is_none()
+        );
+        Ok(())
     }
 
     #[test]

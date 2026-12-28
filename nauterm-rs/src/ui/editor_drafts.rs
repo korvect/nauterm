@@ -67,6 +67,7 @@ impl Editor {
             host.ssh_enabled.hash(&mut hash);
             host.setup.startup_snippet.hash(&mut hash);
             host.setup.encoding.label().hash(&mut hash);
+            host.setup.jump_hosts.hash(&mut hash);
             host.setup.compatibility_mode.hash(&mut hash);
             host.environment_changed.hash(&mut hash);
             if host.environment_changed {

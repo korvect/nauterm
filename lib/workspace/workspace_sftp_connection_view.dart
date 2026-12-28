@@ -77,11 +77,16 @@ class _SftpConnectionPageState extends State<_SftpConnectionPage> {
         !_interventions.contains(_ConnectionIntervention.hostKey)) {
       _interventions.add(_ConnectionIntervention.hostKey);
     }
-    final target = _sftpConnectionTarget(state.host);
+    final stage = state.stage;
+    final target = stage == null
+        ? _sftpConnectionTarget(state.host)
+        : '${stage.host}:${stage.port}';
     return _ConnectionPageViewport(
       child: _ConnectionPagePanel(
         title: state.host.name,
-        subtitle: 'SFTP $target',
+        subtitle: stage == null
+            ? 'SFTP $target'
+            : "${context.tr('connection.chain.stage', args: {'current': stage.chain!.first.toString(), 'total': stage.chain!.last.toString()})} · SFTP $target",
         actionLabel: widget.onSshSelected == null ? null : 'SSH',
         onAction: widget.onSshSelected,
         progress: _ConnectionProgress.forConnection(

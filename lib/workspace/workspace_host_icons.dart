@@ -88,7 +88,10 @@ String? _resolveHostIconSlug(String? customIcon, String? os, String? distro) =>
     : _BrandIcon._resolveOsSlug(os, distro);
 
 @visibleForTesting
-Widget buildHostIconPreviewForTesting(HostEntry host, {bool editing = false}) {
+Widget buildHostIconPreviewForTesting(HostEntry host, {bool editing = false}) =>
+    _hostEntryIcon(host, editing: editing);
+
+Widget _hostEntryIcon(HostEntry host, {bool editing = false}) {
   final item = _mapHost(host, const [], const {});
   return _BrandIcon(
     icon: item.icon,
