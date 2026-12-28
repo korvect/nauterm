@@ -21,6 +21,108 @@ void main() {
       const Locale('en'),
     );
   });
+  testWidgets(
+    'jump host decisions stay on their stage and leave the destination unchanged',
+    (tester) async {
+      final driver = _MethodsDriver();
+      final controller = TerminalController.ssh(
+        host: 'destination',
+        port: 22,
+        username: 'user',
+        password: 'target-secret',
+        knownHostsPath: '/unused',
+        proxy: const TerminalProxyConfig(
+          type: 'ssh',
+          host: 'gateway',
+          port: 2222,
+          jumpHosts: [
+            {'host': 'gateway', 'port': 2222, 'username': 'gateway-user'},
+          ],
+        ),
+        driver: driver,
+      );
+      addTearDown(controller.dispose);
+      driver.events.addAll([
+        TerminalConnectionEvent.fromJson({
+          'kind': 'connect_start',
+          'chain': [1, 2],
+        }),
+        TerminalConnectionEvent.fromJson({
+          'kind': 'host_key_unknown',
+          'authentication_request_id': 10,
+          'fingerprint': 'SHA256:fixture',
+        }),
+      ]);
+      await _pump(tester, controller, height: 530);
+      expect(find.textContaining('Chain 1 of 2'), findsOneWidget);
+      expect(controller.authenticationProfile!.host, 'gateway');
+      expect(controller.authenticationProfile!.password, isNull);
+      await tester.tap(find.text('Continue'));
+      expect(driver.answers, [
+        ['once'],
+      ]);
+      driver.events.add(
+        TerminalConnectionEvent.fromJson({
+          'kind': 'host_key_accepted_for_session',
+        }),
+      );
+      driver.request(11, ['password']);
+      controller.poll();
+      await tester.pump();
+      expect(
+        controller.respondToAuthenticationCredentials(
+          11,
+          SshAuthenticationCredentials.password('gateway-only'),
+        ),
+        isTrue,
+      );
+      expect(controller.sshProfile!.password, 'target-secret');
+      driver.request(12, ['password']);
+      controller.poll();
+      await tester.pump();
+      expect(find.textContaining('Chain 1 of 2'), findsOneWidget);
+      expect(
+        tester.widget<TextField>(find.byType(TextField)).controller!.text,
+        isEmpty,
+      );
+      expect(
+        controller.respondToAuthenticationCredentials(
+          12,
+          SshAuthenticationCredentials.password('retry'),
+        ),
+        isTrue,
+      );
+      driver.events.addAll([
+        TerminalConnectionEvent.fromJson({'kind': 'auth_success'}),
+        TerminalConnectionEvent.fromJson({
+          'kind': 'connect_start',
+          'chain': [2, 2],
+        }),
+        TerminalConnectionEvent.fromJson({
+          'kind': 'host_key_unknown',
+          'authentication_request_id': 13,
+          'fingerprint': 'SHA256:destination',
+        }),
+      ]);
+      controller.poll();
+      await tester.pump();
+      expect(find.textContaining('Chain 2 of 2'), findsOneWidget);
+      expect(controller.authenticationProfile!.username, 'user');
+      await tester.tap(find.text('Add and continue'));
+      expect(driver.answers.last, ['save']);
+      driver.events.add(
+        TerminalConnectionEvent.fromJson({
+          'kind': 'error',
+          'message': 'confirmation timed out',
+        }),
+      );
+      controller.poll();
+      await tester.pump();
+      expect(controller.connectionStatus.phase, TerminalConnectionPhase.failed);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets('localized actions keep SSH prompts verbatim', (tester) async {
     setAppLanguage(AppLanguage.simplifiedChinese);
     await tester.runAsync(() async {

@@ -562,6 +562,7 @@ impl FilePane {
             let result = async {
                 let core = Core::discover()?;
                 let options = if host.credential.is_some()
+                    || !host.ssh.jump_hosts.is_empty()
                     || host.proxy_id.is_some()
                     || host.ssh.password_id.is_some()
                 {

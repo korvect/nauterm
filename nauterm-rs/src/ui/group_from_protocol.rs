@@ -384,6 +384,7 @@ mod tests {
                 distro: Some("Ubuntu".into()),
             },
             ssh: crate::host_session::Setup {
+                jump_hosts: vec![],
                 compatibility_mode: false,
                 profile_source: Some(SSH.into()),
                 password_id: Some(SSH.into()),

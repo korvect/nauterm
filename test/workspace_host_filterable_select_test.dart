@@ -513,7 +513,11 @@ void main() {
       createLabel: 'Create proxy',
     );
     final addCredential = find.byKey(const ValueKey('ssh-add-credential'));
-    await tester.ensureVisible(addCredential);
+    await Scrollable.ensureVisible(
+      tester.element(addCredential),
+      alignment: 0.5,
+    );
+    await tester.pump();
     expect(tester.getSize(addCredential).height, lessThan(36));
     await tester.tap(addCredential);
     await tester.pump();

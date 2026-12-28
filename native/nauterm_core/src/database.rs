@@ -17,6 +17,7 @@ pub use catalog::NewCatalogRecord;
 mod migrations;
 mod repositories;
 mod schema;
+mod ssh_chain;
 mod sync_providers;
 pub use sync_providers::{SyncProviderCredentials, SyncProviderRecord, SyncProviderUpdate};
 mod sync_history;
@@ -826,6 +827,9 @@ enum DatabaseRequest {
         id: i64,
     },
     SaveHost {
+        host: Box<HostEntry>,
+    },
+    ResolveSshChain {
         host: Box<HostEntry>,
     },
     GetHost {
@@ -1907,6 +1911,7 @@ impl NautermDatabase {
             DatabaseRequest::ListTags => json!(self.list_tags()?),
             DatabaseRequest::DeleteTag { id } => json!(self.delete_tag(id)?),
             DatabaseRequest::SaveHost { host } => json!(self.save_host(&host)?),
+            DatabaseRequest::ResolveSshChain { host } => json!(self.resolve_ssh_chain(&host)?),
             DatabaseRequest::GetHost { id } => json!(self.get_host(id)?),
             DatabaseRequest::ListHosts { group_id } => json!(self.list_hosts(group_id)?),
             DatabaseRequest::DeleteHost { id } => json!(self.delete_host(id)?),

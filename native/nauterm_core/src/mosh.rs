@@ -404,7 +404,7 @@ impl MoshSessionTransport {
                     state_num: None,
                     challenge: None,
                     authentication_methods: None,
-                    authentication_request_id: None,
+                    authentication_request_id: None, chain: None,
                 }],
                 exited: true,
                 has_more: false,
@@ -447,6 +447,7 @@ impl MoshSessionTransport {
                         challenge: None,
                         authentication_methods: None,
                         authentication_request_id: None,
+                        chain: None,
                     });
                     None
                 } else {
@@ -473,6 +474,7 @@ impl MoshSessionTransport {
                     challenge: None,
                     authentication_methods: None,
                     authentication_request_id: None,
+                    chain: None,
                 });
                 None
             } else {
@@ -511,6 +513,7 @@ impl MoshSessionTransport {
                 challenge: None,
                 authentication_methods: None,
                 authentication_request_id: None,
+                chain: None,
             });
             None
         } else {
@@ -740,6 +743,7 @@ fn session_event_from_external(event: ExternalSessionEvent) -> SessionEvent {
         challenge: None,
         authentication_methods: None,
         authentication_request_id: None,
+        chain: None,
     }
 }
 

@@ -922,6 +922,7 @@ typedef _SshListDirectoriesNative = Pointer<Utf8> Function(
   Pointer<Utf8> passphrase,
   Pointer<Utf8> knownHostsPath,
   Pointer<Utf8> directory,
+  Pointer<Utf8> proxyJson,
   Bool sshCompatibilityMode,
 );
 typedef _SshListDirectoriesDart = Pointer<Utf8> Function(
@@ -934,6 +935,7 @@ typedef _SshListDirectoriesDart = Pointer<Utf8> Function(
   Pointer<Utf8> passphrase,
   Pointer<Utf8> knownHostsPath,
   Pointer<Utf8> directory,
+  Pointer<Utf8> proxyJson,
   bool sshCompatibilityMode,
 );
 
@@ -947,6 +949,7 @@ typedef _SshListDirectoryEntriesNative = Pointer<Utf8> Function(
   Pointer<Utf8> passphrase,
   Pointer<Utf8> knownHostsPath,
   Pointer<Utf8> directory,
+  Pointer<Utf8> proxyJson,
   Bool sshCompatibilityMode,
 );
 typedef _SshListDirectoryEntriesDart = Pointer<Utf8> Function(
@@ -959,6 +962,7 @@ typedef _SshListDirectoryEntriesDart = Pointer<Utf8> Function(
   Pointer<Utf8> passphrase,
   Pointer<Utf8> knownHostsPath,
   Pointer<Utf8> directory,
+  Pointer<Utf8> proxyJson,
   bool sshCompatibilityMode,
 );
 

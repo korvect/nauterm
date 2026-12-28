@@ -1866,7 +1866,21 @@ extension _NautermWorkspaceEditorActions on _NautermWorkspaceState {
               ? _emptyToNull(host.password)
               : _emptyToNull(identity.password))
         : null;
-    final proxy = _terminalProxyConfigForHost(host, feature: feature);
+    TerminalProxyConfig? proxy;
+    if (host.sshJumpHosts.isNotEmpty) {
+      try {
+        proxy = _terminalProxyFromArguments(_dataStore?.resolveSshChain(host));
+      } on NautermDataException catch (error) {
+        _showHostConnectionPreparationError(error);
+        return null;
+      }
+      if (proxy == null || proxy.jumpHosts.isEmpty) {
+        _showWorkspaceMessage(context.tr('workspace.host.jumpUnavailable'));
+        return null;
+      }
+    } else {
+      proxy = _terminalProxyConfigForHost(host, feature: feature);
+    }
     if (host.proxyId != null && proxy == null) {
       return null;
     }

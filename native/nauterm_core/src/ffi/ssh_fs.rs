@@ -13,7 +13,7 @@ fn json_value_to_c_ptr(value: serde_json::Value) -> *mut c_char {
 }
 
 #[no_mangle]
-pub extern "C" fn nauterm_ssh_list_directories(
+pub extern "C" fn nauterm_ssh_list_directories_with_proxy(
     host: *const c_char,
     port: u16,
     username: *const c_char,
@@ -23,6 +23,7 @@ pub extern "C" fn nauterm_ssh_list_directories(
     passphrase: *const c_char,
     known_hosts_path: *const c_char,
     directory: *const c_char,
+    proxy_json: *const c_char,
     ssh_compatibility_mode: bool,
 ) -> *mut c_char {
     guard(ptr::null_mut(), || {
@@ -44,6 +45,7 @@ pub extern "C" fn nauterm_ssh_list_directories(
             passphrase.as_deref(),
             known_hosts_path.as_deref(),
             &directory,
+            super::common::proxy_config_from_json_ptr(proxy_json).as_ref(),
             ssh_compatibility_mode,
         ) {
             Ok(result) => serde_json::json!({
@@ -66,7 +68,7 @@ pub extern "C" fn nauterm_ssh_list_directories(
 }
 
 #[no_mangle]
-pub extern "C" fn nauterm_ssh_list_directory_entries(
+pub extern "C" fn nauterm_ssh_list_directory_entries_with_proxy(
     host: *const c_char,
     port: u16,
     username: *const c_char,
@@ -76,6 +78,7 @@ pub extern "C" fn nauterm_ssh_list_directory_entries(
     passphrase: *const c_char,
     known_hosts_path: *const c_char,
     directory: *const c_char,
+    proxy_json: *const c_char,
     ssh_compatibility_mode: bool,
 ) -> *mut c_char {
     guard(ptr::null_mut(), || {
@@ -97,6 +100,7 @@ pub extern "C" fn nauterm_ssh_list_directory_entries(
             passphrase.as_deref(),
             known_hosts_path.as_deref(),
             &directory,
+            super::common::proxy_config_from_json_ptr(proxy_json).as_ref(),
             ssh_compatibility_mode,
         ) {
             Ok(result) => serde_json::json!({

@@ -45,6 +45,8 @@ pub struct SessionEvent {
     pub authentication_methods: Option<Vec<String>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub authentication_request_id: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chain: Option<[usize; 2]>,
 }
 
 #[allow(dead_code)]
@@ -66,6 +68,7 @@ impl SessionEvent {
             challenge: None,
             authentication_methods: None,
             authentication_request_id: None,
+            chain: None,
         }
     }
 

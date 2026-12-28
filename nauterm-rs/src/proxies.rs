@@ -162,6 +162,8 @@ impl Transport {
     }
     pub(crate) fn native(&self) -> nauterm_core::ssh::SshProxyConfig {
         nauterm_core::ssh::SshProxyConfig {
+            trusted_keys: Default::default(),
+            jump_hosts: Vec::new(),
             proxy_type: match self.kind {
                 Kind::Http => "http",
                 Kind::Socks5 => "socks5",
@@ -258,13 +260,27 @@ impl Vault {
                         },
                         "The requested protocol is disabled for this saved profile."
                     );
-                    Ok(source.auth_fallback())
+                    let chain = match &source {
+                        crate::resource_reference::Profile::Host(host) => {
+                            db.inner.resolve_ssh_chain(host)?
+                        }
+                        _ => None,
+                    };
+                    Ok((source.auth_fallback(), chain))
                 })
                 .await?,
             )
         } else {
             None
         };
+        let source = source.map(|(fallback, chain)| {
+            options.chain = chain;
+            fallback
+        });
+        ensure!(
+            setup.jump_hosts.is_empty() || options.chain.is_some(),
+            "The SSH jump chain is unavailable. Reopen the host."
+        );
         let fallback = matches!(credential, Some(crate::model::CredentialRef::Identity(_)))
             .then_some(source)
             .flatten();

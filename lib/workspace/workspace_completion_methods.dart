@@ -603,6 +603,7 @@ extension _NautermWorkspaceCompletionMethods on _NautermWorkspaceState {
       'privateKey': profile.privateKey,
       'certificate': profile.certificate,
       'passphrase': profile.passphrase,
+      'proxy': profile.proxy?.toJson(),
       'sshCompatibilityMode': profile.sshCompatibilityMode,
     };
     final request = _spawnSshDirectoryListing(arguments)
@@ -704,6 +705,7 @@ extension _NautermWorkspaceCompletionMethods on _NautermWorkspaceState {
       'privateKey': profile.privateKey,
       'certificate': profile.certificate,
       'passphrase': profile.passphrase,
+      'proxy': profile.proxy?.toJson(),
       'sshCompatibilityMode': profile.sshCompatibilityMode,
     };
     final request = _spawnSshDirectoryEntryListing(arguments)

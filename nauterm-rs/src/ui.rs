@@ -36,6 +36,7 @@ mod forwards;
 mod group_config;
 mod group_from_protocol;
 mod history;
+mod host_chain;
 mod host_config;
 mod host_connection;
 mod host_credentials;
@@ -1166,6 +1167,7 @@ impl Nauterm {
             || credential.is_some()
             || proxy_id.is_some()
             || setup.environment_id.is_some()
+            || !setup.jump_hosts.is_empty()
             || setup.password_id.is_some()
             || setup.startup_snippet.is_some()
         {
@@ -2384,6 +2386,13 @@ impl Nauterm {
             Some("Port must be between 1 and 65535.")
         } else if editor.kind == ItemKind::Snippet && values[1].is_empty() {
             Some("Command is required.")
+        } else if editor.host.as_ref().is_some_and(|draft| {
+            draft.ssh_enabled
+                && !draft.setup.jump_hosts.is_empty()
+                && (draft.mosh.enabled || editor.proxy_id.is_some())
+        }) && !local
+        {
+            Some("workspace.host.jumpConflict")
         } else if let Some(proxy_id) = editor.proxy_id.filter(|_| !local && !group_without_ssh) {
             if self
                 .proxies
@@ -3975,6 +3984,13 @@ impl Nauterm {
         let Some(editor) = &self.editor else {
             return div().into_any_element();
         };
+        if let Some(page) = editor
+            .host
+            .as_ref()
+            .and_then(|draft| draft.chain_page.as_ref())
+        {
+            return self.host_chain_page(editor, page, cx);
+        }
         if editor
             .host
             .as_ref()
@@ -4483,6 +4499,9 @@ impl Render for Nauterm {
                     related
                         .view
                         .update(cx, |view, cx| view.back_editor(window, cx));
+                    return;
+                }
+                if this.chain_back(window, cx) {
                     return;
                 }
                 if this

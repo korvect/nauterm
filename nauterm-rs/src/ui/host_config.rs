@@ -13,6 +13,7 @@ pub(super) struct Draft {
     pub setup: crate::host_session::Setup,
     pub environment: Option<Vec<crate::host_session::Variable>>,
     pub environment_changed: bool,
+    pub chain_page: Option<super::host_chain::ChainEditor>,
     pub environment_page: Option<super::host_environment::EnvironmentEditor>,
     pub busy: bool,
     pub ssh_enabled: bool,
@@ -248,6 +249,7 @@ impl Draft {
             more: false,
             busy: false,
             environment_changed: false,
+            chain_page: None,
             environment_page: None,
             kind,
             icon,
@@ -503,6 +505,9 @@ impl Nauterm {
                     IconName::Network,
                 )],
             ));
+            if editor.kind == ItemKind::Host {
+                fields.push(self.host_chain_field(draft, cx));
+            }
             let summary = draft
                 .environment
                 .as_ref()

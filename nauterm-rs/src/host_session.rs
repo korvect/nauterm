@@ -140,6 +140,8 @@ pub struct Setup {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub password_id: Option<String>,
     pub encoding: Encoding,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub jump_hosts: Vec<String>,
     pub compatibility_mode: bool,
 }
 impl Setup {

@@ -447,6 +447,90 @@ void main() {
     expect(directory.listSync(), isEmpty);
   });
 
+  testWidgets('host chaining prepends SSH hosts and only applies on Save', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final controller = NautermWorkspaceController(
+      dataLoader: (_, _) async => const NautermWorkspaceData(
+        hosts: [
+          HostEntry(
+            id: 1,
+            uuid: 'one',
+            name: 'Gateway',
+            host: 'gateway.test',
+            type: NautermHostType.remote,
+            sshEnabled: true,
+          ),
+          HostEntry(
+            id: 2,
+            uuid: 'two',
+            name: 'Middle',
+            host: 'middle.test',
+            type: NautermHostType.remote,
+            sshEnabled: true,
+          ),
+          HostEntry(
+            id: 3,
+            uuid: 'three',
+            name: 'Telnet only',
+            host: 'telnet.test',
+            type: NautermHostType.remote,
+            sshEnabled: false,
+            telnetEnabled: true,
+          ),
+        ],
+      ),
+    );
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      NautermApp(onOpenSettings: () {}, workspaceController: controller),
+    );
+    await _pumpUntil(tester, () => find.text('Gateway').evaluate().isNotEmpty);
+    Future<void> tap(Finder item) async {
+      await Scrollable.ensureVisible(tester.element(item), alignment: 0.5);
+      await tester.pumpAndSettle();
+      await tester.tap(item);
+      await tester.pumpAndSettle();
+    }
+
+    await tap(find.text('New host'));
+    await tap(find.byKey(const ValueKey('protocol-show-more')).first);
+    final entry = find.byKey(const ValueKey('host-chain-field'));
+    await tap(entry);
+    final editor = find.byKey(const ValueKey('host-chain-editor'));
+    Finder inEditor(String text) =>
+        find.descendant(of: editor, matching: find.text(text));
+    expect(inEditor('Edit Chain'), findsOneWidget);
+    for (final name in ['Middle', 'Gateway']) {
+      await tap(inEditor('Add host'));
+      expect(inEditor('Telnet only'), findsNothing);
+      await tap(inEditor(name));
+    }
+    expect(
+      tester.getTopLeft(inEditor('Gateway')).dy,
+      lessThan(tester.getTopLeft(inEditor('Middle')).dy),
+    );
+    // Without a custom or detected OS icon, chain cards use the same
+    // initial avatars as the workspace, regardless of the host icon mode.
+    expect(inEditor('G'), findsOneWidget);
+    expect(inEditor('M'), findsOneWidget);
+    await tap(inEditor('Save'));
+    expect(find.text('Gateway → Middle'), findsOneWidget);
+    await tap(entry);
+    await tap(inEditor('Clear'));
+    await tap(find.byTooltip('Back').last);
+    expect(find.text('Gateway → Middle'), findsOneWidget);
+    await tap(entry);
+    await tap(inEditor('Clear'));
+    await tap(inEditor('Save'));
+    expect(find.text('Host Chaining'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('loaded empty logs keep the table header and empty body', (
     tester,
   ) async {

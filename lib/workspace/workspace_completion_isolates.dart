@@ -49,6 +49,7 @@ FfiSshDirectoryListingResult _runSshDirectoryListing(
     privateKey: arguments['privateKey'] as String?,
     certificate: arguments['certificate'] as String?,
     passphrase: arguments['passphrase'] as String?,
+    proxy: _terminalProxyFromArguments(arguments['proxy']),
     sshCompatibilityMode: arguments['sshCompatibilityMode'] == true,
   );
 }
@@ -66,6 +67,7 @@ FfiSshDirectoryEntryListingResult _runSshDirectoryEntryListing(
     privateKey: arguments['privateKey'] as String?,
     certificate: arguments['certificate'] as String?,
     passphrase: arguments['passphrase'] as String?,
+    proxy: _terminalProxyFromArguments(arguments['proxy']),
     sshCompatibilityMode: arguments['sshCompatibilityMode'] == true,
   );
 }
@@ -117,6 +119,10 @@ TerminalProxyConfig? _terminalProxyFromArguments(Object? value) {
     return null;
   }
   return TerminalProxyConfig(
+    trustedKeys:
+        (map['trusted_keys'] as Map?)?.cast<String, Object?>() ?? const {},
+    jumpHosts:
+        (map['jump_hosts'] as List?)?.cast<Map<String, Object?>>() ?? const [],
     type: type,
     host: host,
     port: proxyPort,
@@ -605,6 +611,7 @@ void _sshDirectoryEntryListingIsolateMain(List<Object?> message) {
           {
             'kind': _terminalConnectionEventKindToWire(event.kind),
             'message': event.message,
+            'chain': event.chain,
             'host': event.host,
             'port': event.port,
             'serial_port': event.serialPort,
@@ -648,6 +655,7 @@ void _sftpDirectoryEntryListingIsolateMain(List<Object?> message) {
           {
             'kind': _terminalConnectionEventKindToWire(event.kind),
             'message': event.message,
+            'chain': event.chain,
             'host': event.host,
             'port': event.port,
             'serial_port': event.serialPort,

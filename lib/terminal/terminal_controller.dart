@@ -773,6 +773,48 @@ class TerminalController extends ChangeNotifier {
 
   TerminalConnectionStatus get connectionStatus => _connectionStatus;
   SshConnectionProfile? get sshProfile => _sshProfile;
+
+  List<int>? _chain;
+  List<int>? get chain => _chain;
+  SshConnectionProfile? _hopProfile;
+  SshConnectionProfile? get authenticationProfile => _hopProfile ?? sshProfile;
+
+  void _beginStage(List<int>? stage) {
+    _chain = stage;
+    _hopProfile = null;
+    final hops = _sshProfile?.proxy?.jumpHosts;
+    if (stage == null || hops == null || stage.first > hops.length) return;
+    final hop = hops[stage.first - 1];
+    _hopProfile = SshConnectionProfile(
+      host: hop['host'] as String,
+      port: hop['port'] as int,
+      knownHostsPath: _sshProfile!.knownHostsPath,
+      username: hop['username'] as String,
+      privateKey: hop['private_key'] as String?,
+      certificate: hop['certificate'] as String?,
+      passphrase: hop['passphrase'] as String?,
+    );
+  }
+
+  bool respondToChainHostKey(bool? save) {
+    if (_chain == null) return false;
+    if (_connectionStatus.phase != TerminalConnectionPhase.hostKey) return true;
+    final driver = _driver;
+    final id = connectionEvents.reversed
+        .where(
+          (event) => event.kind == TerminalConnectionEventKind.hostKeyUnknown,
+        )
+        .firstOrNull
+        ?.authenticationRequestId;
+    if (id != null && driver is TerminalAuthenticationResponder) {
+      (driver as TerminalAuthenticationResponder).respondToAuthentication(
+        id,
+        save == null ? null : [save ? 'save' : 'once'],
+      );
+    }
+    return true;
+  }
+
   SerialConnectionProfile? get serialProfile => _serialProfile;
   TelnetConnectionProfile? get telnetProfile => _telnetProfile;
   String? get shellPath => _shellPath;
@@ -844,17 +886,23 @@ class TerminalController extends ChangeNotifier {
         .respondToAuthenticationCredentials(requestId, credentials)) {
       return false;
     }
+    var profile = authenticationProfile;
     if (credentials.method == 'password') {
-      _sshProfile = _sshProfile?.copyWith(password: credentials.password);
+      profile = profile?.copyWith(password: credentials.password);
     } else if (credentials.method == 'publickey') {
-      _sshProfile = _sshProfile?.copyWith(
+      profile = profile?.copyWith(
         privateKey: credentials.privateKey,
         certificate: credentials.certificate,
         passphrase: fido2Pin != null
-            ? _sshProfile?.passphrase
+            ? profile.passphrase
             : credentials.passphrase,
         fido2Pin: fido2Pin,
       );
+    }
+    if (_hopProfile != null) {
+      _hopProfile = profile;
+    } else {
+      _sshProfile = profile;
     }
     _addConnectionEvent(
       TerminalConnectionEvent(
@@ -2251,6 +2299,10 @@ class TerminalController extends ChangeNotifier {
   }
 
   void _addConnectionEvent(TerminalConnectionEvent event) {
+    if (event.kind == TerminalConnectionEventKind.connectStart ||
+        event.kind == TerminalConnectionEventKind.retry) {
+      _beginStage(event.chain);
+    }
     final stampedEvent = event.timestamp == null
         ? event.copyWith(timestamp: DateTime.now())
         : event;
@@ -2504,11 +2556,13 @@ class TerminalController extends ChangeNotifier {
       case TerminalConnectionEventKind.hostKeyRejected:
       case TerminalConnectionEventKind.hostKeySaveFailed:
       case TerminalConnectionEventKind.error:
-        if (_hasActionableHostKeyEvent &&
+        if (_chain == null &&
+            _hasActionableHostKeyEvent &&
             event.kind == TerminalConnectionEventKind.error) {
           return;
         }
-        if (_hasActionableAuthEvent &&
+        if (_chain == null &&
+            _hasActionableAuthEvent &&
             event.kind == TerminalConnectionEventKind.error) {
           return;
         }

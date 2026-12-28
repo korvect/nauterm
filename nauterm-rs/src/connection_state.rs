@@ -147,6 +147,7 @@ impl ProgressHistory {
 
 #[derive(Clone, Default)]
 pub struct ConnectionState {
+    pub chain: Option<[usize; 2]>,
     pub phase: Phase,
     pub logs: Vec<LogEntry>,
     pub fingerprint: Option<String>,
@@ -224,6 +225,7 @@ impl ConnectionState {
                 .is_some_and(|log| log.event.method.as_deref() == Some("fido2"))
     }
     pub fn begin_attempt(&mut self) {
+        self.chain = None;
         self.phase = Phase::Connecting;
         self.changed_key = false;
         self.message.clear();
@@ -235,6 +237,11 @@ impl ConnectionState {
     }
 
     pub fn apply(&mut self, event: SessionEvent) {
+        if event.chain.is_some() {
+            self.begin_attempt();
+            self.progress = ProgressHistory::default();
+            self.chain = event.chain;
+        }
         let category = if event.kind.starts_with("auth_agent_") {
             "agent"
         } else if event.kind.starts_with("auth_") {
@@ -417,6 +424,32 @@ impl ConnectionState {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn chain_advances_only_on_stage_events_and_resets_authentication() {
+        let mut state = ConnectionState::default();
+        for index in 1..=3 {
+            state.apply(SessionEvent {
+                chain: Some([index, 3]),
+                ..event("connect_start")
+            });
+            assert_eq!(state.chain, Some([index, 3]));
+            assert_eq!(state.phase, Phase::Connecting);
+            assert!(state.fingerprint.is_none() && state.credentials.is_none());
+            state.apply(SessionEvent {
+                authentication_request_id: Some(7),
+                fingerprint: Some("fixture".into()),
+                ..event("host_key_unknown")
+            });
+            assert_eq!(state.phase, Phase::HostKey);
+            assert_eq!(state.credentials.as_ref().unwrap().0, 7);
+            state.apply(event("auth_password_rejected"));
+            assert_eq!(state.chain, Some([index, 3]));
+        }
+        state.begin_attempt();
+        assert_eq!(state.chain, None);
+        assert_eq!(state.logs.len(), 9);
+    }
+
     #[test]
     fn device_pin_prompt_is_distinct_from_file_passphrase_and_resets_on_new_attempt() {
         let mut state = ConnectionState::default();

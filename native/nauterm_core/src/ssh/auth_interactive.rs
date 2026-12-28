@@ -124,6 +124,36 @@ pub(crate) struct AuthenticationInteraction {
 static NEXT_CHALLENGE_ID: AtomicU64 = AtomicU64::new(1);
 
 impl AuthenticationInteraction {
+    // Host-key decisions are bound to the exact open connection. They never
+    // change the trust policy for another hop or require replaying credentials.
+    pub(super) async fn confirm_key(
+        &self,
+        mut event: SessionEvent,
+        handle: &mut client::Handle<SshClientHandler>,
+        events: &Arc<Mutex<Vec<SessionEvent>>>,
+        wakeup: &Arc<Mutex<Option<WakeupCallback>>>,
+    ) -> Result<bool, String> {
+        let id = NEXT_CHALLENGE_ID.fetch_add(1, Ordering::Relaxed);
+        let (sender, receiver) = oneshot::channel();
+        *self.pending.lock().unwrap() = Some(PendingResponse {
+            id,
+            count: 1,
+            sender,
+        });
+        let _pending = PendingChallenge(self);
+        event.authentication_request_id = Some(id);
+        push_event(events, wakeup, event);
+        tokio::select! {
+            reply = receiver => match reply.ok().as_deref().and_then(|r|r.first()).map(String::as_str) {
+                Some("once") => Ok(false),
+                Some("save") => Ok(true),
+                _ => Err("Host key confirmation cancelled.".into())
+            },
+            _ = handle => Err("SSH connection closed during host key confirmation.".into()),
+            _ = tokio::time::sleep(Duration::from_secs(120)) => Err("Host key confirmation timed out.".into()),
+        }
+    }
+
     pub fn respond(&self, id: u64, responses: Option<Vec<String>>) -> bool {
         if responses.is_none() {
             let mut pending = self.credentials.lock().unwrap();

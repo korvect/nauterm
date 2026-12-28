@@ -1453,6 +1453,7 @@ pub struct SshOptions {
     // Keep a one-workflow SFTP known-hosts directory alive across background
     // requests. Never serialize it or promote it into persistent user trust.
     pub temporary_trust: Option<Arc<tempfile::TempDir>>,
+    pub chain: Option<nauterm_core::ssh::SshProxyConfig>,
     pub proxy: Option<crate::proxies::Transport>,
     pub encoding: crate::host_session::Encoding,
     pub compatibility_mode: bool,
@@ -1479,6 +1480,7 @@ impl SshOptions {
             known_hosts,
             trust: HostTrust::Strict,
             temporary_trust: None,
+            chain: None,
             proxy: None,
             encoding: Default::default(),
             compatibility_mode: false,
@@ -1550,10 +1552,12 @@ impl SshArguments {
         Ok(Self {
             known_hosts: known_hosts.to_owned(),
             auth: crate::fido2::authentication(&options.passphrase, &options.fido2_pin)?,
-            proxy: options
-                .proxy
-                .as_ref()
-                .map(crate::proxies::Transport::native),
+            proxy: options.chain.clone().or_else(|| {
+                options
+                    .proxy
+                    .as_ref()
+                    .map(crate::proxies::Transport::native)
+            }),
         })
     }
 }
@@ -1561,6 +1565,7 @@ impl SshArguments {
 #[derive(Clone, Debug, Default, serde::Deserialize)]
 #[serde(default)]
 pub struct SessionEvent {
+    pub chain: Option<[usize; 2]>,
     pub kind: String,
     pub message: String,
     pub host: Option<String>,

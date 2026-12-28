@@ -14,7 +14,7 @@ use tokio::net::{TcpListener, TcpStream};
 use crate::pty::WakeupCallback;
 use crate::session::SessionEvent;
 use crate::ssh::{
-    authenticate, connect_ssh_tcp_stream, prepare_private_key, ssh_client_config_with_keepalive,
+    authenticate, forward_stream, prepare_private_key, ssh_client_config_with_keepalive,
     HostKeyVerification, SshProxyConfig,
 };
 
@@ -237,10 +237,11 @@ async fn connect_forward_ssh(
         config.ssh_compatibility_mode,
     ));
     let mut handle = tokio::time::timeout(FORWARD_CONNECT_TIMEOUT, async {
-        let stream = connect_ssh_tcp_stream(
+        let stream = forward_stream(
             config.ssh_host.as_str(),
             config.ssh_port,
             config.proxy.as_ref(),
+            config.known_hosts_path.as_deref(),
         )
         .await?;
         client::connect_stream(ssh_config, stream, handler)
