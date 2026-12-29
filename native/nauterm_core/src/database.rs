@@ -15,6 +15,7 @@ use zeroize::{Zeroize, Zeroizing};
 mod catalog;
 pub use catalog::NewCatalogRecord;
 mod migrations;
+pub(crate) mod profile;
 mod repositories;
 mod schema;
 mod ssh_chain;
@@ -31,7 +32,7 @@ pub use sync_keys::{
 
 use schema::create_schema;
 
-const SCHEMA_VERSION: i32 = 7;
+pub(crate) const SCHEMA_VERSION: i32 = 8;
 #[cfg(test)]
 const DEFAULT_MOSH_SERVER_COMMAND: &str = "mosh-server new -s -l LANG=en_US.UTF-8";
 const DEVICE_ID_METADATA_KEY: &str = "device_id";
@@ -2408,26 +2409,6 @@ pub fn default_database_path() -> PathBuf {
     crate::paths::ApplicationPaths::discover().database()
 }
 
-fn host_environment_variables_json(variables: &[HostEnvironmentVariable]) -> String {
-    let variables = variables
-        .iter()
-        .filter(|entry| !entry.variable.trim().is_empty())
-        .cloned()
-        .collect::<Vec<_>>();
-    serde_json::to_string(&variables).unwrap_or_else(|_| "[]".to_string())
-}
-
-fn host_environment_variables_from_json(value: Option<String>) -> Vec<HostEnvironmentVariable> {
-    let Some(value) = value else {
-        return Vec::new();
-    };
-    serde_json::from_str::<Vec<HostEnvironmentVariable>>(&value)
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|entry| !entry.variable.trim().is_empty())
-        .collect()
-}
-
 fn normalize_optional_host_encoding(encoding: Option<&str>) -> Option<String> {
     encoding
         .map(str::trim)
@@ -2477,15 +2458,15 @@ fn host_summary_select_sql(where_clause: &str) -> String {
           hosts.id, hosts.uuid, hosts.name, hosts.group_uuid,
           hosts.identity_uuid, hosts.proxy_uuid,
           hosts.host, hosts.port, hosts.username,
-          NULL AS password, hosts.theme_id, hosts.dark_theme_id, hosts.startup_snippet_uuid,
-          hosts.ssh_enabled, hosts.mosh_enabled, hosts.mosh_server_command,
+          NULL AS password, hosts.startup_snippet_uuid,
+          hosts.ssh_enabled,
           hosts.telnet_enabled,
           hosts.telnet_identity_uuid, hosts.telnet_username,
-          NULL AS telnet_password, hosts.telnet_port, hosts.telnet_theme_id, hosts.telnet_dark_theme_id,
-          NULL AS environment_variables, hosts.encoding, hosts.telnet_encoding,
+          NULL AS telnet_password, hosts.telnet_port,
           hosts.type,
           hosts.key_uuid, hosts.shell_path, hosts.work_dir, hosts.os, hosts.distro,
-          hosts.serial_port, hosts.serial_baud_rate, hosts.config,
+          hosts.serial_port, hosts.serial_baud_rate,
+          json_remove(hosts.config, '$.environment_variables') AS config,
           COALESCE((
             SELECT json_group_array(tag_uuid)
             FROM (
@@ -2816,6 +2797,7 @@ fn ai_command_block_from_row(row: &Row<'_>) -> rusqlite::Result<AiCommandBlockEn
 }
 
 fn group_from_row(row: &Row<'_>) -> rusqlite::Result<HostGroup> {
+    let (options, _) = profile::read(row)?;
     Ok(HostGroup {
         id: row.get("id")?,
         uuid: row.get("uuid")?,
@@ -2829,33 +2811,24 @@ fn group_from_row(row: &Row<'_>) -> rusqlite::Result<HostGroup> {
         port: row.get("port")?,
         username: row.get("username")?,
         password: row.get("password")?,
-        theme_id: row.get("theme_id")?,
-        dark_theme_id: row.get("dark_theme_id")?,
+        theme_id: options.theme_id,
+        dark_theme_id: options.dark_theme_id,
         startup_snippet_id: row.get("startup_snippet_id")?,
         startup_snippet_uuid: row.get("startup_snippet_uuid")?,
         ssh_enabled: row.get("ssh_enabled")?,
-        mosh_enabled: row.get("mosh_enabled")?,
-        mosh_server_command: normalize_optional_mosh_server_command(
-            row.get::<_, Option<String>>("mosh_server_command")?
-                .as_deref(),
-        ),
+        mosh_enabled: options.mosh_enabled,
+        mosh_server_command: options.mosh_server_command,
         telnet_enabled: row.get("telnet_enabled")?,
         telnet_identity_id: row.get("telnet_identity_id")?,
         telnet_identity_uuid: row.get("telnet_identity_uuid")?,
         telnet_username: row.get("telnet_username")?,
         telnet_password: row.get("telnet_password")?,
         telnet_port: row.get("telnet_port")?,
-        telnet_theme_id: row.get("telnet_theme_id")?,
-        telnet_dark_theme_id: row.get("telnet_dark_theme_id")?,
-        environment_variables: host_environment_variables_from_json(
-            row.get("environment_variables")?,
-        ),
-        encoding: normalize_optional_host_encoding(
-            row.get::<_, Option<String>>("encoding")?.as_deref(),
-        ),
-        telnet_encoding: normalize_optional_host_encoding(
-            row.get::<_, Option<String>>("telnet_encoding")?.as_deref(),
-        ),
+        telnet_theme_id: options.telnet_theme_id,
+        telnet_dark_theme_id: options.telnet_dark_theme_id,
+        environment_variables: options.environment_variables,
+        encoding: options.encoding,
+        telnet_encoding: options.telnet_encoding,
         key_id: row.get("key_id")?,
         key_uuid: row.get("key_uuid")?,
         created_at: row.get("created_at")?,
@@ -2919,6 +2892,7 @@ fn tag_from_row(row: &Row<'_>) -> rusqlite::Result<TagEntry> {
 
 fn host_from_row(row: &Row<'_>) -> rusqlite::Result<HostEntry> {
     let host_type: String = row.get("type")?;
+    let (options, config) = profile::read(row)?;
     Ok(HostEntry {
         id: row.get("id")?,
         uuid: row.get("uuid")?,
@@ -2933,33 +2907,24 @@ fn host_from_row(row: &Row<'_>) -> rusqlite::Result<HostEntry> {
         port: row.get("port")?,
         username: row.get("username")?,
         password: row.get("password")?,
-        theme_id: row.get("theme_id")?,
-        dark_theme_id: row.get("dark_theme_id")?,
+        theme_id: options.theme_id,
+        dark_theme_id: options.dark_theme_id,
         startup_snippet_id: row.get("startup_snippet_id")?,
         startup_snippet_uuid: row.get("startup_snippet_uuid")?,
         ssh_enabled: row.get("ssh_enabled")?,
-        mosh_enabled: row.get("mosh_enabled")?,
-        mosh_server_command: normalize_optional_mosh_server_command(
-            row.get::<_, Option<String>>("mosh_server_command")?
-                .as_deref(),
-        ),
+        mosh_enabled: options.mosh_enabled,
+        mosh_server_command: options.mosh_server_command,
         telnet_enabled: row.get("telnet_enabled")?,
         telnet_identity_id: row.get("telnet_identity_id")?,
         telnet_identity_uuid: row.get("telnet_identity_uuid")?,
         telnet_username: row.get("telnet_username")?,
         telnet_password: row.get("telnet_password")?,
         telnet_port: row.get("telnet_port")?,
-        telnet_theme_id: row.get("telnet_theme_id")?,
-        telnet_dark_theme_id: row.get("telnet_dark_theme_id")?,
-        environment_variables: host_environment_variables_from_json(
-            row.get("environment_variables")?,
-        ),
-        encoding: normalize_optional_host_encoding(
-            row.get::<_, Option<String>>("encoding")?.as_deref(),
-        ),
-        telnet_encoding: normalize_optional_host_encoding(
-            row.get::<_, Option<String>>("telnet_encoding")?.as_deref(),
-        ),
+        telnet_theme_id: options.telnet_theme_id,
+        telnet_dark_theme_id: options.telnet_dark_theme_id,
+        environment_variables: options.environment_variables,
+        encoding: options.encoding,
+        telnet_encoding: options.telnet_encoding,
         host_type: HostType::from_str(&host_type)?,
         key_id: row.get("key_id")?,
         key_uuid: row.get("key_uuid")?,
@@ -2969,9 +2934,7 @@ fn host_from_row(row: &Row<'_>) -> rusqlite::Result<HostEntry> {
         distro: row.get("distro")?,
         serial_port: row.get("serial_port")?,
         serial_baud_rate: row.get("serial_baud_rate")?,
-        config: serde_json::from_str(&row.get::<_, String>("config")?).map_err(|error| {
-            rusqlite::Error::FromSqlConversionFailure(0, Type::Text, Box::new(error))
-        })?,
+        config,
         tag_uuids: tag_uuids_from_json(row.get("tag_uuids")?),
         created_at: row.get("created_at")?,
         updated_at: row.get("updated_at")?,
@@ -3257,11 +3220,16 @@ mod tests {
 
     #[test]
     fn migrates_schema_four_theme_pairs_without_changing_existing_hosts() {
-        let mut database = NautermDatabase::open_in_memory().unwrap();
-        let host: HostEntry = serde_json::from_value(serde_json::json!({
-            "name": "Existing", "type": "remote", "host": "example.test", "theme_id": "ayu-light", "telnet_theme_id": "nysa-light"
-        })).unwrap();
-        let id = database.save_host(&host).unwrap();
+        let mut database = profile_tests::legacy_database();
+        database
+            .connection
+            .execute(
+                "INSERT INTO hosts(uuid, name, type, host, theme_id, telnet_theme_id)
+             VALUES ('existing', 'Existing', 'remote', 'example.test', 'ayu-light', 'nysa-light')",
+                [],
+            )
+            .unwrap();
+        let id = database.connection.last_insert_rowid();
         database
             .connection
             .execute_batch(
@@ -3426,7 +3394,7 @@ mod tests {
 
     #[test]
     fn migrates_v2_enum_constraints_without_losing_data_or_triggers() {
-        let mut database = NautermDatabase::open_in_memory().unwrap();
+        let mut database = profile_tests::legacy_database();
         database
             .connection
             .execute(
@@ -3799,7 +3767,7 @@ mod tests {
         );
         assert!(connection
             .execute(
-                "INSERT INTO hosts (uuid, name, type, environment_variables) VALUES ('host-2', 'Invalid', 'remote', 'not-json')",
+                "INSERT INTO hosts (uuid, name, type, config) VALUES ('host-2', 'Invalid', 'remote', 'not-json')",
                 [],
             )
             .is_err());
@@ -3967,20 +3935,7 @@ mod tests {
         let path = directory.path().join("nauterm-sync.enc");
         let path = path.to_str().unwrap();
         let master_key = "Correct horse battery 1!";
-        let mut legacy = NautermDatabase::open_in_memory().unwrap();
-        legacy
-            .connection
-            .execute_batch(
-                "ALTER TABLE ai_messages DROP COLUMN provider_metadata; PRAGMA user_version = 4;",
-            )
-            .unwrap();
-        legacy
-            .save_group(&HostGroup {
-                name: "Schema 4 group".to_string(),
-                ..HostGroup::default()
-            })
-            .unwrap();
-        legacy.sync_local_file(path, master_key).unwrap();
+        crate::sync::write_schema_four_fixture(path, master_key);
         let before: Value = serde_json::from_slice(&fs::read(path).unwrap()).unwrap();
         assert_eq!(before["header"]["schema_version"], 4);
 
@@ -4318,7 +4273,7 @@ mod tests {
                 );
                 INSERT INTO hosts (
                   uuid, name, type, host, port, username, password, group_uuid,
-                  identity_uuid, proxy_uuid, environment_variables
+                  identity_uuid, proxy_uuid, config
                 ) VALUES (
                   '01979f62-8548-7000-8000-000000000104',
                   'Remote host',
@@ -4330,7 +4285,7 @@ mod tests {
                   '01979f62-8548-7000-8000-000000000100',
                   '01979f62-8548-7000-8000-000000000102',
                   '01979f62-8548-7000-8000-000000000103',
-                  '[{"variable":"TOKEN","value":"environment-secret"}]'
+                  '{"environment_variables":[{"variable":"TOKEN","value":"environment-secret"}]}'
                 );
                 INSERT INTO hosts (uuid, name, type, shell_path, work_dir)
                 VALUES (
@@ -5656,3 +5611,5 @@ mod serial_host_tests;
 
 #[cfg(test)]
 mod ai_metadata_tests;
+#[cfg(test)]
+mod profile_tests;

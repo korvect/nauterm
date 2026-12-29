@@ -42,24 +42,39 @@ impl NautermDatabase {
             group.startup_snippet_id,
             group.startup_snippet_uuid.as_deref(),
         )?;
-        let environment_variables = (!group.environment_variables.is_empty())
-            .then(|| host_environment_variables_json(&group.environment_variables));
-        let encoding = normalize_optional_host_encoding(group.encoding.as_deref());
-        let telnet_encoding = normalize_optional_host_encoding(group.telnet_encoding.as_deref());
-        let mosh_server_command =
-            normalize_optional_mosh_server_command(group.mosh_server_command.as_deref());
+        // Groups have no client-side extension map. Keep unrecognized fields on edits.
+        let extensions = if let Some(id) = group.id {
+            self.connection
+                .query_row("SELECT config FROM groups WHERE id = ?", [id], |row| {
+                    profile::read(row).map(|(_, extensions)| extensions)
+                })
+                .optional()?
+                .unwrap_or_default()
+        } else {
+            Map::new()
+        };
+        let config = profile::Options {
+            theme_id: group.theme_id.clone(),
+            dark_theme_id: group.dark_theme_id.clone(),
+            telnet_theme_id: group.telnet_theme_id.clone(),
+            telnet_dark_theme_id: group.telnet_dark_theme_id.clone(),
+            mosh_enabled: group.mosh_enabled,
+            mosh_server_command: group.mosh_server_command.clone(),
+            environment_variables: group.environment_variables.clone(),
+            encoding: group.encoding.clone(),
+            telnet_encoding: group.telnet_encoding.clone(),
+        }
+        .encode(extensions)?;
         if let Some(id) = group.id {
             self.connection.execute(
                 r#"
                 UPDATE groups
                 SET name = ?, parent_uuid = ?, identity_uuid = ?,
                     proxy_uuid = ?, port = ?, username = ?, password = ?,
-                    theme_id = ?, dark_theme_id = ?, startup_snippet_uuid = ?, ssh_enabled = ?,
-                    mosh_enabled = ?, mosh_server_command = ?,
+                    startup_snippet_uuid = ?, ssh_enabled = ?,
                     telnet_enabled = ?, telnet_identity_uuid = ?,
                     telnet_username = ?, telnet_password = ?, telnet_port = ?,
-                    telnet_theme_id = ?, telnet_dark_theme_id = ?, environment_variables = ?,
-                    encoding = ?, telnet_encoding = ?, key_uuid = ?,
+                    key_uuid = ?, config = ?,
                     updated_at = CAST(unixepoch('subsec') * 1000 AS INTEGER),
                     deleted_at = NULL,
                     version = COALESCE(version, 0) + 1
@@ -73,23 +88,15 @@ impl NautermDatabase {
                     group.port,
                     group.username,
                     password,
-                    group.theme_id,
-                    group.dark_theme_id,
                     startup_snippet_uuid,
                     group.ssh_enabled,
-                    group.mosh_enabled,
-                    mosh_server_command,
                     group.telnet_enabled,
                     telnet_identity_uuid,
                     group.telnet_username,
                     telnet_password,
                     group.telnet_port,
-                    group.telnet_theme_id,
-                    group.telnet_dark_theme_id,
-                    environment_variables,
-                    encoding,
-                    telnet_encoding,
                     key_uuid,
+                    config,
                     id
                 ],
             )?;
@@ -101,15 +108,13 @@ impl NautermDatabase {
             r#"
             INSERT INTO groups (
               uuid, name, parent_uuid, identity_uuid, proxy_uuid, port,
-              username, password, theme_id, dark_theme_id, startup_snippet_uuid, ssh_enabled,
-              mosh_enabled, mosh_server_command, telnet_enabled,
-              telnet_identity_uuid, telnet_username, telnet_password,
-              telnet_port, telnet_theme_id, telnet_dark_theme_id, environment_variables, encoding,
-              telnet_encoding, key_uuid, created_at, updated_at
+              username, password, startup_snippet_uuid, ssh_enabled,
+              telnet_enabled, telnet_identity_uuid, telnet_username, telnet_password,
+              telnet_port, key_uuid, config, created_at, updated_at
             )
             VALUES (
-              ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-              ?, ?, CAST(unixepoch('subsec') * 1000 AS INTEGER),
+              ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+              CAST(unixepoch('subsec') * 1000 AS INTEGER),
               CAST(unixepoch('subsec') * 1000 AS INTEGER)
             )
             "#,
@@ -122,23 +127,15 @@ impl NautermDatabase {
                 group.port,
                 group.username,
                 password,
-                group.theme_id,
-                group.dark_theme_id,
                 startup_snippet_uuid,
                 group.ssh_enabled,
-                group.mosh_enabled,
-                mosh_server_command,
                 group.telnet_enabled,
                 telnet_identity_uuid,
                 group.telnet_username,
                 telnet_password,
                 group.telnet_port,
-                group.telnet_theme_id,
-                group.telnet_dark_theme_id,
-                environment_variables,
-                encoding,
-                telnet_encoding,
-                key_uuid
+                key_uuid,
+                config
             ],
         )?;
         Ok(self.connection.last_insert_rowid())
@@ -568,7 +565,7 @@ impl NautermDatabase {
         }
         self.atomic(|database| {
             let current = database.connection.query_row(
-                "SELECT version, os, distro FROM hosts WHERE id = ? AND uuid = ? AND deleted_at IS NULL AND type = 'remote' AND host = ? AND COALESCE(port, 22) = ? AND (COALESCE(ssh_enabled, 0) != 0 OR COALESCE(mosh_enabled, 0) != 0)",
+                "SELECT version, os, distro FROM hosts WHERE id = ? AND uuid = ? AND deleted_at IS NULL AND type = 'remote' AND host = ? AND COALESCE(port, 22) = ? AND (COALESCE(ssh_enabled, 0) != 0 OR COALESCE(json_extract(config, '$.ssh.mosh.enabled'), 0) != 0)",
                 params![id, uuid, host, port],
                 |row| Ok(HostPlatformChange { previous_version: row.get(0)?, version: row.get(0)?, os: row.get::<_, Option<String>>(1)?.unwrap_or_default(), distro: row.get(2)? }),
             ).optional()?;
@@ -591,18 +588,22 @@ impl NautermDatabase {
             validate_serial_host(host)?;
         }
         self.validate_ssh_chain(host)?;
-        let config = serde_json::to_string(&host.config)
-            .map_err(|error| rusqlite::Error::ToSqlConversionFailure(Box::new(error)))?;
         let dek = configured_dek(&self.connection)?;
         let password = encrypt_optional_field(dek.as_ref(), host.password.as_deref())?;
         let telnet_password =
             encrypt_optional_field(dek.as_ref(), host.telnet_password.as_deref())?;
-        let environment_variables = (!host.environment_variables.is_empty())
-            .then(|| host_environment_variables_json(&host.environment_variables));
-        let encoding = normalize_optional_host_encoding(host.encoding.as_deref());
-        let telnet_encoding = normalize_optional_host_encoding(host.telnet_encoding.as_deref());
-        let mosh_server_command =
-            normalize_optional_mosh_server_command(host.mosh_server_command.as_deref());
+        let config = profile::Options {
+            theme_id: host.theme_id.clone(),
+            dark_theme_id: host.dark_theme_id.clone(),
+            telnet_theme_id: host.telnet_theme_id.clone(),
+            telnet_dark_theme_id: host.telnet_dark_theme_id.clone(),
+            mosh_enabled: host.mosh_enabled,
+            mosh_server_command: host.mosh_server_command.clone(),
+            environment_variables: host.environment_variables.clone(),
+            encoding: host.encoding.clone(),
+            telnet_encoding: host.telnet_encoding.clone(),
+        }
+        .encode(host.config.clone())?;
         let group_uuid = relation_uuid(
             &self.connection,
             "groups",
@@ -646,14 +647,13 @@ impl NautermDatabase {
                 SET name = ?, group_uuid = ?,
                     identity_uuid = ?,
                     proxy_uuid = ?,
-                    host = ?, port = ?, username = ?, password = ?, theme_id = ?, dark_theme_id = ?,
-                    startup_snippet_uuid = ?, ssh_enabled = ?, mosh_enabled = ?, mosh_server_command = ?, telnet_enabled = ?,
+                    host = ?, port = ?, username = ?, password = ?,
+                    startup_snippet_uuid = ?, ssh_enabled = ?, telnet_enabled = ?,
                     telnet_identity_uuid = ?, telnet_username = ?,
-                    telnet_password = ?, telnet_port = ?, telnet_theme_id = ?, telnet_dark_theme_id = ?,
-	                    environment_variables = ?, encoding = ?, telnet_encoding = ?, type = ?,
-	                    key_uuid = ?, shell_path = ?, work_dir = ?,
-	                    os = ?, distro = ?, serial_port = ?, serial_baud_rate = ?, config = ?,
-	                    updated_at = CAST(unixepoch('subsec') * 1000 AS INTEGER),
+                    telnet_password = ?, telnet_port = ?,
+                    type = ?, key_uuid = ?, shell_path = ?, work_dir = ?,
+                    os = ?, distro = ?, serial_port = ?, serial_baud_rate = ?, config = ?,
+                    updated_at = CAST(unixepoch('subsec') * 1000 AS INTEGER),
                     deleted_at = NULL,
                     version = COALESCE(version, 0) + 1
                 WHERE id = ?
@@ -667,22 +667,13 @@ impl NautermDatabase {
                     host.port,
                     host.username,
                     password,
-                    host.theme_id,
-                    host.dark_theme_id,
                     startup_snippet_uuid,
                     host.ssh_enabled,
-                    host.mosh_enabled,
-                    mosh_server_command,
                     host.telnet_enabled,
                     telnet_identity_uuid,
                     host.telnet_username,
                     telnet_password,
                     host.telnet_port,
-                    host.telnet_theme_id,
-                    host.telnet_dark_theme_id,
-                    environment_variables,
-                    encoding,
-                    telnet_encoding,
                     host.host_type.as_str(),
                     key_uuid,
                     host.shell_path,
@@ -704,16 +695,15 @@ impl NautermDatabase {
             r#"
             INSERT INTO hosts (
               uuid, name, group_uuid, identity_uuid, proxy_uuid, host, port, username, password,
-              theme_id, dark_theme_id, startup_snippet_uuid, ssh_enabled, mosh_enabled, mosh_server_command, telnet_enabled,
-              telnet_identity_uuid, telnet_username, telnet_password,
-              telnet_port, telnet_theme_id, telnet_dark_theme_id, environment_variables, encoding, telnet_encoding,
-	              type, key_uuid, shell_path, work_dir, os, distro, serial_port, serial_baud_rate, config,
-	              created_at, updated_at
-	            )
-	            VALUES (
-	              ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-	              CAST(unixepoch('subsec') * 1000 AS INTEGER),
-	              CAST(unixepoch('subsec') * 1000 AS INTEGER)
+              startup_snippet_uuid, ssh_enabled, telnet_enabled,
+              telnet_identity_uuid, telnet_username, telnet_password, telnet_port,
+              type, key_uuid, shell_path, work_dir, os, distro, serial_port, serial_baud_rate, config,
+              created_at, updated_at
+            )
+            VALUES (
+              ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+              CAST(unixepoch('subsec') * 1000 AS INTEGER),
+              CAST(unixepoch('subsec') * 1000 AS INTEGER)
             )
             "#,
             params![
@@ -726,22 +716,13 @@ impl NautermDatabase {
                 host.port,
                 host.username,
                 password,
-                host.theme_id,
-                    host.dark_theme_id,
                 startup_snippet_uuid,
                 host.ssh_enabled,
-                host.mosh_enabled,
-                mosh_server_command,
                 host.telnet_enabled,
                 telnet_identity_uuid,
                 host.telnet_username,
                 telnet_password,
                 host.telnet_port,
-                host.telnet_theme_id,
-                    host.telnet_dark_theme_id,
-                environment_variables,
-                encoding,
-                telnet_encoding,
                 host.host_type.as_str(),
                 key_uuid,
                 host.shell_path,

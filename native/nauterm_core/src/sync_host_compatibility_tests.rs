@@ -74,7 +74,7 @@ fn all_schemas_and_strategies_sync_host_config_and_keep_serial_local() {
             let mut connection = complete_connection_with_key();
             connection
                 .execute_batch(
-                    "PRAGMA user_version = 7;
+                    "PRAGMA user_version = 8;
                      CREATE UNIQUE INDEX hosts_uuid ON hosts(uuid);
                      ALTER TABLE host_tags ADD COLUMN tag_uuid TEXT;",
                 )
@@ -122,12 +122,15 @@ fn all_schemas_and_strategies_sync_host_config_and_keep_serial_local() {
                     |row| Ok((row.get(0)?, row.get(1)?)),
                 )
                 .unwrap();
-            let expected_config = match strategy {
+            let mut expected_config = match strategy {
                 SyncStrategy::LocalWins => local_config(),
                 SyncStrategy::SmartMerge if schema < 6 => local_config(),
                 SyncStrategy::RemoteWins if schema < 6 => json!({}),
                 _ => remote_config(),
             };
+            if strategy != SyncStrategy::LocalWins {
+                expected_config["ssh"]["mosh"]["enabled"] = json!(false);
+            }
             assert_eq!(
                 name,
                 if strategy == SyncStrategy::LocalWins {
@@ -150,10 +153,14 @@ fn all_schemas_and_strategies_sync_host_config_and_keep_serial_local() {
                 .unwrap();
             assert_eq!(
                 new_config.map(|config| serde_json::from_str::<Value>(&config).unwrap()),
-                (strategy != SyncStrategy::LocalWins).then(|| if schema < 6 {
-                    json!({})
-                } else {
-                    remote_config()
+                (strategy != SyncStrategy::LocalWins).then(|| {
+                    let mut config = if schema < 6 {
+                        json!({})
+                    } else {
+                        remote_config()
+                    };
+                    config["ssh"]["mosh"]["enabled"] = json!(false);
+                    config
                 }),
             );
             let serial: (String, i64, String) = connection
@@ -174,10 +181,11 @@ fn all_schemas_and_strategies_sync_host_config_and_keep_serial_local() {
 
             let written: SyncEnvelope =
                 serde_json::from_slice(&fs::read(&file.0).unwrap()).unwrap();
-            assert_eq!(written.header.schema_version, 7);
+            assert_eq!(written.header.schema_version, SCHEMA_VERSION);
             assert_eq!(written.header.vault_id, original_header.vault_id);
             assert_eq!(written.header.revision, original_header.revision + 1);
-            let (_, payload, _) = decrypt_envelope(written, None, Some(&sync_key), 7).unwrap();
+            let (_, payload, _) =
+                decrypt_envelope(written, None, Some(&sync_key), SCHEMA_VERSION).unwrap();
             let hosts = &payload.tables["hosts"];
             assert!(hosts.iter().all(|host| host["type"] == "remote"));
             assert_eq!(

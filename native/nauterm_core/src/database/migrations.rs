@@ -1,58 +1,42 @@
 use super::*;
 
-/// Applies migrations beginning with the new Korvect schema baseline.
-///
-/// Schema version 1 is the first supported version. When version 2 is added,
-/// its v1-to-v2 migration belongs here; schemas from the previous application
-/// identity are intentionally unsupported.
+/// Each step commits its version together with its data changes.
 pub(super) fn migrate_schema(connection: &mut Connection, version: i32) -> rusqlite::Result<()> {
-    match version {
-        1 => {
-            migrate_v1_to_v2(connection)?;
-            migrate_v2_to_v3(connection)?;
-            migrate_v3_to_v4(connection)?;
-            migrate_v4_to_v5(connection)?;
-            migrate_v5_to_v6(connection)?;
-            migrate_v6_to_v7(connection)
-        }
-        2 => {
-            migrate_v2_to_v3(connection)?;
-            migrate_v3_to_v4(connection)?;
-            migrate_v4_to_v5(connection)?;
-            migrate_v5_to_v6(connection)?;
-            migrate_v6_to_v7(connection)
-        }
-        3 => {
-            migrate_v3_to_v4(connection)?;
-            migrate_v4_to_v5(connection)?;
-            migrate_v5_to_v6(connection)?;
-            migrate_v6_to_v7(connection)
-        }
-        4 => {
-            migrate_v4_to_v5(connection)?;
-            migrate_v5_to_v6(connection)?;
-            migrate_v6_to_v7(connection)
-        }
-        5 => {
-            // The GPUI preview used version 5 for local AI metadata before
-            // main assigned that version to the theme migration.
-            let has_dark_theme = connection.query_row(
-                "SELECT EXISTS(SELECT 1 FROM pragma_table_info('hosts') WHERE name = 'dark_theme_id')",
-                [],
-                |row| row.get::<_, bool>(0),
-            )?;
-            if !has_dark_theme {
-                migrate_v4_to_v5(connection)?;
-            }
-            migrate_v5_to_v6(connection)?;
-            migrate_v6_to_v7(connection)
-        }
-        6 => migrate_v6_to_v7(connection),
-        SCHEMA_VERSION => Ok(()),
-        _ => Err(rusqlite::Error::InvalidParameterName(format!(
+    if !(1..=SCHEMA_VERSION).contains(&version) {
+        return Err(rusqlite::Error::InvalidParameterName(format!(
             "database schema version {version} is unsupported; expected {SCHEMA_VERSION}"
-        ))),
+        )));
     }
+    if version < 2 {
+        migrate_v1_to_v2(connection)?;
+    }
+    if version < 3 {
+        migrate_v2_to_v3(connection)?;
+    }
+    if version < 4 {
+        migrate_v3_to_v4(connection)?;
+    }
+    // The GPUI preview used version 5 for local AI metadata before main
+    // assigned that version to the theme migration.
+    let preview = version == 5
+        && !connection.query_row(
+            "SELECT EXISTS(SELECT 1 FROM pragma_table_info('hosts') WHERE name = 'dark_theme_id')",
+            [],
+            |row| row.get::<_, bool>(0),
+        )?;
+    if version < 5 || preview {
+        migrate_v4_to_v5(connection)?;
+    }
+    if version < 6 {
+        migrate_v5_to_v6(connection)?;
+    }
+    if version < 7 {
+        migrate_v6_to_v7(connection)?;
+    }
+    if version < 8 {
+        migrate_v7_to_v8(connection)?;
+    }
+    Ok(())
 }
 
 pub(super) fn migrate_v1_to_v2(connection: &mut Connection) -> rusqlite::Result<()> {
@@ -450,4 +434,48 @@ fn migrate_v6_to_v7(connection: &mut Connection) -> rusqlite::Result<()> {
     }
     transaction.pragma_update(None, "user_version", 7)?;
     transaction.commit()
+}
+
+fn migrate_v7_to_v8(connection: &mut Connection) -> rusqlite::Result<()> {
+    let tx = connection.transaction()?;
+    tx.execute_batch(
+        "ALTER TABLE groups ADD COLUMN config TEXT NOT NULL DEFAULT '{}'
+           CHECK (json_valid(config) AND json_type(config) = 'object');",
+    )?;
+    let columns = profile::FIELDS
+        .iter()
+        .map(|(key, _)| format!("'{key}', {key}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    for table in ["groups", "hosts"] {
+        // Migrating storage must not make a remote edit look like a local edit.
+        tx.execute_batch(&format!(
+            "DROP TRIGGER IF EXISTS {table}_device_id_after_update;
+             DROP TRIGGER IF EXISTS {table}_device_id_after_insert;"
+        ))?;
+        {
+            let mut read = tx.prepare(&format!(
+                "SELECT id, config, json_object({columns}) FROM {table} ORDER BY id"
+            ))?;
+            let mut update = tx.prepare(&format!("UPDATE {table} SET config = ? WHERE id = ?"))?;
+            let mut rows = read.query([])?;
+            while let Some(row) = rows.next()? {
+                let base: String = row.get(1)?;
+                let fields = serde_json::from_str(&row.get::<_, String>(2)?).map_err(|e| {
+                    rusqlite::Error::FromSqlConversionFailure(2, Type::Text, Box::new(e))
+                })?;
+                let config = profile::upgrade(&base, &fields, 7)?;
+                profile::validate(&config)?;
+                if config != base {
+                    update.execute(params![config, row.get::<_, i64>(0)?])?;
+                }
+            }
+        }
+        for (column, _) in profile::FIELDS {
+            tx.execute_batch(&format!("ALTER TABLE {table} DROP COLUMN {column}"))?;
+        }
+        schema::create_device_tracking_triggers(&tx, &[table])?;
+    }
+    tx.pragma_update(None, "user_version", 8)?;
+    tx.commit()
 }

@@ -1,5 +1,28 @@
 use super::*;
+use crate::database::SCHEMA_VERSION;
 use serde_json::json;
+
+fn legacy_profile_record(table: &SyncTable) -> SyncRecord {
+    let mut record: SyncRecord = table
+        .columns
+        .iter()
+        .map(|column| ((*column).to_owned(), Value::Null))
+        .collect();
+    record.remove("config");
+    for (field, _) in crate::database::profile::FIELDS {
+        record.insert((*field).into(), Value::Null);
+    }
+    record
+}
+
+pub(crate) fn write_schema_four_fixture(path: &str, master_key: &str) {
+    let (_, mut legacy) = dark_theme_sync_fixture();
+    legacy.tables.remove("hosts");
+    let group = &mut legacy.tables.get_mut("groups").unwrap()[0];
+    group.insert("name".into(), json!("Schema 4 group"));
+    let envelope = encrypt_payload(legacy, Some(master_key), 4, None, &[7u8; 32]).unwrap();
+    fs::write(path, serde_json::to_vec(&envelope).unwrap()).unwrap();
+}
 
 #[test]
 fn schemas_one_to_five_upgrade_host_config_without_erasing_local_options() {
@@ -20,11 +43,7 @@ fn schemas_one_to_five_upgrade_host_config_without_erasing_local_options() {
             .iter()
             .find(|table| table.name == "hosts")
             .unwrap();
-        let mut record: SyncRecord = table
-            .columns
-            .iter()
-            .map(|column| ((*column).to_owned(), Value::Null))
-            .collect();
+        let mut record = legacy_profile_record(table);
         for column in ["serial_port", "serial_baud_rate", "config"] {
             record.remove(column);
         }
@@ -158,7 +177,6 @@ fn legacy_encrypted_snapshots_authenticate_and_upgrade_to_schema_four() {
         validate_record(
             SYNC_TABLES.iter().find(|t| t.name == "keys").unwrap(),
             record,
-            schema,
         )
         .unwrap();
 
@@ -385,13 +403,21 @@ fn dark_theme_sync_fixture() -> (Connection, SyncPayload) {
         connection
             .execute_batch(&format!("CREATE UNIQUE INDEX {name}_uuid ON {name}(uuid)"))
             .unwrap();
-        connection.execute(&format!("INSERT INTO {name}(uuid, name, updated_at, version, dark_theme_id, telnet_dark_theme_id) VALUES (?, 'Local', 10, 1, 'saved-ssh-dark', 'saved-telnet-dark')"), [uuid]).unwrap();
+        let config = json!({
+            "theme": {"dark": "saved-ssh-dark"},
+            "telnet": {"theme": {"dark": "saved-telnet-dark"}}
+        });
+        connection
+            .execute(
+                &format!(
+                    "INSERT INTO {name}(uuid, name, updated_at, version, config)
+                      VALUES (?, 'Local', 10, 1, ?)"
+                ),
+                params![uuid, config.to_string()],
+            )
+            .unwrap();
         let table = SYNC_TABLES.iter().find(|table| table.name == name).unwrap();
-        let mut record: SyncRecord = table
-            .columns
-            .iter()
-            .map(|column| ((*column).to_string(), Value::Null))
-            .collect();
+        let mut record = legacy_profile_record(table);
         record.remove("dark_theme_id");
         record.remove("telnet_dark_theme_id");
         record.insert("uuid".into(), Value::String(uuid.into()));
@@ -421,7 +447,7 @@ fn schema_four_dark_theme_defaults_preserve_local_overrides_during_merge() {
     for name in ["groups", "hosts"] {
         let values: (String, String, String) = connection
             .query_row(
-                &format!("SELECT name, dark_theme_id, telnet_dark_theme_id FROM {name}"),
+                &format!("SELECT name, json_extract(config, '$.theme.dark'), json_extract(config, '$.telnet.theme.dark') FROM {name}"),
                 [],
                 |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
             )
@@ -438,9 +464,11 @@ fn schema_four_dark_theme_defaults_preserve_local_overrides_during_merge() {
     replace_payload(&mut connection, &payload, 4).unwrap();
     for name in ["groups", "hosts"] {
         let dark: Option<String> = connection
-            .query_row(&format!("SELECT dark_theme_id FROM {name}"), [], |row| {
-                row.get(0)
-            })
+            .query_row(
+                &format!("SELECT json_extract(config, '$.theme.dark') FROM {name}"),
+                [],
+                |row| row.get(0),
+            )
             .unwrap();
         assert_eq!(dark, None);
     }
@@ -450,7 +478,9 @@ fn schema_four_dark_theme_defaults_preserve_local_overrides_during_merge() {
 fn gpui_preview_schema_five_syncs_without_dark_theme_fields() {
     for strategy in [SyncStrategy::SmartMerge, SyncStrategy::RemoteWins] {
         let (mut connection, payload) = dark_theme_sync_fixture();
-        connection.pragma_update(None, "user_version", 7).unwrap();
+        connection
+            .pragma_update(None, "user_version", SCHEMA_VERSION)
+            .unwrap();
         let envelope = encrypt_payload(payload, Some(MASTER_KEY), 5, None, &[7u8; 32]).unwrap();
         let file = TemporarySyncFile(std::env::temp_dir().join(format!(
             "nauterm-preview-sync-{}.enc",
@@ -469,8 +499,9 @@ fn gpui_preview_schema_five_syncs_without_dark_theme_fields() {
         assert_eq!(result.imported_records, 2);
 
         let upgraded: SyncEnvelope = serde_json::from_slice(&fs::read(&file.0).unwrap()).unwrap();
-        assert_eq!(upgraded.header.schema_version, 7);
-        let (_, payload, _) = decrypt_envelope(upgraded, None, Some(&[7u8; 32]), 7).unwrap();
+        assert_eq!(upgraded.header.schema_version, SCHEMA_VERSION);
+        let (_, payload, _) =
+            decrypt_envelope(upgraded, None, Some(&[7u8; 32]), SCHEMA_VERSION).unwrap();
         for name in ["groups", "hosts"] {
             let record = &payload.tables[name][0];
             assert_eq!(record["name"], "Remote");
@@ -479,8 +510,9 @@ fn gpui_preview_schema_five_syncs_without_dark_theme_fields() {
             } else {
                 [Value::Null, Value::Null]
             };
+            let config: Value = serde_json::from_str(record["config"].as_str().unwrap()).unwrap();
             assert_eq!(
-                [&record["dark_theme_id"], &record["telnet_dark_theme_id"]],
+                [&config["theme"]["dark"], &config["telnet"]["theme"]["dark"]],
                 [&expected[0], &expected[1]]
             );
         }
@@ -504,8 +536,27 @@ fn schema_five_applies_explicit_dark_theme_values_and_newer_schemas_require_them
     let exported = export_payload(&connection).unwrap();
     for name in ["groups", "hosts"] {
         let record = &exported.tables[name][0];
-        assert_eq!(record["dark_theme_id"], Value::Null);
-        assert_eq!(record["telnet_dark_theme_id"], "new-telnet-dark");
+        let config: Value = serde_json::from_str(record["config"].as_str().unwrap()).unwrap();
+        assert_eq!(config["theme"]["dark"], Value::Null);
+        assert_eq!(config["telnet"]["theme"]["dark"], "new-telnet-dark");
+    }
+}
+
+#[test]
+fn invalid_profile_cannot_partially_replace_local_data() {
+    let (mut connection, _) = dark_theme_sync_fixture();
+    let mut payload = export_payload(&connection).unwrap();
+    payload.tables.get_mut("groups").unwrap()[0].insert("name".into(), json!("Replacement"));
+    payload.tables.get_mut("hosts").unwrap()[0].insert(
+        "config".into(),
+        json!(json!({"ssh":{"mosh":{"enabled":"wrong type"}}}).to_string()),
+    );
+    assert!(replace_payload(&mut connection, &payload, SCHEMA_VERSION).is_err());
+    for table in ["hosts", "groups"] {
+        let name: String = connection
+            .query_row(&format!("SELECT name FROM {table}"), [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(name, "Local");
     }
 }
 

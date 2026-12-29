@@ -299,7 +299,7 @@ void main() {
       '${directory.path}${Platform.pathSeparator}nauterm.sqlite',
     );
 
-    expect(store.schemaVersion, 7);
+    expect(store.schemaVersion, 8);
     final deviceId = store.deviceId;
     expect(
       deviceId,

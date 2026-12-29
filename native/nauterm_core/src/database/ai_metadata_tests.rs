@@ -46,7 +46,7 @@ fn ai_message_provider_metadata_roundtrips_and_updates() {
 
 #[test]
 fn schema_six_messages_receive_empty_provider_metadata() {
-    let mut database = NautermDatabase::open_in_memory().unwrap();
+    let mut database = profile_tests::legacy_database();
     let saved = database.save_ai_conversation(&conversation()).unwrap();
     database
         .connection
@@ -82,7 +82,7 @@ fn ai_message_provider_metadata_requires_a_json_object() {
 
 #[test]
 fn preview_schema_five_migrates_to_shared_schema() {
-    let mut database = NautermDatabase::open_in_memory().unwrap();
+    let mut database = profile_tests::legacy_database();
     let saved = database.save_ai_conversation(&conversation()).unwrap();
     database
         .connection

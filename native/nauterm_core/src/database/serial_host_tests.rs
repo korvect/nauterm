@@ -82,12 +82,16 @@ fn serial_host_rejects_invalid_connection_settings() {
 
 #[test]
 fn schema_five_hosts_receive_empty_extensible_config() {
-    let mut database = NautermDatabase::open_in_memory().unwrap();
-    let host: HostEntry = serde_json::from_value(
-        json!({"name": "Existing", "type": "remote", "host": "example.test"}),
-    )
-    .unwrap();
-    let id = database.save_host(&host).unwrap();
+    let mut database = profile_tests::legacy_database();
+    database
+        .connection
+        .execute(
+            "INSERT INTO hosts(uuid, name, type, host, theme_id, telnet_theme_id)
+             VALUES ('existing', 'Existing', 'remote', 'example.test', 'ayu-light', 'nysa-light')",
+            [],
+        )
+        .unwrap();
+    let id = database.connection.last_insert_rowid();
     database
         .connection
         .execute_batch(
@@ -116,7 +120,22 @@ fn extensible_remote_host_config_syncs_and_serial_hosts_remain_local() {
             .as_nanos()
     ));
     let mut source = NautermDatabase::open_in_memory().unwrap();
-    let host: HostEntry = serde_json::from_value(json!({"name": "Remote", "type": "remote", "host": "example.test", "config": {"icon": "cisco", "ssh": {"compatibility_mode": true}, "future": [1,2]}})).unwrap();
+    let group_id = source
+        .save_group(&HostGroup {
+            name: "Parent".into(),
+            theme_id: Some("light".into()),
+            dark_theme_id: Some("dark".into()),
+            mosh_enabled: Some(true),
+            ..Default::default()
+        })
+        .unwrap();
+    let host: HostEntry = serde_json::from_value(json!({
+        "name": "Remote", "type": "remote", "host": "example.test", "group_id": group_id,
+        "config": {"icon": "cisco", "ssh": {"compatibility_mode": true}, "future": [1,2]},
+        "telnet_dark_theme_id": "night", "telnet_encoding": "GBK", "mosh_enabled": false,
+        "environment_variables": [{"variable":"LANG","value":"en_US.UTF-8"}]
+    }))
+    .unwrap();
     source.save_host(&host).unwrap();
     let mut serial = serial_host();
     serial.config.get_mut("serial").unwrap()["flow_control"] = json!("rts_cts");
@@ -132,5 +151,14 @@ fn extensible_remote_host_config_syncs_and_serial_hosts_remain_local() {
     assert_eq!(hosts.len(), 1);
     assert_eq!(hosts[0].name, "Remote");
     assert_eq!(hosts[0].config, host.config);
+    let saved = target.get_host(hosts[0].id.unwrap()).unwrap().unwrap();
+    let group = target.get_group(saved.group_id.unwrap()).unwrap().unwrap();
+    assert_eq!(group.theme_id.as_deref(), Some("light"));
+    assert_eq!(group.dark_theme_id.as_deref(), Some("dark"));
+    assert_eq!(group.mosh_enabled, Some(true));
+    assert_eq!(saved.mosh_enabled, Some(false));
+    assert_eq!(saved.telnet_dark_theme_id, host.telnet_dark_theme_id);
+    assert_eq!(saved.telnet_encoding, host.telnet_encoding);
+    assert_eq!(saved.environment_variables, host.environment_variables);
     let _ = std::fs::remove_file(path);
 }

@@ -335,23 +335,15 @@ const SYNC_TABLES: &[SyncTable] = &[
             "port",
             "username",
             "password",
-            "theme_id",
-            "dark_theme_id",
             "startup_snippet_uuid",
             "ssh_enabled",
-            "mosh_enabled",
-            "mosh_server_command",
             "telnet_enabled",
             "telnet_identity_uuid",
             "telnet_username",
             "telnet_password",
             "telnet_port",
-            "telnet_theme_id",
-            "telnet_dark_theme_id",
-            "environment_variables",
-            "encoding",
-            "telnet_encoding",
             "key_uuid",
+            "config",
             "created_at",
             "updated_at",
             "deleted_at",
@@ -432,22 +424,13 @@ const SYNC_TABLES: &[SyncTable] = &[
             "port",
             "username",
             "password",
-            "theme_id",
-            "dark_theme_id",
             "startup_snippet_uuid",
             "ssh_enabled",
-            "mosh_enabled",
-            "mosh_server_command",
             "telnet_enabled",
             "telnet_identity_uuid",
             "telnet_username",
             "telnet_password",
             "telnet_port",
-            "telnet_theme_id",
-            "telnet_dark_theme_id",
-            "environment_variables",
-            "encoding",
-            "telnet_encoding",
             "type",
             "key_uuid",
             "shell_path",
@@ -1374,7 +1357,14 @@ fn merge_record(
     source_schema_version: i32,
     import_keychain: bool,
 ) -> Result<bool, SyncError> {
-    validate_record(table, record, source_schema_version)?;
+    let upgraded;
+    let record = if source_schema_version < 8 && matches!(table.name, "hosts" | "groups") {
+        upgraded = upgrade_profile_record(transaction, table, record, source_schema_version)?;
+        &upgraded
+    } else {
+        record
+    };
+    validate_record(table, record)?;
     let uuid = record_string(record, "uuid")?;
     let local_stamp = transaction
         .query_row(
@@ -1455,9 +1445,7 @@ fn merge_record(
                 && !(source_schema_version < 4 && table.name == "keys" && **column == "passphrase")
                 && !(source_schema_version < 6
                     && table.name == "hosts"
-                    && matches!(**column, "serial_port" | "serial_baud_rate" | "config"))
-                && !(is_dark_theme_column(table.name, column)
-                    && (source_schema_version < 5 || !record.contains_key(**column)))
+                    && matches!(**column, "serial_port" | "serial_baud_rate"))
         })
         .map(|column| format!("{column} = excluded.{column}"))
         .collect::<Vec<_>>()
@@ -1557,25 +1545,50 @@ fn is_sensitive_field(table: &str, column: &str) -> bool {
     )
 }
 
-fn is_dark_theme_column(table: &str, column: &str) -> bool {
-    matches!(table, "hosts" | "groups")
-        && matches!(column, "dark_theme_id" | "telnet_dark_theme_id")
-}
-
-fn validate_record(
+// Upgrade during import, after authenticating the original snapshot. An
+// older host has no extension map, so merge its settings into the local one.
+// A full replacement has already removed the local record at this point.
+fn upgrade_profile_record(
+    transaction: &Transaction<'_>,
     table: &SyncTable,
     record: &SyncRecord,
-    source_schema_version: i32,
-) -> Result<(), SyncError> {
+    version: i32,
+) -> Result<SyncRecord, SyncError> {
+    use crate::database::profile;
+    let local;
+    let base = if table.name == "hosts" && version >= 6 {
+        record_string(record, "config")?
+    } else {
+        let uuid = record_string(record, "uuid")?;
+        local = transaction
+            .query_row(
+                &format!("SELECT config FROM {} WHERE uuid = ?", table.name),
+                [uuid],
+                |row| row.get::<_, String>(0),
+            )
+            .optional()?;
+        local.as_deref().unwrap_or("{}")
+    };
+    let config = profile::upgrade(base, record, version)?;
+    let mut upgraded = record.clone();
+    for (field, _) in profile::FIELDS {
+        upgraded.remove(*field);
+    }
+    upgraded.insert("config".into(), Value::String(config));
+    Ok(upgraded)
+}
+
+fn validate_record(table: &SyncTable, record: &SyncRecord) -> Result<(), SyncError> {
     for column in table.columns {
-        // The GPUI preview used schema 5 for local AI data before main added dark themes.
-        let may_omit = source_schema_version <= 5 && is_dark_theme_column(table.name, column);
-        if !record.contains_key(*column) && !may_omit {
+        if !record.contains_key(*column) {
             return Err(SyncError::new(format!(
                 "Sync record in {} is missing {column}.",
                 table.name
             )));
         }
+    }
+    if matches!(table.name, "hosts" | "groups") {
+        crate::database::profile::validate(record_string(record, "config")?)?;
     }
     let uuid = record_string(record, "uuid")?;
     if !is_uuid_value(uuid) {
@@ -1851,7 +1864,7 @@ fn decrypt_envelope(
 // host config (including SSH compatibility mode and custom icons) and serial
 // columns. Schema 7 changes only local AI data. Preserve the authenticated
 // header and normalize only the decrypted payload before applying a strategy.
-// Theme columns are handled during import to distinguish omission from null.
+// Schema 8 folds host and group settings into config during merge_record.
 fn migrate_sync_payload(payload: &mut SyncPayload, source_schema_version: i32) {
     if source_schema_version < 6 {
         if let Some(hosts) = payload.tables.get_mut("hosts") {
@@ -1882,7 +1895,7 @@ fn validate_envelope_header(
             header.format_version
         )));
     }
-    let can_migrate = matches!(current_schema_version, 4..=7)
+    let can_migrate = matches!(current_schema_version, 4..=crate::database::SCHEMA_VERSION)
         && (1..current_schema_version).contains(&header.schema_version);
     if header.schema_version != current_schema_version && !can_migrate {
         return Err(SyncError::new(format!(
@@ -2350,3 +2363,5 @@ mod tests {
 #[cfg(test)]
 #[path = "sync_compatibility_tests.rs"]
 mod compatibility_tests;
+#[cfg(test)]
+pub(crate) use compatibility_tests::write_schema_four_fixture;
