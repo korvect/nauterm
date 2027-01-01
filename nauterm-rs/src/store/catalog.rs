@@ -399,11 +399,14 @@ impl Catalog {
         let tags = database.list_tags()?;
         let forwards = database.list_port_forwards(None)?;
         let next = database.next_catalog_id()?;
-        let hosts = database
-            .list_hosts(None)?
-            .into_iter()
-            .map(|row| SecretProfile::Host(Box::new(row)))
-            .collect();
+        let mut hosts = Vec::new();
+        for summary in database.list_hosts(None)? {
+            let id = summary.id.context("Host summary has no database ID")?;
+            let host = database
+                .get_host(id)?
+                .context("Host disappeared while loading the catalog")?;
+            hosts.push(SecretProfile::Host(Box::new(host)));
+        }
         let groups = database
             .list_groups()?
             .into_iter()
@@ -1224,6 +1227,98 @@ mod tests {
         change.os = "Stale result".into();
         assert!(!current.apply_host_platform(&target, &change));
         assert_eq!(current.hosts[0].platform.os.as_deref(), Some("Linux"));
+    }
+
+    #[test]
+    fn host_passwords_round_trip_for_new_and_edited_hosts() -> Result<()> {
+        let mut db = NautermDatabase::open_in_memory()?;
+        db.save_host(&serde_json::from_value(serde_json::json!({
+            "name":"existing",
+            "type":"remote",
+            "host":"existing.invalid",
+            "ssh_enabled":true,
+            "username":"user",
+            "port":22
+        }))?)?;
+
+        let catalog = Catalog::load(&db)?;
+        let mut state = AppState::default();
+        catalog.apply(&mut state);
+
+        let edited_password_id = "00000000000000000000000000000001";
+        let new_password_id = "00000000000000000000000000000002";
+        let drafts = BTreeMap::from([
+            (
+                edited_password_id,
+                serde_json::json!({"value":"edited-host-secret"}),
+            ),
+            (
+                new_password_id,
+                serde_json::json!({"value":"new-host-secret"}),
+            ),
+        ]);
+        db.set_app_meta(
+            "nauterm_rs.host_passwords.v1",
+            &serde_json::json!({"version":1,"entries":drafts}).to_string(),
+        )?;
+        let existing = state
+            .hosts
+            .iter_mut()
+            .find(|host| host.name == "existing")
+            .unwrap();
+        existing.ssh.password_id = Some(edited_password_id.into());
+
+        let new_host_id = state.next_id;
+        state.hosts.push(Host {
+            id: new_host_id,
+            name: "new".into(),
+            address: "new.invalid".into(),
+            username: "user".into(),
+            port: 22,
+            ssh: Setup {
+                password_id: Some(new_password_id.into()),
+                ..Default::default()
+            },
+            ..Default::default()
+        });
+        state.next_id += 1;
+
+        catalog.persist(&mut db, &state)?;
+        for (name, expected) in [
+            ("existing", "edited-host-secret"),
+            ("new", "new-host-secret"),
+        ] {
+            let host = state.hosts.iter().find(|host| host.name == name).unwrap();
+            let row = db.get_host(host.id as i64)?.unwrap();
+            assert_eq!(row.password.as_deref(), Some(expected), "{name}");
+        }
+        db.set_app_meta(
+            "nauterm_rs.host_passwords.v1",
+            r#"{"version":1,"entries":{}}"#,
+        )?;
+
+        let reloaded = Catalog::load(&db)?;
+        for (name, expected) in [
+            ("existing", "edited-host-secret"),
+            ("new", "new-host-secret"),
+        ] {
+            let host = reloaded
+                .hosts
+                .iter()
+                .find(|host| host.name == name)
+                .unwrap();
+            let reference = host
+                .ssh
+                .password_id
+                .as_deref()
+                .unwrap_or_else(|| panic!("password missing for {name}"));
+            assert!(reference.starts_with("native:host:"));
+            assert_eq!(
+                crate::host_password::resolve(&db, reference)?.as_str(),
+                expected
+            );
+        }
+        Ok(())
     }
 
     #[test]
