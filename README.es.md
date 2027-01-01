@@ -57,6 +57,9 @@ mismo destino de sincronización y la misma clave maestra en los dos.
 - Verificación de claves de equipos mediante un archivo `known_hosts` gestionado por Nauterm.
 - Contraseñas, claves privadas, certificados, llaves de seguridad FIDO2,
   identidades reutilizables, proxies y comandos de inicio.
+- SSH poscuántico: intercambio de claves `mlkem768x25519` y `sntrup761x25519`,
+  y claves híbridas `MLDSA44-ED25519` y `MLDSA87-P384` compatibles con
+  OpenSSH 10.7.
 - Reenvío de puertos local, remoto y dinámico (SOCKS5).
 - Apertura de enlaces `ssh://`, `sftp://` y `telnet://` desde otras aplicaciones.
 

@@ -55,6 +55,8 @@ same sync target and Master Key to share hosts and other resources.
 - Host key verification with a managed `known_hosts` file
 - Passwords, private keys, certificates, FIDO2 security keys, reusable
   identities, proxies, and startup commands
+- Post-quantum SSH: `mlkem768x25519` and `sntrup761x25519` key exchange, plus
+  `MLDSA44-ED25519` and `MLDSA87-P384` hybrid keys compatible with OpenSSH 10.7
 - Local, remote, and dynamic (SOCKS5) port forwarding
 - Opens `ssh://`, `sftp://`, and `telnet://` links from other apps
 

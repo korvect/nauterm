@@ -56,6 +56,9 @@ kunhavigi gastigantojn kaj aliajn rimedojn.
 - Kontrolo de gastigantaj ŝlosiloj per dosiero `known_hosts` administrata de Nauterm.
 - Pasvortoj, privataj ŝlosiloj, atestiloj, sekurecaj ŝlosiloj FIDO2,
   reuzeblaj identecoj, prokuriloj kaj lanĉaj komandoj.
+- Postkvantuma SSH: ŝlosilinterŝanĝo `mlkem768x25519` kaj `sntrup761x25519`,
+  kaj hibridaj ŝlosiloj `MLDSA44-ED25519` kaj `MLDSA87-P384` kongruaj kun
+  OpenSSH 10.7.
 - Loka, fora kaj dinamika (SOCKS5) pordplusendo.
 - Malfermo de ligiloj `ssh://`, `sftp://` kaj `telnet://` el aliaj aplikaĵoj.
 
