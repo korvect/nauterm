@@ -166,12 +166,11 @@ fn credentials_follow_server_stages_without_reconnecting() {
                 let observed = factors.clone();
                 let server = tokio::spawn(async move {
                     let (stream, _) = listener.accept().await.unwrap();
-                    let config = Arc::new(server::Config {
-                        keys: vec![Ed25519Keypair::from_seed(&[20; 32]).into()],
-                        auth_rejection_time: Duration::ZERO,
-                        auth_rejection_time_initial: Some(Duration::ZERO),
-                        ..Default::default()
-                    });
+                    let mut server_config = server::Config::default();
+                    server_config.keys = vec![Ed25519Keypair::from_seed(&[20; 32]).into()];
+                    server_config.auth_rejection_time = Duration::ZERO;
+                    server_config.auth_rejection_time_initial = Some(Duration::ZERO);
+                    let config = Arc::new(server_config);
                     let session = server::run_stream(
                         config,
                         stream,

@@ -127,12 +127,11 @@ async fn exercise(
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let key: russh::keys::ssh_key::PrivateKey = Ed25519Keypair::from_seed(&[5; 32]).into();
-    let config = Arc::new(server::Config {
-        keys: vec![key.clone()],
-        auth_rejection_time: Duration::ZERO,
-        auth_rejection_time_initial: Some(Duration::ZERO),
-        ..Default::default()
-    });
+    let mut server_config = server::Config::default();
+    server_config.keys = vec![key.clone()];
+    server_config.auth_rejection_time = Duration::ZERO;
+    server_config.auth_rejection_time_initial = Some(Duration::ZERO);
+    let config = Arc::new(server_config);
     let (server_socket_tx, server_socket_rx) = tokio::sync::oneshot::channel();
     let retry_code = matches!(answer, Answer::WrongCodeThenCorrect);
     let server = tokio::spawn(async move {
@@ -332,12 +331,11 @@ fn keyboard_interactive_transport_roundtrip_and_shutdown() {
             for stop_while_pending in [false, true] {
                 let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
                 let address = listener.local_addr().unwrap();
-                let config = Arc::new(server::Config {
-                    keys: vec![Ed25519Keypair::from_seed(&[6; 32]).into()],
-                    auth_rejection_time: Duration::ZERO,
-                    auth_rejection_time_initial: Some(Duration::ZERO),
-                    ..Default::default()
-                });
+                let mut server_config = server::Config::default();
+                server_config.keys = vec![Ed25519Keypair::from_seed(&[6; 32]).into()];
+                server_config.auth_rejection_time = Duration::ZERO;
+                server_config.auth_rejection_time_initial = Some(Duration::ZERO);
+                let config = Arc::new(server_config);
                 let server = tokio::spawn(async move {
                     let (stream, _) = listener.accept().await.unwrap();
                     let session = server::run_stream(
@@ -469,12 +467,11 @@ async fn run_script(
     expire: bool,
 ) -> (Result<(), String>, Vec<SessionEvent>, Vec<Vec<Vec<u8>>>) {
     let (received, rx) = mpsc::channel();
-    let config = Arc::new(server::Config {
-        keys: vec![Ed25519Keypair::from_seed(&[7; 32]).into()],
-        auth_rejection_time: Duration::ZERO,
-        auth_rejection_time_initial: Some(Duration::ZERO),
-        ..Default::default()
-    });
+    let mut server_config = server::Config::default();
+    server_config.keys = vec![Ed25519Keypair::from_seed(&[7; 32]).into()];
+    server_config.auth_rejection_time = Duration::ZERO;
+    server_config.auth_rejection_time_initial = Some(Duration::ZERO);
+    let config = Arc::new(server_config);
     let (client_io, server_io) = tokio::io::duplex(65536);
     let server = tokio::spawn(async move {
         let session = server::run_stream(

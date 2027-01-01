@@ -100,13 +100,49 @@ void main() {
       );
     }
     testWidgets(
+      'generated key name follows type until manually changed, related=$relatedCredential',
+      (tester) async {
+        await _pumpGenerator(tester, relatedCredential, Completer<KeyEntry>());
+        final name = _nameField();
+
+        expect(tester.widget<TextField>(name).controller!.text, 'ED25519 key');
+        await tester.tap(name);
+        await tester.pump();
+        await tester.tap(find.text('RSA'));
+        await tester.pumpAndSettle();
+        expect(tester.widget<TextField>(name).controller!.text, 'RSA key');
+        await tester.tap(find.text('ECDSA'));
+        await tester.pumpAndSettle();
+        expect(tester.widget<TextField>(name).controller!.text, 'ECDSA key');
+        await tester.tap(find.text('MLDSA44-ED25519'));
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<TextField>(name).controller!.text,
+          'MLDSA44-ED25519 key',
+        );
+        await tester.tap(find.text('MLDSA87-P384'));
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<TextField>(name).controller!.text,
+          'MLDSA87-P384 key',
+        );
+
+        await tester.enterText(name, 'Personal key');
+        await tester.tap(find.text('RSA'));
+        await tester.pumpAndSettle();
+        expect(tester.widget<TextField>(name).controller!.text, 'Personal key');
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+    testWidgets(
       'hybrid key type has an animated second row, related=$relatedCredential',
       (tester) async {
         await _pumpGenerator(tester, relatedCredential, Completer<KeyEntry>());
         await tester.tap(find.text('ECDSA'));
         await tester.pumpAndSettle();
 
-        final hybrid = find.text('ML-DSA-44 + ED25519');
+        final hybrid = find.text('MLDSA44-ED25519');
+        final hybridP384 = find.text('MLDSA87-P384');
         final indicator = find.descendant(
           of: find.byKey(const ValueKey('generate-key-type-segments')),
           matching: find.byKey(
@@ -117,7 +153,8 @@ void main() {
         expect(tester.getCenter(find.text('ED25519')).dy, firstRow);
         expect(tester.getCenter(find.text('RSA')).dy, firstRow);
         expect(tester.getCenter(hybrid).dy, greaterThan(firstRow));
-        expect(find.text('ML-DSA-87 + P-384'), findsNothing);
+        expect(hybridP384, findsOneWidget);
+        expect(tester.getCenter(hybridP384).dy, tester.getCenter(hybrid).dy);
 
         final start = tester.getRect(indicator);
         await tester.tap(hybrid);
@@ -191,7 +228,8 @@ void main() {
     final cellBoundary = bounds.left + 1 + (bounds.width - 2) / 3;
     for (final (label, divider, vertical) in [
       ('ED25519', cellBoundary, true),
-      ('ML-DSA-44 + ED25519', bounds.center.dy, false),
+      ('MLDSA44-ED25519', bounds.center.dy, false),
+      ('MLDSA87-P384', bounds.center.dy, false),
     ]) {
       final option = find.descendant(of: control, matching: find.text(label));
       await mouse.moveTo(tester.getCenter(option));
@@ -445,6 +483,14 @@ Future<void> _importKeyFile(WidgetTester tester, String privateKey) async {
   expect(_passphraseField(), findsOneWidget);
   await tester.pumpAndSettle();
 }
+
+Finder _nameField() => find.descendant(
+  of: find.ancestor(
+    of: find.text('Name'),
+    matching: find.byType(InputDecorator),
+  ),
+  matching: find.byType(TextField),
+);
 
 Finder _privateKeyField() => find.descendant(
   of: find.ancestor(

@@ -4507,38 +4507,39 @@ mod tests {
         use crate::ssh::keygen::{generate, KeyType, PrivateKeyCipher, ROUNDS_RANGE};
 
         let mut database = NautermDatabase::open_in_memory().unwrap();
-        let kind = KeyType::Mldsa44Ed25519;
-        let name = kind.suggested_name();
-        let generated = generate(
-            kind,
-            None,
-            &name,
-            "test passphrase",
-            PrivateKeyCipher::Aes256,
-            *ROUNDS_RANGE.start(),
-        )
-        .unwrap();
-        let id = database
-            .save_key(
-                &serde_json::from_value(json!({
-                    "name": name,
-                    "private_key": generated.private_key,
-                }))
-                .unwrap(),
+        for kind in [KeyType::Mldsa44Ed25519, KeyType::Mldsa87P384] {
+            let name = kind.suggested_name();
+            let generated = generate(
+                kind,
+                None,
+                &name,
+                "test passphrase",
+                PrivateKeyCipher::Aes256,
+                *ROUNDS_RANGE.start(),
             )
             .unwrap();
-        let imported = database.get_key(id).unwrap().unwrap();
-        let expected = generated
-            .public_key
-            .split_whitespace()
-            .take(2)
-            .collect::<Vec<_>>();
-        let public_key = imported.public_key.as_deref().unwrap();
-        assert_eq!(
-            public_key.split_whitespace().take(2).collect::<Vec<_>>(),
-            expected
-        );
-        assert!(imported.passphrase.is_none());
+            let id = database
+                .save_key(
+                    &serde_json::from_value(json!({
+                        "name": name,
+                        "private_key": generated.private_key,
+                    }))
+                    .unwrap(),
+                )
+                .unwrap();
+            let imported = database.get_key(id).unwrap().unwrap();
+            let expected = generated
+                .public_key
+                .split_whitespace()
+                .take(2)
+                .collect::<Vec<_>>();
+            let public_key = imported.public_key.as_deref().unwrap();
+            assert_eq!(
+                public_key.split_whitespace().take(2).collect::<Vec<_>>(),
+                expected
+            );
+            assert!(imported.passphrase.is_none());
+        }
     }
 
     #[test]

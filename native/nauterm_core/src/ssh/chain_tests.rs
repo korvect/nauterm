@@ -109,12 +109,11 @@ pub(super) async fn listen(seed: u8, method: MethodKind, next: Option<u16>) -> u
     let listener = TcpListener::bind((LOCAL, 0)).await.unwrap();
     let port = listener.local_addr().unwrap().port();
     tokio::spawn(async move {
-        let config = Arc::new(server::Config {
-            keys: vec![key(seed)],
-            auth_rejection_time: Duration::ZERO,
-            auth_rejection_time_initial: Some(Duration::ZERO),
-            ..Default::default()
-        });
+        let mut server_config = server::Config::default();
+        server_config.keys = vec![key(seed)];
+        server_config.auth_rejection_time = Duration::ZERO;
+        server_config.auth_rejection_time_initial = Some(Duration::ZERO);
+        let config = Arc::new(server_config);
         while let Ok((stream, _)) = listener.accept().await {
             let config = config.clone();
             tokio::spawn(async move {

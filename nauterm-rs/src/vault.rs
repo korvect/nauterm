@@ -510,9 +510,9 @@ fn key_algorithm(public_key: Option<&str>, certificate: Option<&str>) -> String 
         .next()
         .unwrap_or_default();
     let algorithm = if kind.starts_with("ssh-mldsa44-ed25519") {
-        "ML-DSA-44 + ED25519"
+        "MLDSA44-ED25519"
     } else if kind.starts_with("ssh-mldsa87-p384") {
-        "ML-DSA-87 + P-384"
+        "MLDSA87-P384"
     } else if kind.contains("ed25519") {
         "ED25519"
     } else if kind.contains("ecdsa") {
@@ -607,6 +607,14 @@ mod tests {
 
     #[test]
     fn summaries_distinguish_certificate_algorithm_and_security_key() {
+        assert_eq!(
+            key_algorithm(Some("ssh-mldsa44-ed25519 AAAA"), None),
+            "MLDSA44-ED25519"
+        );
+        assert_eq!(
+            key_algorithm(Some("ssh-mldsa87-p384 AAAA"), None),
+            "MLDSA87-P384"
+        );
         assert_eq!(
             key_algorithm(Some("ssh-ed25519 AAAA comment"), None),
             "ED25519"

@@ -139,7 +139,8 @@ class _GenerateKeyEditorContentState extends State<_GenerateKeyEditorContent>
   void _handleNameChanged() {
     if (restoringEditorDraft) return;
     if (_settingAutomaticName) return;
-    _nameIsAutomatic = _nameController.text.trim().isEmpty;
+    final name = _nameController.text;
+    _nameIsAutomatic = name.trim().isEmpty || name == _suggestedName();
   }
 
   void _refreshAutomaticName() {
@@ -696,7 +697,8 @@ class _KeyEditorContentState extends State<_KeyEditorContent>
   void _handleNameChanged() {
     if (restoringEditorDraft) return;
     if (_settingAutomaticName) return;
-    _nameIsAutomatic = _nameController.text.trim().isEmpty;
+    final name = _nameController.text;
+    _nameIsAutomatic = name.trim().isEmpty || name == _suggestedName();
   }
 
   bool get _keyRequiresPassphrase =>
@@ -1579,12 +1581,13 @@ class _GeneratedKeyTypeFields extends StatelessWidget {
           key: const ValueKey('generate-key-type-segments'),
           value: type,
           values: const ['ed25519', 'ecdsa', 'rsa'],
-          secondRow: const ['mldsa44-ed25519'],
+          secondRow: const ['mldsa44-ed25519', 'mldsa87-p384'],
           labels: const {
             'ed25519': 'ED25519',
             'ecdsa': 'ECDSA',
             'rsa': 'RSA',
-            'mldsa44-ed25519': 'ML-DSA-44 + ED25519',
+            'mldsa44-ed25519': 'MLDSA44-ED25519',
+            'mldsa87-p384': 'MLDSA87-P384',
           },
           onChanged: onTypeChanged,
         ),
@@ -1621,7 +1624,8 @@ String _generatedKeyTypeLabel(String type) {
     'ed25519' => 'ED25519',
     'ecdsa' => 'ECDSA',
     'rsa' => 'RSA',
-    'mldsa44-ed25519' => 'ML-DSA-44 + ED25519',
+    'mldsa44-ed25519' => 'MLDSA44-ED25519',
+    'mldsa87-p384' => 'MLDSA87-P384',
     _ => 'SSH',
   };
 }
@@ -1639,8 +1643,8 @@ String _sshCredentialDisplayType({
   final type = switch (true) {
     _ when material.contains('sk-ssh-ed25519') => 'FIDO2 ED25519',
     _ when material.contains('sk-ecdsa') => 'FIDO2 ECDSA',
-    _ when material.contains('ssh-mldsa44-ed25519') => 'ML-DSA-44 + ED25519',
-    _ when material.contains('ssh-mldsa87-p384') => 'ML-DSA-87 + P-384',
+    _ when material.contains('ssh-mldsa44-ed25519') => 'MLDSA44-ED25519',
+    _ when material.contains('ssh-mldsa87-p384') => 'MLDSA87-P384',
     _ when material.contains('ed25519') => 'ED25519',
     _ when material.contains('ecdsa') || material.contains('begin ec ') =>
       'ECDSA',

@@ -25,17 +25,25 @@ pub enum KeyType {
     Ecdsa,
     Rsa,
     Mldsa44Ed25519,
+    Mldsa87P384,
 }
 
 impl KeyType {
-    pub const ALL: [Self; 4] = [Self::Ed25519, Self::Ecdsa, Self::Rsa, Self::Mldsa44Ed25519];
+    pub const ALL: [Self; 5] = [
+        Self::Ed25519,
+        Self::Ecdsa,
+        Self::Rsa,
+        Self::Mldsa44Ed25519,
+        Self::Mldsa87P384,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
             Self::Ed25519 => "ED25519",
             Self::Ecdsa => "ECDSA",
             Self::Rsa => "RSA",
-            Self::Mldsa44Ed25519 => "ML-DSA-44 + Ed25519",
+            Self::Mldsa44Ed25519 => "MLDSA44-ED25519",
+            Self::Mldsa87P384 => "MLDSA87-P384",
         }
     }
 
@@ -112,6 +120,7 @@ pub fn generate(
             RsaKeypair::random(&mut rng, bits).and_then(|key| PrivateKey::new(key.into(), name))
         }
         KeyType::Mldsa44Ed25519 => PrivateKey::random(&mut rng, Algorithm::MlDsa44Ed25519),
+        KeyType::Mldsa87P384 => PrivateKey::random(&mut rng, Algorithm::MlDsa87P384),
     }
     .map_err(|err| err.to_string())?;
     key.set_comment(name);
@@ -228,26 +237,29 @@ mod tests {
 
     #[test]
     fn hybrid_identity_round_trips_with_and_without_passphrase() {
-        let kind = KeyType::Mldsa44Ed25519;
-        let algorithm = Algorithm::MlDsa44Ed25519;
-        for passphrase in ["", "test passphrase"] {
-            let generated = generate(
-                kind,
-                None,
-                "Hybrid test key",
-                passphrase,
-                PrivateKeyCipher::default(),
-                *ROUNDS_RANGE.start(),
-            )
-            .unwrap();
-            let public = PublicKey::from_openssh(&generated.public_key).unwrap();
-            let unlocked = decode_private_key(
-                &generated.private_key,
-                (!passphrase.is_empty()).then_some(passphrase),
-            )
-            .unwrap();
-            assert_eq!(unlocked.algorithm(), algorithm);
-            assert_eq!(unlocked.public_key(), &public);
+        for (kind, algorithm) in [
+            (KeyType::Mldsa44Ed25519, Algorithm::MlDsa44Ed25519),
+            (KeyType::Mldsa87P384, Algorithm::MlDsa87P384),
+        ] {
+            for passphrase in ["", "test passphrase"] {
+                let generated = generate(
+                    kind,
+                    None,
+                    "Hybrid test key",
+                    passphrase,
+                    PrivateKeyCipher::default(),
+                    *ROUNDS_RANGE.start(),
+                )
+                .unwrap();
+                let public = PublicKey::from_openssh(&generated.public_key).unwrap();
+                let unlocked = decode_private_key(
+                    &generated.private_key,
+                    (!passphrase.is_empty()).then_some(passphrase),
+                )
+                .unwrap();
+                assert_eq!(unlocked.algorithm(), algorithm);
+                assert_eq!(unlocked.public_key(), &public);
+            }
         }
     }
 }

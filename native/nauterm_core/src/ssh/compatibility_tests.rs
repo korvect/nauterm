@@ -35,15 +35,14 @@ impl LegacyServer {
             &known_hosts,
         )
         .unwrap();
-        let config = Arc::new(server::Config {
-            keys: vec![key.clone()],
-            preferred: russh::Preferred {
-                kex: Cow::Borrowed(&[russh::kex::DH_G14_SHA1]),
-                ..russh::Preferred::DEFAULT
-            },
-            auth_rejection_time: Duration::ZERO,
-            ..Default::default()
-        });
+        let mut server_config = server::Config::default();
+        server_config.keys = vec![key.clone()];
+        server_config.preferred = russh::Preferred {
+            kex: Cow::Borrowed(&[russh::kex::DH_G14_SHA1]),
+            ..russh::Preferred::DEFAULT
+        };
+        server_config.auth_rejection_time = Duration::ZERO;
+        let config = Arc::new(server_config);
         let worker = tokio::spawn(async move {
             let mut sessions = JoinSet::new();
             loop {

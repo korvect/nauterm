@@ -1350,23 +1350,14 @@ pub(crate) fn ssh_client_config_with_keepalive(
     interval_seconds: u32,
     compatibility_mode: bool,
 ) -> client::Config {
-    let mut config = client::Config {
-        nodelay: true,
-        keepalive_interval: (interval_seconds > 0)
-            .then(|| Duration::from_secs(u64::from(interval_seconds))),
-        keepalive_max: SSH_KEEPALIVE_MISSES,
-        ..client::Config::default()
-    };
+    let mut config = client::Config::default();
+    config.nodelay = true;
+    config.keepalive_interval =
+        (interval_seconds > 0).then(|| Duration::from_secs(u64::from(interval_seconds)));
+    config.keepalive_max = SSH_KEEPALIVE_MISSES;
     if compatibility_mode {
         apply_ssh_compatibility_crypto(&mut config);
     }
-    // russh's ML-DSA feature enables both hybrids. Advertise the OpenSSH
-    // release-compatible variant while P-384 is available in development.
-    config
-        .preferred
-        .key
-        .to_mut()
-        .retain(|algorithm| *algorithm != russh::keys::Algorithm::MlDsa87P384);
     config
 }
 

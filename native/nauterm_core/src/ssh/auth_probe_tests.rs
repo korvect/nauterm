@@ -163,12 +163,11 @@ impl Fixture {
         ));
         let observations = Arc::new(Observations::default());
         let counters = observations.clone();
-        let config = Arc::new(russh::server::Config {
-            keys: vec![key(3)],
-            auth_rejection_time: Duration::ZERO,
-            auth_rejection_time_initial: Some(Duration::ZERO),
-            ..Default::default()
-        });
+        let mut server_config = russh::server::Config::default();
+        server_config.keys = vec![key(3)];
+        server_config.auth_rejection_time = Duration::ZERO;
+        server_config.auth_rejection_time_initial = Some(Duration::ZERO);
+        let config = Arc::new(server_config);
         let server = tokio::spawn(async move {
             let mut sessions = tokio::task::JoinSet::new();
             while let Ok((stream, _)) = listener.accept().await {

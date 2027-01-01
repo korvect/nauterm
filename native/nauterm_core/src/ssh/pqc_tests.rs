@@ -37,12 +37,12 @@ impl server::Handler for KexServer {
 }
 
 #[test]
-fn only_the_released_hybrid_signature_is_advertised() {
+fn both_released_hybrid_signatures_are_advertised() {
     use russh::keys::Algorithm;
     for compatibility_mode in [false, true] {
         let config = ssh_client_config(compatibility_mode);
         assert!(config.preferred.key.contains(&Algorithm::MlDsa44Ed25519));
-        assert!(!config.preferred.key.contains(&Algorithm::MlDsa87P384));
+        assert!(config.preferred.key.contains(&Algorithm::MlDsa87P384));
     }
 }
 
@@ -74,14 +74,13 @@ fn ssh_negotiates_hybrid_kex_and_falls_back_to_classical() {
                 trusted: host_key.public_key().clone(),
                 negotiated: negotiated.clone(),
             };
-            let config = Arc::new(server::Config {
-                keys: vec![host_key],
-                preferred: Preferred {
-                    kex: std::borrow::Cow::Owned(offered.to_vec()),
-                    ..Preferred::DEFAULT
-                },
-                ..Default::default()
-            });
+            let mut server_config = server::Config::default();
+            server_config.keys = vec![host_key];
+            server_config.preferred = Preferred {
+                kex: std::borrow::Cow::Owned(offered.to_vec()),
+                ..Preferred::DEFAULT
+            };
+            let config = Arc::new(server_config);
             let server = tokio::spawn(async move {
                 let connection = server::run_stream(config, peer, KexServer).await.unwrap();
                 let _ = connection.await;

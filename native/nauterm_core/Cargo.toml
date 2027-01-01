@@ -64,7 +64,7 @@ rand = "0.10"
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
-ssh-cipher = { version = "=0.4.0-rc.0", features = ["tdes"] }
+ssh-cipher = { version = "=0.4.0", features = ["tdes"] }
 skrifa = { version = "0.44.0", default-features = false, features = ["std"] }
 tempfile.workspace = true
 tokio = { workspace = true, features = ["io-util", "net", "rt-multi-thread", "sync", "time"] }

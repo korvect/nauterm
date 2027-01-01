@@ -30,11 +30,10 @@ impl Fixture {
             trust.path().join("known_hosts"),
         )
         .unwrap();
-        let config = Arc::new(server::Config {
-            keys: vec![key],
-            auth_rejection_time: Duration::ZERO,
-            ..Default::default()
-        });
+        let mut server_config = server::Config::default();
+        server_config.keys = vec![key];
+        server_config.auth_rejection_time = Duration::ZERO;
+        let config = Arc::new(server_config);
         let directory = root.path().to_owned();
         let server = tokio::spawn(async move {
             loop {

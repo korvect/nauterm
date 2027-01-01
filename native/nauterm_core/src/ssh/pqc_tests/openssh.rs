@@ -34,6 +34,16 @@ fn mldsa44_ed25519_interoperates_with_openssh() {
     );
 }
 
+#[test]
+#[ignore = "requires a locally built OpenSSH 10.7 in NAUTERM_OPENSSH_10_7_DIR"]
+fn mldsa87_p384_interoperates_with_openssh() {
+    exercise(
+        "NAUTERM_OPENSSH_10_7_DIR",
+        KeyType::Mldsa87P384,
+        "mldsa87-p384",
+    );
+}
+
 fn exercise(binary_dir_env: &str, kind: KeyType, key_type: &str) {
     let binary_dir = PathBuf::from(std::env::var_os(binary_dir_env).unwrap());
     let fixture = tempfile::tempdir().unwrap();

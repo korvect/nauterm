@@ -54,13 +54,12 @@ mod key_export_tests {
             let count = requests.clone();
             let server_task = tokio::spawn(async move {
                 let (stream, _) = listener.accept().await.unwrap();
-                let config = russh::server::Config {
-                    keys: vec![
+                let mut config = russh::server::Config::default();
+                config.keys =
+                    vec![
                         russh::keys::ssh_key::private::Ed25519Keypair::from_seed(&[42; 32]).into(),
-                    ],
-                    auth_rejection_time: Duration::ZERO,
-                    ..Default::default()
-                };
+                    ];
+                config.auth_rejection_time = Duration::ZERO;
                 let session = russh::server::run_stream(
                     Arc::new(config),
                     stream,

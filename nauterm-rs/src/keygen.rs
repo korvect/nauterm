@@ -34,7 +34,8 @@ impl Default for Parameters {
 
 pub fn display_label(kind: KeyType) -> &'static str {
     match kind {
-        KeyType::Mldsa44Ed25519 => "ML-DSA-44 + ED25519",
+        KeyType::Mldsa44Ed25519 => "MLDSA44-ED25519",
+        KeyType::Mldsa87P384 => "MLDSA87-P384",
         _ => kind.label(),
     }
 }
@@ -149,6 +150,21 @@ mod tests {
         )
         .unwrap();
         assert_pair(&record, Algorithm::MlDsa44Ed25519);
+    }
+
+    #[test]
+    fn generates_mldsa87_p384_in_process() {
+        let kind = KeyType::Mldsa87P384;
+        let record = generate(
+            Parameters {
+                kind,
+                ..Parameters::default()
+            },
+            kind.suggested_name(),
+            Zeroizing::new(String::new()),
+        )
+        .unwrap();
+        assert_pair(&record, Algorithm::MlDsa87P384);
     }
 
     #[test]
