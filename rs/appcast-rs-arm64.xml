@@ -3,13 +3,13 @@
     <channel>
         <title>Nauterm RS</title>
         <item>
-            <title>0.4.10</title>
-            <pubDate>Mon, 28 Dec 2026 18:47:20 +0000</pubDate>
-            <sparkle:version>107</sparkle:version>
-            <sparkle:shortVersionString>0.4.10</sparkle:shortVersionString>
+            <title>0.4.11</title>
+            <pubDate>Fri, 01 Jan 2027 05:24:22 +0000</pubDate>
+            <sparkle:version>108</sparkle:version>
+            <sparkle:shortVersionString>0.4.11</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <enclosure url="https://github.com/korvect/nauterm/releases/download/v0.4.10/Nauterm-RS-0.4.10-macos-arm64.app.zip" length="30166928" type="application/octet-stream" sparkle:edSignature="7wWgK5bIo8SSaQRJX1Na/wLSK4crg/fWLtBN9cKXb7VBNATPdtRe9T74ivSb1WmhlGakw9HExzcbBxzcnRlADg=="/>
+            <enclosure url="https://github.com/korvect/nauterm/releases/download/v0.4.11/Nauterm-RS-0.4.11-macos-arm64.app.zip" length="30192369" type="application/octet-stream" sparkle:edSignature="YtjlGkT9bJdpKvlwr+RVceZkjPXRrPwt4V/FTXyQ11v3R83uRDhQPOpR4mnbu/WPJ1gCBKYtstesvluAxl/xAw=="/>
         </item>
     </channel>
 </rss>
